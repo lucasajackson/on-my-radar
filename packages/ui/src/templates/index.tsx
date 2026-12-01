@@ -26,6 +26,7 @@ import { LogView } from './log';
 import { TimelineView } from './timeline';
 import { ReaderView } from './reader';
 import { StreamView } from './stream';
+import { uiSlots } from '../extensions';
 
 /**
  * How the blips are being *read*, as opposed to what the template does with them.
@@ -107,7 +108,7 @@ const VIEWS: Record<RadarLayout, (props: TemplateViewProps) => React.ReactElemen
  * containment makes the pane the containing block of anything `position: fixed` inside it, which a
  * board's popups and the map rely on not happening.
  */
-interface Pane {
+export interface Pane {
   measure: string;
   contained?: boolean;
   rail?: boolean;
@@ -123,9 +124,16 @@ const PANES: Record<RadarLayout, Pane> = {
   reader: { measure: WIDE, contained: true, rail: true },
 };
 
+/** A layout an extension draws (`extensions.ts`); the core's own layouts cannot be among them. */
+function extensionView(layout: string) {
+  for (const views of uiSlots('views')) if (Object.hasOwn(views, layout)) return views[layout];
+  return undefined;
+}
+
 /** The pane for a layout; one this build does not know (a newer server) gets the stream's. */
 export function paneFor(layout: string): Required<Pane> {
-  const pane = (PANES as Partial<Record<string, Pane>>)[layout] ?? PANES.stream;
+  const pane =
+    (PANES as Partial<Record<string, Pane>>)[layout] ?? extensionView(layout)?.pane ?? PANES.stream;
   return { contained: false, rail: false, ...pane };
 }
 
@@ -135,7 +143,9 @@ export function TemplateView(props: TemplateViewProps & { layout: RadarLayout })
   const layout = asked === 'architecture' && rest.publicSlug ? 'stream' : asked;
   // A layout this build does not know (a newer server) is drawn as the stream.
   const View =
-    (VIEWS as Partial<Record<string, (typeof VIEWS)[RadarLayout]>>)[layout] ?? StreamView;
+    (VIEWS as Partial<Record<string, (typeof VIEWS)[RadarLayout]>>)[layout] ??
+    extensionView(layout)?.view ??
+    StreamView;
   // One radar's view never carries over to another's: an editing session saves to the radar it began in.
   return <View key={rest.radar.id} {...rest} />;
 }

@@ -45,6 +45,7 @@ import {
   settingsPath,
   type SettingsSection,
 } from '../lib/settings-sections';
+import { uiSlots } from '../extensions';
 
 /**
  * The part of a client id that differs between two apps. Every id opens with
@@ -75,6 +76,24 @@ const SECTION_ICONS: Record<SettingsSection, LucideIcon> = {
   data: Download,
 };
 
+/** The core's sections, then any an extension registered (`extensions.ts`), each with its icon. */
+function settingsSections() {
+  return [
+    ...SETTINGS_SECTIONS.map((section) => ({
+      ...section,
+      icon: SECTION_ICONS[section.key],
+      to: settingsPath(section.key),
+    })),
+    ...uiSlots('settingsSections').flatMap((sections) =>
+      sections.map((section) => ({
+        ...section,
+        // Typed for the core's sections; an extension's is a route `router.tsx` added.
+        to: `/settings/${section.key}` as ReturnType<typeof settingsPath>,
+      })),
+    ),
+  ];
+}
+
 /**
  * Settings is a set of sections with their own URLs. On a computer the
  * sections are tabs under one heading; on a phone `/settings` is the list of
@@ -84,8 +103,12 @@ const SECTION_ICONS: Record<SettingsSection, LucideIcon> = {
 export function SettingsLayout() {
   const { user } = useSession();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const active = sectionForPath(pathname);
-  const current = SETTINGS_SECTIONS.find((section) => section.key === active);
+  const sections = settingsSections();
+  const active =
+    sectionForPath(pathname) ??
+    sections.find((section) => pathname.replace(/\/$/, '') === section.to)?.key ??
+    null;
+  const current = sections.find((section) => section.key === active);
   useDocumentTitle(current ? `${current.label} · Settings` : 'Settings');
   return (
     <div className="mx-auto flex w-full max-w-[760px] flex-col gap-6 px-4 py-6 sm:px-6">
@@ -104,12 +127,12 @@ export function SettingsLayout() {
       </header>
       {/* Desktop only: on a phone the sections are the list at /settings. */}
       <nav className="section-tabs hidden lg:flex" aria-label="Settings sections">
-        {SETTINGS_SECTIONS.map((section) => {
+        {sections.map((section) => {
           const selected = (active ?? 'profile') === section.key;
           return (
             <Link
               key={section.key}
-              to={settingsPath(section.key)}
+              to={section.to}
               className={`section-tab ${selected ? 'is-active' : ''}`}
               aria-current={selected ? 'page' : undefined}
             >
@@ -130,12 +153,12 @@ export function SettingsHome() {
       <div className="flex flex-col gap-8 lg:hidden">
         <nav aria-label="Settings sections">
           <ul className="panel flex flex-col divide-y divide-[color:var(--line-soft)]">
-            {SETTINGS_SECTIONS.map((section) => {
-              const Icon = SECTION_ICONS[section.key];
+            {settingsSections().map((section) => {
+              const Icon = section.icon;
               return (
                 <li key={section.key}>
                   <Link
-                    to={settingsPath(section.key)}
+                    to={section.to}
                     className="flex min-h-14 items-center gap-3 px-4 py-3"
                     data-omr="settings-section-link"
                   >

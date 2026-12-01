@@ -417,6 +417,9 @@ export type Env = Omit<
   GITLAB_TOKEN_ERRORS: GitLabTokenSetting[];
 };
 
+/** The core's own setting names; an extension may not redefine one (`extensions/install.ts`). */
+export const CORE_ENV_KEYS: readonly string[] = Object.keys(envSchema.shape);
+
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const parsed = envSchema.safeParse(source);
   if (!parsed.success) {

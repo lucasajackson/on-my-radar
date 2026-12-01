@@ -20,6 +20,7 @@ import {
   ensureDefaultWorkspace,
   findOrCreateUser,
   findUserByEmail,
+  SIGNUP_REFUSED,
   touchLastSeen,
   type UserRow,
 } from '../auth/accounts.js';
@@ -72,6 +73,7 @@ import {
   unauthorized,
   type AppEnv,
 } from '../http.js';
+import { ExtensionError, slots } from '../extensions/registry.js';
 import { logger } from '../logger.js';
 import { loginCodeMessage, sendMail } from '../services/mail.js';
 import { networkOf } from '../services/public-request.js';
@@ -103,7 +105,7 @@ export function userDto(user: UserRow): UserDto {
  * must agree here: a target one accepts and the other does not is how a redirect
  * loop starts.
  */
-function safeNext(next: string | undefined): string {
+export function safeNext(next: string | undefined): string {
   return safeNextPath(next) ?? '/';
 }
 
@@ -126,11 +128,16 @@ for (const path of ['/password', '/password/*']) authRoutes.use(path, passwords)
 authRoutes.get('/config', async (c) => {
   const e = env();
   const endpoints = oidcConfigured(e) ? await getEndpoints() : null;
+  const methods = slots('loginMethods').flatMap((s) =>
+    s.value.map((m) => ({ id: m.id, label: m.label })),
+  );
   return c.json({
     email: { enabled: true, delivers: mailConfigured(e) },
     oidc: { enabled: Boolean(endpoints), name: e.OIDC_PROVIDER_NAME },
     password: { enabled: e.PASSWORD_LOGIN_ENABLED },
     singleUser: Boolean(e.SINGLE_USER_EMAIL),
+    // Sign-in methods extensions registered, mounted by `createApp`; absent when there are none.
+    ...(methods.length > 0 ? { methods } : {}),
   });
 });
 
@@ -570,13 +577,14 @@ function openOidcState(raw: string): OidcStateCookie | null {
  * with the SSO subject controlling an account it was not already linked to is
  * refused rather than resolved quietly.
  */
-async function resolveOidcUser(
-  profile: OidcProfile,
+async function resolveIdentityUser(
+  provider: string,
+  profile: IdentityProfile,
 ): Promise<{ user: UserRow; created: boolean } | { refusal: string }> {
   const db = getDb();
   const extras = { name: profile.name, avatarUrl: profile.avatarUrl };
   const sameIssuer = and(
-    eq(schema.identities.provider, 'oidc'),
+    eq(schema.identities.provider, provider),
     eq(schema.identities.issuer, profile.issuer),
   );
 
@@ -637,7 +645,7 @@ async function resolveOidcUser(
   // `OIDC_TRUST_IDP_EMAIL` is the operator vouching for the address when the IdP
   // does not (some providers send no email_verified). It decides only this first
   // link/create, and the takeover refusal above has already run.
-  if (!profile.emailVerified && !env().OIDC_TRUST_IDP_EMAIL) {
+  if (!profile.emailVerified && !(provider === 'oidc' && env().OIDC_TRUST_IDP_EMAIL)) {
     logger.warn({ existing: Boolean(existing) }, 'oidc sign-in refused: email not verified');
     return {
       refusal:
@@ -650,7 +658,7 @@ async function resolveOidcUser(
     .insert(schema.identities)
     .values({
       userId: result.user.id,
-      provider: 'oidc',
+      provider,
       issuer: profile.issuer,
       subject: profile.subject,
     })
@@ -715,12 +723,61 @@ authRoutes.get('/oidc/callback', async (c) => {
     return fail(err instanceof OidcError ? err.message : 'SSO sign-in failed. Try again.');
   }
 
-  const resolved = await resolveOidcUser(profile);
+  return finishIdentitySignIn(c, 'oidc', profile, stored.next);
+});
+
+/** Who an identity provider says signed in. `legacySubject` is the core OIDC client's alone. */
+export type IdentityProfile = Pick<
+  OidcProfile,
+  'subject' | 'issuer' | 'email' | 'emailVerified' | 'name' | 'avatarUrl'
+> & { legacySubject?: string | null };
+
+/**
+ * How a sign-in method an extension registered (`extensions/registry.ts`) signs a person in, and
+ * the only way it can: through `identities`, keyed by the method's own id as the provider, so it
+ * can never answer for an identity the core's SSO or another method holds. `next` must already
+ * have passed through `safeNext`.
+ */
+export async function signInWithIdentity(
+  c: Ctx,
+  methodId: string,
+  profile: IdentityProfile,
+  next: string,
+): Promise<Response> {
+  if (!slots('loginMethods').some((s) => s.value.some((m) => m.id === methodId)))
+    throw new ExtensionError(`"${methodId}" is not a registered sign-in method`);
+  // Single-user mode signs in through `/api/auth/session` and nowhere else.
+  if (env().SINGLE_USER_EMAIL)
+    return c.redirect(
+      `/login?error=${encodeURIComponent('This server signs in one person only.')}`,
+    );
+  return finishIdentitySignIn(c, methodId, profile, next);
+}
+
+/**
+ * Bind the person an identity provider vouched for (`resolveIdentityUser`), then open a browser
+ * session and go to `next`. The core's SSO callback and every extension sign-in method end here.
+ */
+async function finishIdentitySignIn(
+  c: Ctx,
+  provider: string,
+  profile: IdentityProfile,
+  next: string,
+): Promise<Response> {
+  const fail = (reason: string) => c.redirect(`/login?error=${encodeURIComponent(reason)}`);
+  let resolved;
+  try {
+    resolved = await resolveIdentityUser(provider, profile);
+  } catch (err) {
+    // An extension's sign-up policy said no (`auth/accounts.ts`): say so on the login screen.
+    if (err instanceof ApiError && err.code === SIGNUP_REFUSED) return fail(err.message);
+    throw err;
+  }
   if ('refusal' in resolved) return fail(resolved.refusal);
   const { user, created } = resolved;
 
   if (created) {
-    await recordAudit(null, 'user.signup', 'user', user.id, { via: 'oidc' });
+    await recordAudit(null, 'user.signup', 'user', user.id, { via: provider });
   }
   await afterSignIn(user, created);
 
@@ -729,5 +786,5 @@ authRoutes.get('/oidc/callback', async (c) => {
     ip: clientIp(c),
   });
   setSessionCookie(c, token);
-  return c.redirect(stored.next || '/');
-});
+  return c.redirect(next || '/');
+}

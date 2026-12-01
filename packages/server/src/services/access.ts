@@ -115,6 +115,7 @@ import {
   type Actor,
 } from '../http.js';
 import { env } from '../env.js';
+import { hasHook, hookRefusal } from '../extensions/registry.js';
 
 type AccessDb = Pick<Db, 'select' | 'selectDistinct'>;
 
@@ -877,6 +878,12 @@ export async function requireRadar(
   if (need === 'write' && !access.canWrite)
     throw forbidden('You have read-only access to this radar');
   if (need === 'manage' && !access.canManage) throw forbidden('Only the owner can do that');
+  // Outside `decide()`, after every core check has passed: an extension can only say no here.
+  // Reads are never offered to it, so a listing and a lookup cannot disagree about a radar.
+  if (need !== 'read' && hasHook('refuseRadarChange')) {
+    const refusal = await hookRefusal('refuseRadarChange', actor, access, need);
+    if (refusal) throw forbidden(refusal);
+  }
   return access;
 }
 

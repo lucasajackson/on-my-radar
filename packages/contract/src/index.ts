@@ -26,3 +26,4 @@ export * from './harnesses.js';
 export * from './checkout.js';
 
 export * from './support.js';
+export * from './spa.js';

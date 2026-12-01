@@ -16,6 +16,7 @@ import {
   listSubscriptionDeliveries,
 } from '../services/subscriptions.js';
 import { boundary, guard, guardResult, ok } from './result.js';
+import { ExtensionError, slots } from '../extensions/registry.js';
 import { AGENT_REPO_INSTRUCTIONS, registerAgentRepo } from './agent-repo.js';
 import { z } from 'zod';
 import {
@@ -2769,7 +2770,29 @@ export function buildMcpServer(principal: Actor): McpServer {
       }),
   );
 
+  registerExtensionTools(server, actor);
   return server;
+}
+
+/**
+ * Tools extensions registered (`extensions/registry.ts`), last, through the same error
+ * boundary as every core tool and with the same actor, so they meet the same service-layer
+ * guards. The SDK refuses a name that is already registered; that is named here, and
+ * `startServer` builds one server at boot so a clash stops the boot rather than a connection.
+ */
+function registerExtensionTools(server: McpServer, actor: Actor): void {
+  for (const { extension, value } of slots('tools'))
+    for (const tool of value) {
+      try {
+        server.registerTool(tool.name, tool.config, (args: Record<string, unknown>) =>
+          boundary(tool.name, () => tool.handler(actor, args)),
+        );
+      } catch (err) {
+        throw new ExtensionError(
+          `Extension "${extension}" cannot register tool "${tool.name}": ${(err as Error).message}`,
+        );
+      }
+    }
 }
 
 /** Trimmed blip shape for list results — full bodies would blow an agent's context. */

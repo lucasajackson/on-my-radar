@@ -22,6 +22,8 @@ for (const source of [
   'ee/server/src/main',
   '../../../ee/server/src/main',
   '../../../../ee/server/src/main.js',
+  '@roving-studio/sapphire-ui',
+  '@roving-studio/apps/registry',
 ]) {
   test(`packages/ may not import ${source}`, async () => {
     assert.equal((await restricted(`import x from '${source}';\nexport { x };\n`)).length, 1);

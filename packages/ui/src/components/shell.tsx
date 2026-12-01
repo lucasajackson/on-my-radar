@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import type { NotificationCountsDto, RadarDto } from '@onmyradar/contract';
 import { UniversalSearch } from './universal-search';
+import { uiSlots } from '../extensions';
 import { accentStyle } from '../lib/theme';
 import { prefersReducedMotion } from '../lib/motion';
 import { upFor, useNavStack } from '../lib/navstack';
@@ -255,6 +256,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     node.setAttribute('data-nav', nav.direction);
   }, [nav.direction, nav.nonce]);
 
+  // Slots extensions fill (`extensions.ts`); empty in the core, so nothing renders.
+  const frame = uiSlots('frame');
   return (
     <div className={`app-shell ${furled ? 'is-furled' : ''}`}>
       <aside ref={sidebar} className="app-sidebar" style={{ background: 'var(--ink-850)' }}>
@@ -337,6 +340,13 @@ export function AppShell({ children }: { children: ReactNode }) {
           <SidebarLink to="/repo" icon={<Bot className="h-4 w-4 opacity-70" />}>
             Agents
           </SidebarLink>
+          {uiSlots('nav')
+            .flat()
+            .map((item) => (
+              <SidebarLink key={item.to} to={item.to} icon={item.icon}>
+                {item.label}
+              </SidebarLink>
+            ))}
 
           <Link
             to="/notifications"
@@ -587,6 +597,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           ) : null}
         </nav>
 
+        {frame.map(({ rail: Rail }, i) => (Rail ? <Rail key={i} /> : null))}
         <div className="sidebar-foot">
           <SidebarLink
             to="/support"
@@ -623,6 +634,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="app-main">
+        {frame.map(({ top: Top }, i) => (Top ? <Top key={i} /> : null))}
         <UniversalSearch />
         <main className="scroll-area app-content">
           {/*

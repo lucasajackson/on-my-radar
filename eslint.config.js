@@ -138,6 +138,12 @@ export default tseslint.config(
               message:
                 'packages/ is the Community Edition and must not import from ee/. EE code registers itself through the extension registry; see ee/README.md.',
             },
+            {
+              // The proprietary Roving packages (Sapphire) belong to the hosted build (ADR-0032).
+              group: ['@roving-studio/*'],
+              message:
+                'The open core must not import @roving-studio packages. The hosted build adds them as extensions (packages/server/src/extensions/registry.ts, packages/ui/src/extensions.ts).',
+            },
           ],
         },
       ],

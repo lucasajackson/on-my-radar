@@ -1,4 +1,5 @@
 /** Explicit schema generations; partial migrations and unknown fields fail closed. */
+import { slots } from '../extensions/registry.js';
 import { ACCOUNT_EXPORT_TABLES, type ExportTablePolicy } from './account-export-tables.js';
 
 const internal = (table: string, exclude: string[], reason: string): ExportTablePolicy => ({
@@ -141,6 +142,19 @@ export const CLOSURE_EXPORT_POLICIES: readonly ExportTablePolicy[] = [
   internal('account_lifecycle_fences', ['user_id'], 'Internal account lifecycle locking'),
 ];
 
+/** Every table the core classifies, in any schema generation; an extension may claim none. */
+export const CORE_EXPORT_TABLES: ReadonlySet<string> = new Set(
+  [
+    ...ACCOUNT_EXPORT_TABLES,
+    ...STORAGE_EXPORT_INTERNALS,
+    ...GUEST_EXPORT_INTERNALS,
+    FINANCIAL_EXPORT_OBSERVATIONS,
+    ...BUILDER_EXPORT_INTERNALS,
+    ...FEATURE_EXPORT_INTERNALS,
+    ...CLOSURE_EXPORT_POLICIES,
+  ].map((p) => p.table),
+);
+
 export function accountExportPolicies(
   columns: readonly { table: string; column: string }[],
 ): readonly ExportTablePolicy[] {
@@ -206,5 +220,7 @@ export function accountExportPolicies(
     ...(builder ? BUILDER_EXPORT_INTERNALS : []),
     ...(features ? FEATURE_EXPORT_INTERNALS : []),
     ...(closure ? CLOSURE_EXPORT_POLICIES : []),
+    // Tables an extension owns; `extensions/install.ts` refused any the core already classifies.
+    ...slots('exportTables').flatMap((s) => s.value),
   ];
 }

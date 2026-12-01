@@ -12,7 +12,8 @@ import {
 } from '@onmyradar/contract';
 import { getDb, schema } from '../db/client.js';
 import { env } from '../env.js';
-import type { Actor } from '../http.js';
+import { hasHook, hookRefusal } from '../extensions/registry.js';
+import { ApiError, type Actor } from '../http.js';
 import { logger } from '../logger.js';
 import { recordAudit } from '../services/audit.js';
 import { invitationBypassFor } from '../services/invites.js';
@@ -24,6 +25,9 @@ import { lockOwner } from '../services/owner-lock.js';
 import { WELCOME_BLIP_BODY, WELCOME_RADAR } from './welcome.js';
 
 export type UserRow = typeof schema.users.$inferSelect;
+
+/** The error code of a new account an extension's sign-up policy refused. */
+export const SIGNUP_REFUSED = 'signup_refused';
 
 /**
  * With SIGNUP_MODE=open everyone is let straight in. Otherwise signup is
@@ -93,6 +97,11 @@ export async function findOrCreateUser(
     return { user: existing, created: false };
   }
 
+  // A sign-up policy an extension registered may refuse a new account; it can never admit one.
+  if (hasHook('refuseSignup')) {
+    const refusal = await hookRefusal('refuseSignup', normalized);
+    if (refusal) throw new ApiError(403, SIGNUP_REFUSED, refusal);
+  }
   const policy = accessPolicyFor(normalized);
   // An outstanding invitation from a *currently* active admin skips the queue.
   // Evaluated here, at the only moment an initial state is decided, and derived

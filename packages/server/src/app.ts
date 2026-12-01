@@ -3,7 +3,7 @@ import { subscriptionRoutes } from './routes/subscriptions.js';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
-import { API_V1 } from '@onmyradar/contract';
+import { API_V1, SPA_ROOT_SEGMENTS } from '@onmyradar/contract';
 import { Hono } from 'hono';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { secureHeaders } from 'hono/secure-headers';
@@ -20,6 +20,7 @@ import { refuseCrossSiteWrites } from './csrf.js';
 import { getDb, schema } from './db/client.js';
 import { agentSetupFiles } from './agent-setup.js';
 import { env } from './env.js';
+import { ExtensionError, slots } from './extensions/registry.js';
 import { ApiError, errorBody, type AppEnv, type Ctx } from './http.js';
 import { logger } from './logger.js';
 import { adminRoutes } from './routes/admin.js';
@@ -368,7 +369,88 @@ export function createApp() {
   });
 
   mountSpa(app);
+  mountExtensions(app);
   return app;
+}
+
+/**
+ * First path segments that belong to the core whatever is registered under them today: the
+ * machine paths `docs/` lists as contracts, and every page the web client draws (served as its
+ * shell from `notFound`, so no route of the core's own would show the clash).
+ */
+const RESERVED_ROOTS: ReadonlySet<string> = new Set([
+  'api',
+  'oauth',
+  '.well-known',
+  'mcp',
+  'hooks',
+  'agent-setup',
+  'health',
+  'metrics',
+  'assets',
+  ...SPA_ROOT_SEGMENTS,
+]);
+
+/** The core segment a root mount would take, if any: `/`, a reserved segment, or a parameter over all of them. */
+function rootClash(prefix: string): string | undefined {
+  const first = prefix.split('/')[1] ?? '';
+  if (first === '' || first.startsWith(':') || first.includes('*') || RESERVED_ROOTS.has(first))
+    return `/${first}`;
+  return undefined;
+}
+
+/**
+ * Whether some URL under `prefix` could match the core route `path`: segment by segment, a
+ * `:param` on either side matches anything and a core `*` matches the rest.
+ */
+function overlaps(path: string, prefix: string): boolean {
+  const core = path.split('/');
+  const ours = prefix.split('/');
+  for (const [i, segment] of ours.entries()) {
+    const theirs = core[i];
+    if (theirs === '*') return true;
+    if (theirs === undefined) return false;
+    if (theirs !== segment && !theirs.startsWith(':') && !segment.startsWith(':')) return false;
+  }
+  return true;
+}
+
+/**
+ * Routes and sign-in methods extensions registered (`extensions/registry.ts`). Mounted last,
+ * so a core handler always runs first, and refused at boot when they overlap a core route at
+ * all: an extension adds paths, it never takes one over.
+ */
+function mountExtensions(app: Hono<AppEnv>) {
+  const core = app.routes
+    .map((r) => r.path)
+    .filter((path) => !path.startsWith('/*') && path !== '*');
+  const mount = (extension: string, prefixes: string[], routes: Hono<AppEnv>, root: boolean) => {
+    for (const prefix of prefixes) {
+      const clash =
+        core.find((path) => overlaps(path, prefix)) ?? (root ? rootClash(prefix) : undefined);
+      if (clash)
+        throw new ExtensionError(
+          `Extension "${extension}" cannot mount ${prefix}: the core owns ${clash}`,
+        );
+    }
+    for (const prefix of prefixes) app.route(prefix, routes);
+  };
+  for (const { extension, value } of slots('routes'))
+    for (const route of value)
+      mount(
+        extension,
+        route.root ? [route.path] : [`/api${route.path}`, `${API_V1}${route.path}`],
+        route.router,
+        route.root === true,
+      );
+  for (const { extension, value } of slots('loginMethods'))
+    for (const method of value)
+      mount(
+        extension,
+        [`/api/auth/${method.id}`, `${API_V1}/auth/${method.id}`],
+        method.router,
+        false,
+      );
 }
 
 /* ----------------------------------- SPA --------------------------------- */

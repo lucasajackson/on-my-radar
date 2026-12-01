@@ -51,7 +51,9 @@ export type OutboxKind =
   | 'decision-event'
   | 'email'
   | 'object-cleanup'
-  | 'push';
+  | 'push'
+  // An extension's own kinds, namespaced `<extension>:<kind>` (`extensions/install.ts`).
+  | `${string}:${string}`;
 
 export interface OutboxJob {
   id: string;
@@ -77,8 +79,8 @@ function backoffSeconds(attempts: number): number {
   return Math.min(30 * 2 ** Math.max(0, attempts - 1), 3600);
 }
 
-type Handler = (payload: Record<string, unknown>, job: OutboxJob) => Promise<void>;
-const handlers = new Map<string, Handler>();
+export type OutboxHandler = (payload: Record<string, unknown>, job: OutboxJob) => Promise<void>;
+const handlers = new Map<string, OutboxHandler>();
 
 /**
  * Handlers are registered by the modules that own the work, so the queue knows
@@ -86,7 +88,7 @@ const handlers = new Map<string, Handler>();
  * process that imports the service modules — the web app via its routes, the
  * worker explicitly — has the full registry.
  */
-export function registerOutboxHandler(kind: OutboxKind, handler: Handler): void {
+export function registerOutboxHandler(kind: OutboxKind, handler: OutboxHandler): void {
   handlers.set(kind, handler);
 }
 

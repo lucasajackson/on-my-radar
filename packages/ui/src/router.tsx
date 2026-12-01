@@ -79,6 +79,7 @@ const PublicRadarRoute = lazyRouteComponent(
 );
 const RadarRoute = lazyRouteComponent(() => import('./routes/radar'), 'RadarRoute');
 import { RADAR_SETTINGS_SECTIONS } from './lib/radar-settings';
+import { sealUiExtensions, uiSlots } from './extensions';
 import { legacySettingsTarget } from './lib/settings-sections';
 const RadarSettingsRoute = lazyRouteComponent(
   () => import('./routes/radar-settings'),
@@ -611,6 +612,33 @@ const adminModelsRoute = createRoute({
   component: AdminModelsRoute,
 });
 
+/*
+ * Pages and settings sections extensions registered (`extensions.ts`), read once here; after
+ * this the route table is fixed and registering is refused. A page at a path the core already
+ * has stops the build of the router (below). Typed loosely on purpose: the core's links stay checked against the core's own routes.
+ */
+sealUiExtensions();
+const extensionPages = uiSlots('routes').flat();
+const extensionRoutes = (signedIn: boolean) =>
+  extensionPages
+    .filter((page) => (page.signedIn ?? false) === signedIn)
+    .map((page) =>
+      createRoute({
+        getParentRoute: () => (signedIn ? appRoute : rootRoute) as typeof rootRoute,
+        path: page.path,
+        component: page.component,
+      }),
+    ) as never[];
+const extensionSettingsRoutes = uiSlots('settingsSections')
+  .flat()
+  .map((section) =>
+    createRoute({
+      getParentRoute: () => settingsRoute,
+      path: `/${section.key}`,
+      component: section.component,
+    }),
+  ) as never[];
+
 /**
  * The split the file header promises, made structural: the public routes hang
  * off the root, everything that needs an account hangs off `appRoute`. A route
@@ -628,6 +656,7 @@ const routeTree = rootRoute.addChildren([
   oauthErrorRoute,
   legacyTopicsRoute,
   legacyTopicRoute,
+  ...extensionRoutes(false),
   appRoute.addChildren([
     homeRoute,
     radarsRoute,
@@ -655,6 +684,7 @@ const routeTree = rootRoute.addChildren([
       settingsConnectionsRoute,
       settingsEmailRoute,
       settingsDataRoute,
+      ...extensionSettingsRoutes,
     ]),
     adminRoute.addChildren([
       adminOverviewRoute,
@@ -662,6 +692,7 @@ const routeTree = rootRoute.addChildren([
       adminAgentsRoute,
       adminModelsRoute,
     ]),
+    ...extensionRoutes(true),
   ]),
 ]);
 
@@ -670,6 +701,22 @@ export const router = createRouter({
   defaultPreload: 'intent',
   defaultPendingComponent: () => <Spinner label="Opening page" />,
 });
+
+// An extension page never takes a core URL. The router refuses two routes with one id, but a
+// public page and a signed-in one at the same path have different ids, and `/radar/$a` and
+// `/radar/$b` are one URL: compare segments, a `$param` matching anything and `$` the rest.
+const segments = (path: string) => path.replace(/\/$/, '').split('/');
+const sameUrl = (a: string, b: string) => {
+  const [x, y] = [segments(a), segments(b)];
+  if (x.at(-1) === '$' || y.at(-1) === '$') return true;
+  return (
+    x.length === y.length &&
+    x.every((s, i) => s === y[i] || s.startsWith('$') || y[i]?.startsWith('$'))
+  );
+};
+for (const page of extensionPages)
+  if (Object.values(router.routesById).filter((r) => sameUrl(r.fullPath, page.path)).length > 1)
+    throw new Error(`An extension page cannot take ${page.path}: the core already has it`);
 
 declare module '@tanstack/react-router' {
   interface Register {

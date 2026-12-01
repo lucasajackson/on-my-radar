@@ -1,0 +1,82 @@
+/**
+ * Accepting extensions at boot (`registry.ts` says what an extension is). Every check that
+ * can be made from the extensions alone is made here, before anything takes effect; the two
+ * that need the assembled core (route paths, MCP tool names) are made where those are built,
+ * `createApp` and `buildMcpServer`, both of which run at boot.
+ */
+import { RADAR_TEMPLATE_IDS } from '@onmyradar/contract';
+import { CORE_ENV_KEYS } from '../env.js';
+import { CORE_EXPORT_TABLES } from '../services/account-export-schema.js';
+import { registerOutboxHandler } from '../services/outbox.js';
+import { ExtensionError, setInstalled, type ServerExtension } from './registry.js';
+
+const NAME = /^[a-z][a-z0-9-]*$/;
+
+export function installExtensions(
+  list: readonly ServerExtension[],
+  source: NodeJS.ProcessEnv = process.env,
+): void {
+  const taken = {
+    name: new Set<string>(),
+    setting: new Set<string>(CORE_ENV_KEYS),
+    tool: new Set<string>(),
+    template: new Set<string>(RADAR_TEMPLATE_IDS),
+    loginMethod: new Set<string>(),
+    exportTable: new Set<string>(CORE_EXPORT_TABLES),
+  };
+  const parsed = new Map<string, Readonly<Record<string, unknown>>>();
+  let migrationTracks = 0;
+
+  for (const ext of list) {
+    const refuse = (why: string): never => {
+      throw new ExtensionError(`Extension "${ext.name}" ${why}`);
+    };
+    // A core id or one another extension already holds is never replaced.
+    const claim = (kind: keyof typeof taken, id: string) => {
+      if (taken[kind].has(id)) refuse(`cannot register ${kind} "${id}": it is already taken`);
+      taken[kind].add(id);
+    };
+
+    if (!NAME.test(ext.name)) refuse('needs a lower-case kebab name');
+    claim('name', ext.name);
+
+    if (ext.env) {
+      for (const key of Object.keys(ext.env.shape)) claim('setting', key);
+      const result = ext.env.safeParse(source);
+      if (!result.success)
+        refuse(
+          `has an invalid environment:\n${result.error.issues
+            .map((i) => `  ${i.path.join('.') || '(root)'}: ${i.message}`)
+            .join('\n')}`,
+        );
+      parsed.set(ext.name, Object.freeze({ ...(result.data as Record<string, unknown>) }));
+    } else parsed.set(ext.name, Object.freeze({}));
+
+    for (const route of ext.routes ?? []) {
+      const { tool, reason } = route.coverage;
+      if (!route.path.startsWith('/') || Boolean(tool) === Boolean(reason))
+        refuse(`route ${route.path} must start with / and name exactly one MCP coverage`);
+    }
+    for (const tool of ext.tools ?? []) claim('tool', tool.name);
+    for (const id of Object.keys(ext.templates ?? {})) claim('template', id);
+    for (const method of ext.loginMethods ?? []) {
+      if (!NAME.test(method.id))
+        refuse(`sign-in method "${method.id}" needs a lower-case kebab id`);
+      claim('loginMethod', method.id);
+    }
+    // Namespaced by the extension's own name, so it can collide with neither the core's kinds
+    // (which have no colon) nor another extension's.
+    for (const kind of Object.keys(ext.outbox ?? {}))
+      if (!kind.startsWith(`${ext.name}:`))
+        refuse(`outbox kind "${kind}" must start "${ext.name}:"`);
+    if (ext.migrations !== undefined && ++migrationTracks > 1)
+      refuse('adds a second migration track; only one extension may');
+    for (const table of ext.exportTables ?? []) claim('exportTable', table.table);
+  }
+
+  // Only once every extension is accepted does any of it take effect.
+  setInstalled(list, parsed);
+  for (const ext of list)
+    for (const [kind, handler] of Object.entries(ext.outbox ?? {}))
+      registerOutboxHandler(kind as `${string}:${string}`, handler);
+}

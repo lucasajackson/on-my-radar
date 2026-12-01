@@ -429,6 +429,19 @@ export function LoginRoute({
               </a>
             </>
           ) : null}
+          {/* Sign-in methods an extension registered on the server; none in the core. */}
+          {config?.methods?.map((method) => (
+            <a
+              key={method.id}
+              className="btn mt-3 w-full justify-center"
+              href={`/api/auth/${method.id}/start${
+                destination === '/' ? '' : `?next=${encodeURIComponent(destination)}`
+              }`}
+            >
+              <KeyRound className="h-4 w-4" />
+              Continue with {method.label}
+            </a>
+          ))}
         </div>
         <p className="mt-5 text-center">
           <Link className="text-link" to="/help">

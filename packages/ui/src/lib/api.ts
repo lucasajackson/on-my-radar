@@ -290,6 +290,8 @@ export interface AuthConfig {
   /** Absent from a server older than self-host sign-in. */
   password?: { enabled: boolean };
   singleUser?: boolean;
+  /** Sign-in methods an extension registered (`/api/auth/<id>/start`); absent when none. */
+  methods?: { id: string; label: string }[];
 }
 
 /**
