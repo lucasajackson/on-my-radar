@@ -188,6 +188,9 @@ export function LoginRoute({
   };
 
   const passwordOn = config?.password?.enabled === true;
+  // Off only when the server refuses the emailed code to browsers (a hosted build signing in elsewhere).
+  const codeOn = config?.email.enabled !== false;
+  const formOn = codeOn || passwordOn;
 
   return (
     <div className="auth-screen flex min-h-full items-center justify-center px-5 py-12">
@@ -210,7 +213,9 @@ export function LoginRoute({
         ) : null}
 
         <div className={`panel p-5 ${invite || inviteError ? 'mt-4' : 'mt-8'}`}>
-          {passwordOn && method === 'password' && stage === 'email' ? (
+          {!formOn ? null : passwordOn &&
+            (method === 'password' || !codeOn) &&
+            stage === 'email' ? (
             <form
               className="flex flex-col gap-3"
               onSubmit={(event) => {
@@ -253,28 +258,33 @@ export function LoginRoute({
                 )}
                 Sign in
               </button>
-              <button
-                type="button"
-                className="btn btn-ghost justify-center"
-                onClick={() => {
-                  setMethod('code');
-                  setError(null);
-                }}
-              >
-                Email me a code instead
-              </button>
-              <button
-                type="button"
-                className="btn btn-ghost justify-center"
-                disabled={busy || !email.trim()}
-                onClick={() => {
-                  setResetting(true);
-                  setPassword('');
-                  void requestCode();
-                }}
-              >
-                Forgot password
-              </button>
+              {/* Both go through an emailed code, which the server may refuse to browsers. */}
+              {codeOn ? (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-ghost justify-center"
+                    onClick={() => {
+                      setMethod('code');
+                      setError(null);
+                    }}
+                  >
+                    Email me a code instead
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost justify-center"
+                    disabled={busy || !email.trim()}
+                    onClick={() => {
+                      setResetting(true);
+                      setPassword('');
+                      void requestCode();
+                    }}
+                  >
+                    Forgot password
+                  </button>
+                </>
+              ) : null}
             </form>
           ) : stage === 'email' ? (
             <form
@@ -413,11 +423,13 @@ export function LoginRoute({
 
           {config?.oidc.enabled ? (
             <>
-              <div className="my-4 flex items-center gap-3">
-                <span className="h-px flex-1 bg-[color:var(--line-soft)]" />
-                <span className="instrument">or</span>
-                <span className="h-px flex-1 bg-[color:var(--line-soft)]" />
-              </div>
+              {formOn ? (
+                <div className="my-4 flex items-center gap-3">
+                  <span className="h-px flex-1 bg-[color:var(--line-soft)]" />
+                  <span className="instrument">or</span>
+                  <span className="h-px flex-1 bg-[color:var(--line-soft)]" />
+                </div>
+              ) : null}
               <a
                 className="btn w-full justify-center"
                 href={`/api/auth/oidc/start${
@@ -430,10 +442,10 @@ export function LoginRoute({
             </>
           ) : null}
           {/* Sign-in methods an extension registered on the server; none in the core. */}
-          {config?.methods?.map((method) => (
+          {config?.methods?.map((method, i) => (
             <a
               key={method.id}
-              className="btn mt-3 w-full justify-center"
+              className={`btn w-full justify-center ${formOn || config.oidc.enabled || i > 0 ? 'mt-3' : ''}`}
               href={`/api/auth/${method.id}/start${
                 destination === '/' ? '' : `?next=${encodeURIComponent(destination)}`
               }`}

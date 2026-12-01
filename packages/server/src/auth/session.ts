@@ -25,6 +25,7 @@ function cookieOptions() {
 }
 
 export interface IssuedSession {
+  id: string;
   token: string;
   expiresAt: Date;
 }
@@ -51,7 +52,7 @@ export async function createSession(
 ): Promise<IssuedSession> {
   const token = newSessionToken();
   const expiresAt = new Date(Date.now() + SESSION_TTL_DAYS * 24 * 60 * 60 * 1000);
-  await getDb().transaction(async (tx) => {
+  const id = await getDb().transaction(async (tx) => {
     if (meta.passwordHash) {
       const [current] = await tx
         .select({ hash: schema.userPasswords.hash })
@@ -65,17 +66,22 @@ export async function createSession(
         .for('share');
       if (!current) throw new PasswordChangedError();
     }
-    await tx.insert(schema.sessions).values({
-      userId: user.id,
-      tokenHash: hashSecret(token),
-      userAgent: meta.userAgent?.slice(0, 400) ?? null,
-      ip: meta.ip ?? null,
-      client: meta.client ?? 'web',
-      label: meta.label?.slice(0, 120) ?? null,
-      expiresAt,
-    });
+    const [row] = await tx
+      .insert(schema.sessions)
+      .values({
+        userId: user.id,
+        tokenHash: hashSecret(token),
+        userAgent: meta.userAgent?.slice(0, 400) ?? null,
+        ip: meta.ip ?? null,
+        client: meta.client ?? 'web',
+        label: meta.label?.slice(0, 120) ?? null,
+        expiresAt,
+      })
+      .returning({ id: schema.sessions.id });
+    if (!row) throw new Error('the session insert returned no row');
+    return row.id;
   });
-  return { token, expiresAt };
+  return { id, token, expiresAt };
 }
 
 export interface ResolvedSession {

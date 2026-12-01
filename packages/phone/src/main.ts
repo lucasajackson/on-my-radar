@@ -52,9 +52,14 @@ const PACKAGE_ROOT = resolve(HERE, '..');
 const REPO_ROOT = resolve(PACKAGE_ROOT, '..', '..');
 
 const OUT_DIR = process.env['OMR_PHONE_OUT'] ?? join(PACKAGE_ROOT, '.out');
-const UI_DIST = join(REPO_ROOT, 'packages', 'ui', 'dist');
-const SERVER_ENTRY = join(REPO_ROOT, 'packages', 'server', 'dist', 'index.js');
-const WORKER_ENTRY = join(REPO_ROOT, 'packages', 'server', 'dist', 'worker.js');
+// Another build of the same product (the hosted edition) points these at its own server and SPA.
+const UI_DIST = process.env['OMR_PHONE_UI_DIST'] ?? join(REPO_ROOT, 'packages', 'ui', 'dist');
+const SERVER_ENTRY =
+  process.env['OMR_PHONE_SERVER_ENTRY'] ??
+  join(REPO_ROOT, 'packages', 'server', 'dist', 'index.js');
+const WORKER_ENTRY =
+  process.env['OMR_PHONE_WORKER_ENTRY'] ??
+  join(REPO_ROOT, 'packages', 'server', 'dist', 'worker.js');
 
 /**
  * Its own database, always. Two earlier runs shared one and silently corrupted

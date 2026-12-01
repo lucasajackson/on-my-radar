@@ -73,7 +73,14 @@ import {
   unauthorized,
   type AppEnv,
 } from '../http.js';
-import { ExtensionError, slots } from '../extensions/registry.js';
+import {
+  ExtensionError,
+  hasHook,
+  hookRefusal,
+  signOutContinuation,
+  slots,
+  type CoreSignInMethod,
+} from '../extensions/registry.js';
 import { logger } from '../logger.js';
 import { loginCodeMessage, sendMail } from '../services/mail.js';
 import { networkOf } from '../services/public-request.js';
@@ -124,17 +131,41 @@ const passwords = only(() => env().PASSWORD_LOGIN_ENABLED);
 for (const path of ['/request-code', '/verify-code', '/oidc/*']) authRoutes.use(path, humans);
 for (const path of ['/password', '/password/*']) authRoutes.use(path, passwords);
 
+/**
+ * An extension's refusal of a core sign-in method for this kind of client (`refuseSignIn`):
+ * a browser is handed a cookie, any other client a token.
+ */
+async function signInRefusal(
+  method: CoreSignInMethod,
+  client: SessionClient | undefined,
+): Promise<string | null> {
+  if (!hasHook('refuseSignIn')) return null;
+  return hookRefusal('refuseSignIn', method, isBearer(client) ? 'app' : 'browser');
+}
+
+async function assertSignInAllowed(
+  method: CoreSignInMethod,
+  client: SessionClient | undefined,
+): Promise<void> {
+  const refusal = await signInRefusal(method, client);
+  if (refusal) throw new ApiError(403, 'signin_refused', refusal);
+}
+
 /** What the login screen needs to render itself. */
 authRoutes.get('/config', async (c) => {
   const e = env();
-  const endpoints = oidcConfigured(e) ? await getEndpoints() : null;
+  // A method an extension refuses the browser is left off the screen rather than failing on use.
+  const [emailRefused, passwordRefused, oidcRefused] = await Promise.all(
+    (['email', 'password', 'oidc'] as const).map((m) => signInRefusal(m, undefined)),
+  );
+  const endpoints = oidcConfigured(e) && !oidcRefused ? await getEndpoints() : null;
   const methods = slots('loginMethods').flatMap((s) =>
-    s.value.map((m) => ({ id: m.id, label: m.label })),
+    s.value.filter((m) => m.offered?.() !== false).map((m) => ({ id: m.id, label: m.label })),
   );
   return c.json({
-    email: { enabled: true, delivers: mailConfigured(e) },
+    email: { enabled: !emailRefused, delivers: mailConfigured(e) },
     oidc: { enabled: Boolean(endpoints), name: e.OIDC_PROVIDER_NAME },
-    password: { enabled: e.PASSWORD_LOGIN_ENABLED },
+    password: { enabled: e.PASSWORD_LOGIN_ENABLED && !passwordRefused },
     singleUser: Boolean(e.SINGLE_USER_EMAIL),
     // Sign-in methods extensions registered, mounted by `createApp`; absent when there are none.
     ...(methods.length > 0 ? { methods } : {}),
@@ -342,6 +373,7 @@ async function finishSignIn(
 
 authRoutes.post('/verify-code', async (c) => {
   const input = await readJson(c, verifyCodeSchema);
+  await assertSignInAllowed('email', input.client);
   await redeemLoginCode(c, input);
 
   const existed = await findUserByEmail(input.email);
@@ -364,6 +396,7 @@ const MISS = 'Email or password is not right.';
  */
 authRoutes.post('/password/login', async (c) => {
   const input = await readJson(c, passwordLoginSchema);
+  await assertSignInAllowed('password', input.client);
   const ip = clientIp(c);
   try {
     await chargePasswordAttempt(input.email, ip ? networkOf(ip) : null);
@@ -398,6 +431,7 @@ function assertUsablePassword(email: string, password: string): void {
 /** Forgot password: an emailed code proves the mailbox, then sets the new password and ends every session. */
 authRoutes.post('/password/reset', async (c) => {
   const input = await readJson(c, passwordResetSchema);
+  await assertSignInAllowed('password', input.client);
   assertUsablePassword(input.email, input.password);
   await redeemLoginCode(c, input);
 
@@ -507,9 +541,19 @@ async function afterSignIn(user: UserRow, isNew: boolean): Promise<void> {
 
 authRoutes.post('/logout', async (c) => {
   const actor = c.get('actor');
+  // Asked before the session goes: a session a sign-in method opened is signed out there too.
+  // A failing hook costs only the continuation: the session here always ends.
+  let via: string | null = null;
+  if (actor?.sessionId && hasHook('signOutVia')) {
+    try {
+      via = await signOutContinuation(actor.sessionId);
+    } catch (err) {
+      logger.warn({ err, sessionId: actor.sessionId }, 'sign-out continuation failed');
+    }
+  }
   if (actor?.sessionId) await revokeSession(actor.sessionId);
   clearSessionCookie(c);
-  return c.json({ ok: true });
+  return c.json({ ok: true, ...(via ? { continue: via } : {}) });
 });
 
 authRoutes.patch('/profile', async (c) => {
@@ -678,6 +722,8 @@ async function resolveIdentityUser(
 }
 
 authRoutes.get('/oidc/start', async (c) => {
+  const refused = await signInRefusal('oidc', undefined);
+  if (refused) return c.redirect(`/login?error=${encodeURIComponent(refused)}`);
   const request = await buildAuthorizationRequest();
   if (!request) throw badRequest('SSO is not configured on this server');
 
@@ -708,6 +754,8 @@ authRoutes.get('/oidc/callback', async (c) => {
 
   const stored = sealed ? openOidcState(sealed) : null;
   if (!stored) return fail('Your sign-in attempt expired. Try again.');
+  const refused = await signInRefusal('oidc', undefined);
+  if (refused) return fail(refused);
 
   const returnedState = c.req.query('state');
   const code = c.req.query('code');
@@ -743,6 +791,8 @@ export async function signInWithIdentity(
   methodId: string,
   profile: IdentityProfile,
   next: string,
+  /** Runs with the new browser session's id before the response is sent. */
+  onSession?: (sessionId: string) => Promise<void>,
 ): Promise<Response> {
   if (!slots('loginMethods').some((s) => s.value.some((m) => m.id === methodId)))
     throw new ExtensionError(`"${methodId}" is not a registered sign-in method`);
@@ -751,7 +801,7 @@ export async function signInWithIdentity(
     return c.redirect(
       `/login?error=${encodeURIComponent('This server signs in one person only.')}`,
     );
-  return finishIdentitySignIn(c, methodId, profile, next);
+  return finishIdentitySignIn(c, methodId, profile, next, onSession);
 }
 
 /**
@@ -763,6 +813,7 @@ async function finishIdentitySignIn(
   provider: string,
   profile: IdentityProfile,
   next: string,
+  onSession?: (sessionId: string) => Promise<void>,
 ): Promise<Response> {
   const fail = (reason: string) => c.redirect(`/login?error=${encodeURIComponent(reason)}`);
   let resolved;
@@ -781,10 +832,11 @@ async function finishIdentitySignIn(
   }
   await afterSignIn(user, created);
 
-  const { token } = await createSession(user, {
+  const { id, token } = await createSession(user, {
     userAgent: c.req.header('user-agent') ?? null,
     ip: clientIp(c),
   });
+  if (onSession) await onSession(id);
   setSessionCookie(c, token);
   return c.redirect(next || '/');
 }

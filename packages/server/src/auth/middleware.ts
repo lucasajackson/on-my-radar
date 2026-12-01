@@ -35,7 +35,14 @@ import { API_V1 } from '@onmyradar/contract';
 import { INTEGRATION_TOKEN_PREFIX, SESSION_TOKEN_PREFIX } from './crypto.js';
 import type { AppEnv } from '../http.js';
 import { env } from '../env.js';
-import { resolveSession as resolveStoredSession, readSessionCookie } from './session.js';
+import {
+  clearSessionCookie,
+  resolveSession as resolveStoredSession,
+  readSessionCookie,
+  revokeSession,
+} from './session.js';
+import { hasHook, hookRefusal } from '../extensions/registry.js';
+import { logger } from '../logger.js';
 import { admitOnOpenSignup } from './accounts.js';
 import { resolveBearerToken } from './bearer.js';
 import { resolveIntegrationToken } from './integration.js';
@@ -82,10 +89,30 @@ async function resolveSession(token: string) {
   return session;
 }
 
+/**
+ * A session an extension has not ended (`refuseSession`), however it is presented: in the cookie
+ * or as a bearer token. A refused one is revoked and its cookie cleared, so the request goes on
+ * as signed out.
+ */
+async function liveSession(c: Context<AppEnv>, token: string) {
+  const session = await resolveSession(token);
+  if (!session || !hasHook('refuseSession')) return session;
+  const refusal = await hookRefusal(
+    'refuseSession',
+    { sessionId: session.sessionId, userId: session.user.id },
+    c.req.raw,
+  );
+  if (!refusal) return session;
+  logger.info({ sessionId: session.sessionId, refusal }, 'session ended by an extension');
+  await revokeSession(session.sessionId);
+  clearSessionCookie(c);
+  return null;
+}
+
 export const attachActor = (): MiddlewareHandler<AppEnv> => async (c, next) => {
   const cookie = cookieOriginAllowed(c) ? readSessionCookie(c) : undefined;
   if (cookie) {
-    const session = await resolveSession(cookie);
+    const session = await liveSession(c, cookie);
     if (session) {
       c.set('actor', {
         user: session.user,
@@ -105,7 +132,7 @@ export const attachActor = (): MiddlewareHandler<AppEnv> => async (c, next) => {
       // A session token presented as a bearer credential is the same session,
       // and therefore the same person, as one presented in a cookie.
       if (token.startsWith(SESSION_TOKEN_PREFIX)) {
-        const session = await resolveSession(token);
+        const session = await liveSession(c, token);
         if (session) {
           c.set('actor', {
             user: session.user,

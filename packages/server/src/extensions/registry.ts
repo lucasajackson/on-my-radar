@@ -59,7 +59,12 @@ export interface LoginMethod {
   id: string;
   label: string;
   router: Hono<AppEnv>;
+  /** Whether the login screen offers it now; absent means always. Its router stays mounted either way. */
+  offered?: () => boolean;
 }
+
+/** The core's own ways to sign in, which `refuseSignIn` can turn off. */
+export type CoreSignInMethod = 'email' | 'password' | 'oidc';
 
 /** A worker lane: `step` returns whether it did work; an idle lane sleeps `idleMs`. */
 export interface WorkerLane {
@@ -81,6 +86,32 @@ export interface ExtensionHooks {
     access: RadarAccess,
     need: Exclude<AccessNeed, 'read'>,
   ) => Refusal | Promise<Refusal>;
+  /**
+   * Before a core sign-in method signs someone in: `browser` gets a cookie, `app` is a native or
+   * CLI client that is handed a token. A refused browser method is also left off the login screen.
+   */
+  refuseSignIn?: (
+    method: CoreSignInMethod,
+    client: 'browser' | 'app',
+  ) => Refusal | Promise<Refusal>;
+  /** After the core accepted a browser session cookie (`attachActor`). A refusal ends that session. */
+  refuseSession?: (
+    session: { sessionId: string; userId: string },
+    request: Request,
+  ) => Refusal | Promise<Refusal>;
+  /**
+   * Hold new accounts on the waitlist although `SIGNUP_MODE` is open. Never opens a waitlisted
+   * install. Synchronous, because every sign-up decision reads it.
+   */
+  holdSignups?: () => boolean;
+  /**
+   * Where a browser goes to finish signing out a session that a registered sign-in method opened:
+   * that method's own `/api/auth/<id>/logout`, which signs out at the identity provider too. The
+   * core ends its own session first either way; anything else a hook returns is ignored.
+   */
+  signOutVia?: (
+    sessionId: string,
+  ) => string | null | undefined | Promise<string | null | undefined>;
 }
 
 export interface ServerExtension {
@@ -147,15 +178,34 @@ export function hasHook(name: keyof ExtensionHooks): boolean {
   return installed.some((e) => e.hooks?.[name] !== undefined);
 }
 
+/** Whether an extension is holding sign-ups on the waitlist (`ExtensionHooks.holdSignups`). */
+export function signupsHeld(): boolean {
+  return installed.some((e) => e.hooks?.holdSignups?.() === true);
+}
+
 /**
  * The first refusal any extension's hook gives, or null. Only a non-empty string refuses: a
  * hook cannot return a grant, so the worst a hook can do is say no. A hook that throws fails
  * the request, which is also a no.
  */
-export async function hookRefusal<H extends keyof ExtensionHooks>(
-  name: H,
-  ...args: Parameters<NonNullable<ExtensionHooks[H]>>
-): Promise<string | null> {
+/**
+ * The path a browser must POST to finish signing out (`ExtensionHooks.signOutVia`): only a
+ * registered sign-in method's own logout route, so a hook cannot send anybody anywhere else.
+ */
+export async function signOutContinuation(sessionId: string): Promise<string | null> {
+  const methods = new Set(
+    installed.flatMap((e) => (e.loginMethods ?? []).map((m) => `/api/auth/${m.id}/logout`)),
+  );
+  for (const e of installed) {
+    const via = await e.hooks?.signOutVia?.(sessionId);
+    if (typeof via === 'string' && methods.has(via)) return via;
+  }
+  return null;
+}
+
+export async function hookRefusal<
+  H extends Exclude<keyof ExtensionHooks, 'holdSignups' | 'signOutVia'>,
+>(name: H, ...args: Parameters<NonNullable<ExtensionHooks[H]>>): Promise<string | null> {
   for (const e of installed) {
     const hook = e.hooks?.[name] as ((...a: typeof args) => Refusal | Promise<Refusal>) | undefined;
     if (!hook) continue;

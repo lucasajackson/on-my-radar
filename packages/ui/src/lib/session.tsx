@@ -176,14 +176,25 @@ export function useSignOut(): () => Promise<void> {
   const client = useQueryClient();
   const navigate = useNavigate();
   return async () => {
+    let signedOut;
     try {
-      await api.auth.logout();
+      signedOut = await api.auth.logout();
     } catch (err) {
       notify(err instanceof ApiError ? err.message : 'Could not sign out. Try again.', 'error');
       return;
     }
     forgetDrafts(CHARTER_DRAFTS);
     client.clear();
+    // Signed in through a method that signs out at its provider too: a top-level POST there,
+    // which ends on that provider's own page. Only a same-origin auth path is followed.
+    if (signedOut.continue?.startsWith('/api/auth/')) {
+      const form = document.createElement('form');
+      form.method = 'post';
+      form.action = signedOut.continue;
+      document.body.append(form);
+      form.submit();
+      return;
+    }
     notify('Signed out');
     void navigate({ to: '/login' });
   };

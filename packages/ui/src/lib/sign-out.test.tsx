@@ -14,7 +14,7 @@ afterEach(() => {
   navigate.mockReset();
 });
 
-async function signOutWith(logout: () => Promise<{ ok: true }>) {
+async function signOutWith(logout: () => Promise<{ ok: true; continue?: string }>) {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   vi.spyOn(api.auth, 'logout').mockImplementation(logout);
   const client = new QueryClient();
@@ -50,4 +50,22 @@ it('stays put, still signed in, when the server did not end the session', async 
   );
   expect(client.getQueryData(queryKeys.session)).toBeDefined();
   expect(navigate).not.toHaveBeenCalled();
+});
+
+it('posts on to the sign-in method when the server says this session signs out there too', async () => {
+  const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => undefined);
+  const client = await signOutWith(async () => ({ ok: true, continue: '/api/auth/roving/logout' }));
+  expect(client.getQueryData(queryKeys.session)).toBeUndefined();
+  expect(submit).toHaveBeenCalledTimes(1);
+  const form = submit.mock.contexts[0] as HTMLFormElement;
+  expect(form.method).toBe('post');
+  expect(new URL(form.action).pathname).toBe('/api/auth/roving/logout');
+  expect(navigate).not.toHaveBeenCalled();
+});
+
+it('ignores a continuation that is not one of its own sign-in paths', async () => {
+  const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => undefined);
+  await signOutWith(async () => ({ ok: true, continue: 'https://evil.example/logout' }));
+  expect(submit).not.toHaveBeenCalled();
+  expect(navigate).toHaveBeenCalledWith({ to: '/login' });
 });

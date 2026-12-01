@@ -32,7 +32,7 @@ import {
   type WaitlistRequestInput,
   type WaitlistResponseDto,
 } from '@onmyradar/contract';
-import { accessPolicyFor } from '../auth/accounts.js';
+import { accessPolicyFor, signupMode } from '../auth/accounts.js';
 import { getDb, schema } from '../db/client.js';
 import { env } from '../env.js';
 import { logger } from '../logger.js';
@@ -56,7 +56,7 @@ export function openSignupResponse(): WaitlistResponseDto {
 }
 
 export function waitlistResponse(): WaitlistResponseDto {
-  return env().SIGNUP_MODE === 'open' ? openSignupResponse() : WAITLIST_RESPONSE;
+  return signupMode() === 'open' ? openSignupResponse() : WAITLIST_RESPONSE;
 }
 
 /** What happened, for tests and the log. Never returned to the caller. */

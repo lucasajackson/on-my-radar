@@ -236,3 +236,67 @@ it('asks for a password when the instance has them, and offers a code instead', 
     vi.restoreAllMocks();
   }
 });
+
+it('shows only the registered sign-in method when the server refuses the emailed code to browsers', async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  vi.spyOn(api.auth, 'config').mockResolvedValue({
+    email: { enabled: false, delivers: true },
+    oidc: { enabled: false, name: 'SSO' },
+    password: { enabled: false },
+    methods: [{ id: 'roving', label: 'Roving' }],
+  });
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={new QueryClient()}>
+          <LoginRoute />
+        </QueryClientProvider>,
+      ),
+    );
+    // The config arrives after the first render.
+    for (let i = 0; i < 20 && !host.querySelector('a[href^="/api/auth/roving"]'); i++)
+      await act(() => new Promise((resolve) => setTimeout(resolve, 10)));
+    expect(host.querySelector('input[type="email"]')).toBeNull();
+    expect(host.textContent).not.toContain(' or ');
+    const roving = host.querySelector<HTMLAnchorElement>('a[href="/api/auth/roving/start"]');
+    expect(roving?.textContent).toBe('Continue with Roving');
+    expect(roving?.className).not.toContain('mt-3');
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    vi.restoreAllMocks();
+  }
+});
+
+it('offers no emailed code beside the password when the server refuses codes to browsers', async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  vi.spyOn(api.auth, 'config').mockResolvedValue({
+    email: { enabled: false, delivers: true },
+    oidc: { enabled: false, name: 'SSO' },
+    password: { enabled: true },
+  });
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={new QueryClient()}>
+          <LoginRoute />
+        </QueryClientProvider>,
+      ),
+    );
+    for (let i = 0; i < 20 && !host.querySelector('input[type=password]'); i++)
+      await act(() => new Promise((resolve) => setTimeout(resolve, 10)));
+    expect(host.querySelector('input[type=password]')).not.toBeNull();
+    expect(host.textContent).not.toContain('Email me a code instead');
+    expect(host.textContent).not.toContain('Forgot password');
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    vi.restoreAllMocks();
+  }
+});

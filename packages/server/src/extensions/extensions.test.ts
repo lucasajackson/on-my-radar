@@ -4,12 +4,15 @@
  */
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../app.js';
-import { findOrCreateUser } from '../auth/accounts.js';
+import { accessPolicyFor, findOrCreateUser, signupMode } from '../auth/accounts.js';
+import { createSession } from '../auth/session.js';
 import { getDb, schema } from '../db/client.js';
+import { env, loadEnv, setEnvForTesting } from '../env.js';
 import { runMigrations } from '../db/migrate.js';
 import type { Actor, AppEnv, Ctx } from '../http.js';
 import { buildMcpServer } from '../mcp/server.js';
@@ -32,6 +35,8 @@ process.env['SESSION_SECRET'] ??= 'test-only-session-secret-not-used-anywhere-el
 
 const hello = () => new Hono<AppEnv>().get('/', (c) => c.json({ hello: 'extension' }));
 const install = (...list: ServerExtension[]) => installExtensions(list, {});
+/** This server's own origin, which the same-origin guard accepts (CI sets its own PUBLIC_URL). */
+const ownOrigin = () => new URL(env().PUBLIC_URL).origin;
 const agent = { kind: 'agent', user: { id: 'u' }, scopes: null } as unknown as Actor;
 
 afterEach(() => installExtensions([]));
@@ -149,6 +154,52 @@ describe('routes and sign-in methods', () => {
       expect(await (await app.request(path)).json(), path).toEqual({ hello: 'extension' });
     const config = (await (await app.request('/api/auth/config')).json()) as { methods: unknown };
     expect(config.methods).toEqual([{ id: 'roving', label: 'Roving' }]);
+  });
+
+  it('leaves a method the extension does not offer off the login screen, still mounted', async () => {
+    install({
+      name: 'a',
+      loginMethods: [{ id: 'roving', label: 'Roving', router: hello(), offered: () => false }],
+    });
+    const app = createApp();
+    const config = (await (await app.request('/api/auth/config')).json()) as object;
+    expect(config).not.toHaveProperty('methods');
+    expect(await (await app.request('/api/auth/roving')).json()).toEqual({ hello: 'extension' });
+  });
+
+  it('refuses core sign-in methods to the browser only, and hides them from the login screen', async () => {
+    const hook = vi.fn((_method: string, client: string) =>
+      client === 'browser' ? 'Sign in with Roving' : null,
+    );
+    install({ name: 'a', hooks: { refuseSignIn: hook } });
+    const app = createApp();
+    const config = (await (await app.request('/api/auth/config')).json()) as {
+      email: { enabled: boolean };
+      password: { enabled: boolean };
+    };
+    expect(config.email.enabled).toBe(false);
+    expect(config.password.enabled).toBe(false);
+    const post = (path: string, body: object) =>
+      app.request(path, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin: ownOrigin() },
+        body: JSON.stringify(body),
+      });
+    const browser = await post('/api/auth/verify-code', { email: 'a@x.test', code: '123456' });
+    expect(browser.status).toBe(403);
+    expect(await browser.json()).toMatchObject({ error: { code: 'signin_refused' } });
+    // A native client is asked about as an app; the hook lets it through to the code check.
+    const native = await post('/api/auth/verify-code', {
+      email: 'a@x.test',
+      code: '123456',
+      client: 'ios',
+    });
+    expect(native.status).not.toBe(403);
+    expect(hook).toHaveBeenCalledWith('email', 'app');
+    const oidc = await app.request('/api/auth/oidc/start');
+    expect(oidc.headers.get('location')).toBe(
+      `/login?error=${encodeURIComponent('Sign in with Roving')}`,
+    );
   });
 
   it.each([
@@ -315,6 +366,125 @@ describe.skipIf(!process.env['DATABASE_URL'])('refusals never widen access (real
     await expect(requireRadar(radar.id, viewer, 'write')).rejects.toMatchObject({ status: 403 });
     await expect(requireRadar(radar.id, stranger, 'write')).rejects.toMatchObject({ status: 404 });
     expect(hook).not.toHaveBeenCalled();
+  });
+
+  it('holds sign-ups on the waitlist while SIGNUP_MODE is open, and never opens a waitlist', async () => {
+    setEnvForTesting(loadEnv({ ...process.env, SIGNUP_MODE: 'open' }));
+    expect(signupMode()).toBe('open');
+    install({ name: 'a', hooks: { holdSignups: () => true } });
+    expect(signupMode()).toBe('waitlist');
+    expect(accessPolicyFor(`held-${rnd()}@example.test`).state).toBe('pending');
+    const held = await findOrCreateUser(`held-${rnd()}@example.test`);
+    expect(held.user.state).toBe('pending');
+    install({ name: 'a', hooks: { holdSignups: () => false } });
+    expect(signupMode()).toBe('open');
+    setEnvForTesting(loadEnv({ ...process.env, SIGNUP_MODE: 'waitlist' }));
+    install({ name: 'a', hooks: { holdSignups: () => false } });
+    expect(signupMode()).toBe('waitlist');
+    setEnvForTesting(null);
+  });
+
+  it('ends a browser session an extension refuses, and keeps one it does not', async () => {
+    const owner = await person('session');
+    const kept = await createSession(owner.user);
+    const ended = await createSession(owner.user);
+    const hook = vi.fn((s: { sessionId: string }) =>
+      s.sessionId === ended.id ? 'Your Roving sign-in ended' : null,
+    );
+    install({ name: 'a', hooks: { refuseSession: hook } });
+    const app = createApp();
+    const who = async (token: string) => {
+      const res = await app.request('/api/auth/session', {
+        headers: { cookie: `omr_session=${token}` },
+      });
+      return { body: (await res.json()) as { user: { id: string } | null }, res };
+    };
+    expect((await who(kept.token)).body.user?.id).toBe(owner.user.id);
+    const refused = await who(ended.token);
+    expect(refused.body.user).toBeNull();
+    expect(refused.res.headers.get('set-cookie')).toMatch(/omr_session=;/);
+    // The same session presented as a bearer token is refused too, not let through.
+    const viaBearer = await createSession(owner.user);
+    const bearerHook = vi.fn((s: { sessionId: string }) =>
+      s.sessionId === viaBearer.id ? 'Your Roving sign-in ended' : null,
+    );
+    install({ name: 'a', hooks: { refuseSession: bearerHook } });
+    const asBearer = await createApp().request('/api/auth/session', {
+      headers: { authorization: `Bearer ${viaBearer.token}` },
+    });
+    expect(((await asBearer.json()) as { user: unknown }).user).toBeNull();
+    expect(bearerHook).toHaveBeenCalled();
+    installExtensions([]);
+    const after = await createApp().request('/api/auth/session', {
+      headers: { authorization: `Bearer ${viaBearer.token}` },
+    });
+    expect(((await after.json()) as { user: unknown }).user).toBeNull();
+    installExtensions([]);
+    // Revoked, not just hidden: without the hook it is still gone.
+    expect((await who(ended.token)).body.user).toBeNull();
+    expect((await who(kept.token)).body.user?.id).toBe(owner.user.id);
+  });
+
+  it("continues a sign-out only to a registered method's own logout, asked before the session ends", async () => {
+    const owner = await person('signout');
+    const app = createApp();
+    const out = async (token: string) =>
+      (await (
+        await app.request('/api/auth/logout', {
+          method: 'POST',
+          headers: { cookie: `omr_session=${token}`, origin: ownOrigin() },
+        })
+      ).json()) as { ok: boolean; continue?: string };
+    const seen: string[] = [];
+    const via = vi.fn(async (sessionId: string) => {
+      const [row] = await getDb()
+        .select({ id: schema.sessions.id })
+        .from(schema.sessions)
+        .where(eq(schema.sessions.id, sessionId));
+      if (row) seen.push(row.id);
+      return '/api/auth/roving/logout';
+    });
+    install({
+      name: 'a',
+      loginMethods: [{ id: 'roving', label: 'R', router: hello() }],
+      hooks: { signOutVia: via },
+    });
+    const first = await createSession(owner.user);
+    expect(await out(first.token)).toEqual({ ok: true, continue: '/api/auth/roving/logout' });
+    expect(seen).toEqual([first.id]);
+    // Anywhere else is ignored: another origin, or a path no method registered.
+    for (const elsewhere of ['https://evil.example/logout', '/api/auth/other/logout', '//evil']) {
+      install({
+        name: 'a',
+        loginMethods: [{ id: 'roving', label: 'R', router: hello() }],
+        hooks: { signOutVia: () => elsewhere },
+      });
+      expect(await out((await createSession(owner.user)).token)).toEqual({ ok: true });
+    }
+    // A hook that fails still signs the person out here; it only loses the continuation.
+    install({
+      name: 'a',
+      loginMethods: [{ id: 'roving', label: 'R', router: hello() }],
+      hooks: {
+        signOutVia: () => {
+          throw new Error('lookup failed');
+        },
+      },
+    });
+    const failing = await createSession(owner.user);
+    const res = await app.request('/api/auth/logout', {
+      method: 'POST',
+      headers: { cookie: `omr_session=${failing.token}`, origin: ownOrigin() },
+    });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('set-cookie')).toMatch(/omr_session=;/);
+    const [left] = await getDb()
+      .select({ id: schema.sessions.id })
+      .from(schema.sessions)
+      .where(eq(schema.sessions.id, failing.id));
+    expect(left).toBeUndefined();
+    installExtensions([]);
+    expect(await out((await createSession(owner.user)).token)).toEqual({ ok: true });
   });
 
   it('refuses a new account and creates nothing', async () => {

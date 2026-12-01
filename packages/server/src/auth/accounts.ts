@@ -12,7 +12,7 @@ import {
 } from '@onmyradar/contract';
 import { getDb, schema } from '../db/client.js';
 import { env } from '../env.js';
-import { hasHook, hookRefusal } from '../extensions/registry.js';
+import { hasHook, hookRefusal, signupsHeld } from '../extensions/registry.js';
 import { ApiError, type Actor } from '../http.js';
 import { logger } from '../logger.js';
 import { recordAudit } from '../services/audit.js';
@@ -35,6 +35,12 @@ export const SIGNUP_REFUSED = 'signup_refused';
  * cut the queue — ADMIN_EMAILS (who also get the admin bit) and
  * AUTO_APPROVE_EMAILS, whose entries are either a full address or `@domain`.
  */
+/** `SIGNUP_MODE`, unless an extension is holding sign-ups on the waitlist; it can never open one. */
+export function signupMode(): 'open' | 'waitlist' {
+  const mode = env().SIGNUP_MODE;
+  return mode === 'open' && signupsHeld() ? 'waitlist' : mode;
+}
+
 export function accessPolicyFor(email: string): { state: 'pending' | 'active'; isAdmin: boolean } {
   const normalized = normalizeEmail(email);
   const domain = normalized.slice(normalized.indexOf('@'));
@@ -42,7 +48,7 @@ export function accessPolicyFor(email: string): { state: 'pending' | 'active'; i
   const isAdmin = e.ADMIN_EMAILS.map(normalizeEmail).includes(normalized);
   if (isAdmin) return { state: 'active', isAdmin: true };
 
-  if (e.SIGNUP_MODE === 'open') return { state: 'active', isAdmin: false };
+  if (signupMode() === 'open') return { state: 'active', isAdmin: false };
 
   const autoApproved = e.AUTO_APPROVE_EMAILS.map(normalizeEmail).some(
     (entry) => entry === normalized || (entry.startsWith('@') && entry === domain),
@@ -204,7 +210,7 @@ export async function activateUser(
  * otherwise the row it was given.
  */
 export async function admitOnOpenSignup(user: UserRow): Promise<UserRow> {
-  if (user.state !== 'pending' || env().SIGNUP_MODE !== 'open') return user;
+  if (user.state !== 'pending' || signupMode() !== 'open') return user;
   await activateUser(null, user, 'open-signup');
   return (await findUserById(user.id)) ?? user;
 }

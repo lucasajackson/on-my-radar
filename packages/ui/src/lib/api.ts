@@ -462,7 +462,8 @@ export const api = {
       }),
     setPassword: (input: { password: string; currentPassword?: string; code?: string }) =>
       put<{ ok: true }>('/api/auth/password', input),
-    logout: () => post<{ ok: true }>('/api/auth/logout'),
+    /** `continue`: a sign-in method's logout the browser must POST to, to sign out there too. */
+    logout: () => post<{ ok: true; continue?: string }>('/api/auth/logout'),
     updateProfile: (input: { name?: string | null; theme?: 'system' | 'light' | 'dark' }) =>
       patch<{ user: UserDto }>('/api/auth/profile', input),
   },
