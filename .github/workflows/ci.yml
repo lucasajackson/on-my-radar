@@ -55,10 +55,126 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm format:check
       - run: pnpm test
+      # The helpdesk's time bounds are absolute (drizzle/0046): its suites again in a session time
+      # zone that observes daylight saving, where a day-interval is 23 or 25 hours.
+      - run: pnpm --filter @onmyradar/server exec vitest run src/services/helpdesk-
+        env:
+          DATABASE_URL: postgres://onmyradar:onmyradar@localhost:5432/onmyradar?options=-c%20TimeZone%3DAmerica%2FNew_York
       - run: pnpm build
+      # The streaming email relay in Cloudflare's runtime (workerd).
+      - run: pnpm --filter @onmyradar/email-worker build
+      - run: pnpm --filter @onmyradar/email-worker test:runtime
       # Every migration on an empty database, twice: the second run must be a no-op.
       - run: pnpm migrate
       - run: pnpm migrate
+      - run: pnpm audit --prod --audit-level=high
+
+  # The licence line (ADR-0032) and secrets, over the tree as committed: no @roving-studio package,
+  # no proprietary header, the names and logos reserved in NOTICE, and no gitleaks hit.
+  open-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - run: node scripts/check-open-core.mjs
+      - run: docker run --rm -v "$GITHUB_WORKSPACE:/scan:ro" ghcr.io/gitleaks/gitleaks:v8.30.0 detect --no-git --redact --no-banner -v -s /scan
+
+  # The phone-viewport layout suite, at 390x844 in headless Chrome, against the built SPA. It drops
+  # and recreates a database of its own and refuses one named onmyradar.
+  phone:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: onmyradar
+          POSTGRES_USER: onmyradar
+          POSTGRES_PASSWORD: onmyradar
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U onmyradar"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      OMR_PHONE_DATABASE_URL: postgres://onmyradar:onmyradar@localhost:5432/omr_phone
+      SESSION_SECRET: ci-only-session-secret-not-used-anywhere-else
+      # Preinstalled on GitHub's Ubuntu runners.
+      OMR_CHROME: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1 (the version comes from "packageManager")
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm --filter @onmyradar/phone start
+      # A failed assertion names a number; the screenshot shows why.
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: phone
+          path: packages/phone/.out
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # Browser policy on the real nginx surface, which the server's tests cannot see.
+  ui-serving:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker run --rm -v "$GITHUB_WORKSPACE:/w:ro" -w /w nginx:1.30.5-alpine sh -c 'apk add --no-cache curl >/dev/null && sh scripts/check-ui-serving.sh'
+
+  # Migration-sensitive server suites on PostgreSQL 18 as well as 16.
+  server-pg18:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: omr_pg18
+          POSTGRES_USER: onmyradar
+          POSTGRES_PASSWORD: onmyradar
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U onmyradar"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://onmyradar:onmyradar@localhost:5432/omr_pg18
+      SESSION_SECRET: ci-only-session-secret-not-used-anywhere-else
+      VITEST_MAX_WORKERS: '2'
+      VITEST_TEST_TIMEOUT: '30000'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1 (the version comes from "packageManager")
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @onmyradar/contract build
+      - run: >-
+          pnpm --filter @onmyradar/server exec vitest run
+          src/services/notification-attribution.test.ts src/services/notification-events.test.ts
+          src/services/notifications.test.ts src/services/persona.test.ts
+          src/services/plan-builder.test.ts src/services/guest-support.test.ts
+          src/services/free-plan-adoption.test.ts src/services/account-export-current.test.ts
+          src/services/account-export-collector.test.ts src/services/account-export-policy.test.ts
+          src/services/account-export-archive.test.ts src/routes/account-export.test.ts
 
   # The Helm chart: lint, render with every values file, schema-check, and the refusals.
   chart:

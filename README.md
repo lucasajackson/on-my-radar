@@ -95,4 +95,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities privately, as des
 
 ## Licence
 
-Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). The licence does not cover the On My Radar name or logo; [NOTICE](NOTICE) says what you may do with them.
