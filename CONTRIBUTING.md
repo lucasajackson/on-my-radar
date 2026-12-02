@@ -2,6 +2,8 @@
 
 Thanks for helping. Bug reports, fixes and small focused features are welcome; for anything larger, open an issue first so we can agree on the shape before you write it.
 
+This repository is where On My Radar is developed: open issues and pull requests here.
+
 ## Sign your commits (DCO)
 
 Every commit needs a `Signed-off-by` line, which certifies the [Developer Certificate of Origin](https://developercertificate.org/): you wrote the change, or have the right to submit it under the Apache-2.0 licence. Add it with:
