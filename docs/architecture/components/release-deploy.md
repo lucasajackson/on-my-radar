@@ -4,6 +4,8 @@ Status: Draft · Version 0.1 · As built at `origin/main` 2c4905d
 
 ## 1. Responsibility
 
+> **Moved (Sapphire D2, 2026-12):** production now releases from `roving-studio/omr-hosted`, which pins this repository as `core/`. The `production-release` bridge below was removed from this repository's `.gitlab-ci.yml`. omr-hosted builds the same images, then promotes them through infra-app-configs `promote:app` (`PROMOTE_APP=onmyradar`: a transition phase, then final), and Fleet rolls them out; CI has no cluster access. The kubectl rollout described below is history.
+
 How a merge to `main` becomes running software: the Dockerfile (targets `runtime` and `ui`), the GitLab CI gate, the release child pipeline that builds digest-pinned images and rolls them out, and the secrets and routing the chart expects. The chart itself lives in the chart directory of the GitOps repository, outside this repository.
 
 **Depends on:** a container registry, Rancher Fleet, a secret store with External Secrets, Cloudflare, M26 (the UI image), M25 (built first).
