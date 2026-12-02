@@ -79,7 +79,7 @@ const PublicRadarRoute = lazyRouteComponent(
 );
 const RadarRoute = lazyRouteComponent(() => import('./routes/radar'), 'RadarRoute');
 import { RADAR_SETTINGS_SECTIONS } from './lib/radar-settings';
-import { sealUiExtensions, uiSlots } from './extensions';
+import { sealUiExtensions, signedInFrame, uiSlots } from './extensions';
 import { legacySettingsTarget } from './lib/settings-sections';
 const RadarSettingsRoute = lazyRouteComponent(
   () => import('./routes/radar-settings'),
@@ -183,9 +183,9 @@ function AppFrame() {
   if (loading) return <Spinner label="Signing you in" />;
   if (!user || user.state !== 'active') return <Spinner label="One moment" />;
   return (
-    <AppShell>
+    <SignedInFrame>
       <Outlet />
-    </AppShell>
+    </SignedInFrame>
   );
 }
 
@@ -618,6 +618,8 @@ const adminModelsRoute = createRoute({
  * has stops the build of the router (below). Typed loosely on purpose: the core's links stay checked against the core's own routes.
  */
 sealUiExtensions();
+// The core's `AppShell` itself unless an extension draws the frame (`extensions.ts`).
+const SignedInFrame = signedInFrame(AppShell);
 const extensionPages = uiSlots('routes').flat();
 const extensionRoutes = (signedIn: boolean) =>
   extensionPages

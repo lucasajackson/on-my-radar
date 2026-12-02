@@ -11,7 +11,7 @@
  */
 import { RADAR_TEMPLATES } from '@onmyradar/contract';
 import type { LucideIcon } from 'lucide-react';
-import type { ComponentType, ReactElement, ReactNode } from 'react';
+import { createElement, type ComponentType, type ReactElement, type ReactNode } from 'react';
 import { SETTINGS_SECTIONS } from './lib/settings-sections';
 import type { Pane, TemplateViewProps } from './templates';
 
@@ -21,8 +21,12 @@ export interface UiExtension {
   routes?: readonly { path: `/${string}`; component: () => ReactElement; signedIn?: boolean }[];
   /** Sidebar entries, after the core's own. */
   nav?: readonly { to: `/${string}`; label: string; icon: ReactNode }[];
-  /** The frame's slots: above every signed-in page, and at the foot of the sidebar. */
-  frame?: { top?: ComponentType; rail?: ComponentType };
+  /**
+   * The frame's slots: above every signed-in page, and at the foot of the sidebar. `shell` draws
+   * the signed-in frame itself; it is handed the core's frame and renders that for any session it
+   * leaves alone. One extension at most.
+   */
+  frame?: { top?: ComponentType; rail?: ComponentType; shell?: ComponentType<FrameShellProps> };
   /** Account settings sections, each at `/settings/<key>`, after the core's. */
   settingsSections?: readonly {
     key: string;
@@ -37,6 +41,12 @@ export interface UiExtension {
   >;
 }
 
+/** What a frame `shell` is given: the signed-in page, and the core's own frame. */
+export interface FrameShellProps {
+  children: ReactNode;
+  core: ComponentType<{ children: ReactNode }>;
+}
+
 const CORE_LAYOUTS = new Set<string>(Object.values(RADAR_TEMPLATES).map((t) => t.layout));
 
 let registered: readonly UiExtension[] = [];
@@ -48,6 +58,7 @@ export function registerUiExtensions(list: readonly UiExtension[]): void {
     name: new Set<string>(),
     section: new Set<string>(SETTINGS_SECTIONS.map((s) => s.key)),
     layout: new Set(CORE_LAYOUTS),
+    shell: new Set<string>(),
   };
   for (const ext of list) {
     const claim = (kind: keyof typeof taken, id: string) => {
@@ -58,6 +69,7 @@ export function registerUiExtensions(list: readonly UiExtension[]): void {
     claim('name', ext.name);
     for (const section of ext.settingsSections ?? []) claim('section', section.key);
     for (const layout of Object.keys(ext.views ?? {})) claim('layout', layout);
+    if (ext.frame?.shell) claim('shell', 'frame');
   }
   registered = Object.freeze([...list]);
 }
@@ -69,6 +81,20 @@ export function uiSlots<K extends Exclude<keyof UiExtension, 'name'>>(
   return registered.flatMap((e) =>
     e[key] === undefined ? [] : [e[key] as NonNullable<UiExtension[K]>],
   );
+}
+
+/**
+ * The frame signed-in pages render in. With no `shell` registered it is the core's frame itself,
+ * the same component, so the tree is exactly what it was.
+ */
+export function signedInFrame(
+  core: ComponentType<{ children: ReactNode }>,
+): ComponentType<{ children: ReactNode }> {
+  const Shell = registered.find((e) => e.frame?.shell)?.frame?.shell;
+  if (!Shell) return core;
+  return function ExtensionFrame({ children }: { children: ReactNode }) {
+    return createElement(Shell, { core, children });
+  };
 }
 
 /** The router's read: after it, the route table is built and registering is refused. */

@@ -3,11 +3,15 @@
  * sections and views; it never takes a core page, section or layout, and must register before
  * the router is built.
  */
+import type { ReactNode } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SPA_ROOT_SEGMENTS } from '@onmyradar/contract';
-import type { UiExtension } from './extensions';
+import type { FrameShellProps, UiExtension } from './extensions';
 
 const Page = () => <p>hosted</p>;
+const Core = ({ children }: { children: ReactNode }) => <div className="core">{children}</div>;
+const Shell = ({ children }: FrameShellProps) => <div className="shell">{children}</div>;
 
 async function fresh() {
   vi.resetModules();
@@ -31,6 +35,13 @@ describe('registering', () => {
       ],
     ],
     ['a core layout', [{ name: 'a', views: { board: { view: Page } } }]],
+    [
+      'a second frame shell',
+      [
+        { name: 'a', frame: { shell: Shell } },
+        { name: 'b', frame: { shell: Shell } },
+      ],
+    ],
   ])('refuses %s', async (_why, list) => {
     const { registerUiExtensions } = await fresh();
     expect(() => registerUiExtensions(list)).toThrow(/taken/);
@@ -109,5 +120,35 @@ describe('what an extension adds', () => {
     const { paneFor } = await import('./templates');
     expect(paneFor('gallery')).toEqual({ rail: false, ...pane });
     expect(paneFor('nobody-draws-this')).toEqual(paneFor('stream'));
+  });
+});
+
+describe('the signed-in frame', () => {
+  it.each<[string, UiExtension[]]>([
+    ['nothing is registered', []],
+    ['extensions fill other slots', [{ name: 'a', frame: { top: Page, rail: Page }, nav: [] }]],
+  ])("is the core's own component, unchanged, when %s", async (_why, list) => {
+    const { registerUiExtensions, signedInFrame } = await fresh();
+    registerUiExtensions(list);
+    expect(signedInFrame(Core)).toBe(Core);
+  });
+
+  it("is an extension's shell when one is registered, handed the core's frame", async () => {
+    const { registerUiExtensions, signedInFrame } = await fresh();
+    // A shell that leaves this session alone renders the core's frame as it is.
+    const Choosy = ({ children, core: CoreFrame }: FrameShellProps) => (
+      <CoreFrame>{children}</CoreFrame>
+    );
+    registerUiExtensions([{ name: 'hosted', frame: { shell: Choosy } }]);
+    const Frame = signedInFrame(Core);
+    expect(Frame).not.toBe(Core);
+    expect(renderToStaticMarkup(<Frame>page</Frame>)).toBe(renderToStaticMarkup(<Core>page</Core>));
+  });
+
+  it('draws the shell in place of the core frame', async () => {
+    const { registerUiExtensions, signedInFrame } = await fresh();
+    registerUiExtensions([{ name: 'hosted', frame: { shell: Shell } }]);
+    const Frame = signedInFrame(Core);
+    expect(renderToStaticMarkup(<Frame>page</Frame>)).toBe('<div class="shell">page</div>');
   });
 });
