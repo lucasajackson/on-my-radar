@@ -270,7 +270,7 @@ function Chip({
       }}
     >
       {label}
-      <span className="font-mono text-[10.5px] opacity-70">{count}</span>
+      <span className="font-mono text-[10.5px] opacity-90">{count}</span>
     </button>
   );
 }

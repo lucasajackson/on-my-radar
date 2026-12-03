@@ -82,10 +82,12 @@ the default stands.
 `runThemeContract(theme)` (`packages/ui/src/theme/kit.ts`) returns every rule a theme breaks; an
 empty list is a pass. It checks that:
 
-- every token is present in both schemes and is a value it can read;
+- every token is present in both schemes and is a value it can read: an `rgb()` is commas
+  throughout or spaces with an optional `/ alpha`, never a mix, and a shadow is comma-separated
+  layers of an optional `inset`, two to four lengths and one colour, none of them empty;
 - `text`, `text-muted`, `text-subtle`, `danger`, `warn` and `ok` are at least 4.5:1 on `canvas`,
   `surface` and `raised`;
-- `on-primary` is at least 4.5:1 on `primary`;
+- `on-primary` is at least 4.5:1 on `primary`, painted over `canvas`, `surface` and `raised`;
 - `primary` and `focus` are at least 3:1 on `canvas`, `surface` and `raised`;
 - `touch-min` is at least 44px.
 

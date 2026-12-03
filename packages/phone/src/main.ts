@@ -46,6 +46,7 @@ import { runDueNotifications } from './due-notifications.js';
 import { runNotificationIdentity } from './notification-identity.js';
 import { runGuestSupportFlows, supportQueue } from './guest-support-flows.js';
 import { runStaffSupportFlows } from './staff-support-flows.js';
+import { loadPhoneExtensions, runPhoneExtensions } from './extension.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PACKAGE_ROOT = resolve(HERE, '..');
@@ -258,6 +259,9 @@ async function main(): Promise<number> {
   const baseUrl = `http://127.0.0.1:${port}`;
   console.log(`[phone] starting the app on ${baseUrl}`);
 
+  // A build's own checks (docs/PHONE.md); none unless OMR_PHONE_EXTENSIONS names some.
+  const extensions = await loadPhoneExtensions();
+
   let server = await startServer(port, databaseUrl);
   liveServer = server;
   let exitCode = 1;
@@ -406,6 +410,13 @@ async function main(): Promise<number> {
         const sidebarRadars = await runSidebarRadars(page, OUT_DIR, seeded);
         console.log('[phone] checking Settings sections and the account download');
         const settingsFlows = await runSettingsFlows(page, OUT_DIR, seeded);
+        const extended = await runPhoneExtensions(extensions, {
+          page,
+          outDir: OUT_DIR,
+          seeded,
+          baseUrl,
+          databaseUrl,
+        });
         result = {
           checks: [
             ...phone.checks,
@@ -435,6 +446,7 @@ async function main(): Promise<number> {
             ...blipLinks.checks,
             ...scrollJumps.checks,
             ...reader.checks,
+            ...extended.checks,
           ],
           failures: [
             ...phone.failures,
@@ -464,6 +476,7 @@ async function main(): Promise<number> {
             ...blipLinks.failures,
             ...scrollJumps.failures,
             ...reader.failures,
+            ...extended.failures,
           ],
           notes: [
             ...phone.notes,
@@ -476,6 +489,7 @@ async function main(): Promise<number> {
             ...missionControl.notes,
             ...guestSupport.notes,
             ...staffSupport.notes,
+            ...extended.notes,
           ],
         };
       }

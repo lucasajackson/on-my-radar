@@ -28,6 +28,7 @@ You need a Postgres it can reach and a Chrome it can drive.
 | `OMR_PHONE_DB`           | `omr_phone`                                         | The scratch database, dropped and recreated each run.   |
 | `OMR_CHROME`             | found automatically                                 | Path to a Chrome or Chromium executable.                |
 | `OMR_PHONE_OUT`          | `packages/phone/.out`                               | Where screenshots and `report.json` are written.        |
+| `OMR_PHONE_EXTENSIONS`   | none                                                | Modules of a build's own checks (below).                |
 
 **It always uses a scratch database of its own**, and refuses outright to touch
 one named `on-my-radar`, `onmyradar`, `postgres` or `template1`. Two earlier runs
@@ -42,6 +43,30 @@ has hung.
 # If you have no Chrome for it to find:
 pnpm dlx @puppeteer/browsers install chrome@stable
 ```
+
+### A build's own checks
+
+A build that is not the open core (the hosted edition) can run its own checks, a colour sweep for
+instance, inside this suite: its server and SPA through `OMR_PHONE_SERVER_ENTRY`,
+`OMR_PHONE_WORKER_ENTRY` and `OMR_PHONE_UI_DIST`, its checks through `OMR_PHONE_EXTENSIONS`, a
+comma-separated list of modules (`packages/phone/src/extension.ts`). Each exports a
+`PhoneExtension` (or a list) as its default:
+
+```ts
+export default {
+  name: 'hosted-theme',
+  async sweep({ page, outDir, seeded, baseUrl, databaseUrl }) {
+    // set the user agent and viewport you need, drive `page`, then report
+    return { checks: [{ name: '…', ok: true, detail: null }], failures: [], notes: [] };
+  },
+} satisfies PhoneExtension;
+```
+
+`sweep` runs once, after every core sweep, on the same server, seed and browser. The page is left
+as the last core sweep had it, so the extension sets its own viewport (390 for the phone, the
+desktop widths for the rest). Its checks, failures and notes join the core's in `report.json`, and
+any failure fails the run. With the variable unset nothing is loaded and the suite is unchanged; a
+module that cannot be loaded or does not export a `PhoneExtension` stops the run.
 
 The port is picked free at runtime, so it does not collide with `pnpm dev` or
 with another agent's session.

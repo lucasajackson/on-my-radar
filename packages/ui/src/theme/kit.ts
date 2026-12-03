@@ -13,7 +13,16 @@ import {
 
 type Rgba = [number, number, number, number];
 
-const NUMBER = /^(?:\d+(?:\.\d+)?|\.\d+)%?$/;
+const NUM = String.raw`(?:\d+(?:\.\d+)?|\.\d+)`;
+const CHANNEL = String.raw`${NUM}%?`;
+/** `rgb(1, 2, 3)`, `rgba(1, 2, 3, .5)`: commas throughout, three channels and an optional alpha. */
+const RGB_LEGACY = new RegExp(
+  String.raw`^\s*(${CHANNEL})\s*,\s*(${CHANNEL})\s*,\s*(${CHANNEL})\s*(?:,\s*(${CHANNEL})\s*)?$`,
+);
+/** `rgb(1 2 3)`, `rgb(1 2 3 / 50%)`: spaces throughout, a slash before the alpha. Never a mix. */
+const RGB_MODERN = new RegExp(
+  String.raw`^\s*(${CHANNEL})\s+(${CHANNEL})\s+(${CHANNEL})\s*(?:/\s*(${CHANNEL})\s*)?$`,
+);
 
 const NAMED: Record<string, Rgba> = {
   black: [0, 0, 0, 1],
@@ -62,13 +71,12 @@ export function parseColour(
     return next === undefined ? undefined : parseColour(next, scheme, depth + 1);
   }
   const rgb = /^rgba?\((.*)\)$/.exec(v)?.[1];
-  if (rgb) {
-    const parts = rgb.split(/[\s,/]+/).filter(Boolean);
-    if (parts.length < 3 || parts.length > 4 || !parts.every((p) => NUMBER.test(p)))
-      return undefined;
+  if (rgb !== undefined) {
+    const m = RGB_LEGACY.exec(rgb) ?? RGB_MODERN.exec(rgb);
+    if (!m) return undefined;
     const num = (p: string, scale: number) =>
       p.endsWith('%') ? Number.parseFloat(p) / 100 : Number.parseFloat(p) / scale;
-    const [r, g, b, a = '1'] = parts as [string, string, string, string?];
+    const [, r = '', g = '', b = '', a = '1'] = m;
     const out: Rgba = [num(r, 255), num(g, 255), num(b, 255), num(a, 1)];
     return out.every((x) => Number.isFinite(x) && x >= 0 && x <= 1) ? out : undefined;
   }
@@ -125,9 +133,66 @@ const pixels = (value: string): number | undefined => {
 /** A font-family list: quoted names, or unquoted names that do not start with a digit. */
 const FONT_LIST =
   /^(?:var\(--omr-[a-z-]+\)|(?:'[^']+'|"[^"]+"|[a-z_-][\w-]*(?: [a-z_-][\w-]*)*)(?:,\s*(?:'[^']+'|"[^"]+"|[a-z_-][\w-]*(?: [a-z_-][\w-]*)*))*)$/i;
-/** `none`, or a shadow with at least its two offsets. */
-const SHADOW =
-  /^(?:none|var\(--omr-[a-z-]+\)|.*?(?:^|\s)-?[\d.]+(?:px|rem)?\s+-?[\d.]+(?:px|rem)?\b.*)$/;
+const LENGTH = new RegExp(String.raw`^-?${NUM}(?:px|rem)$|^-?0$`);
+
+/**
+ * Splits at the top level only: commas (`','`) or whitespace (`' '`). Comma parts are kept even
+ * when empty, so `,a`, `a,,b` and `a,` show up as an empty layer; whitespace runs collapse.
+ */
+function topLevel(value: string, at: ',' | ' '): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let start = 0;
+  const flush = (end: number) => {
+    const part = value.slice(start, end).trim();
+    if (part || at === ',') out.push(part);
+  };
+  for (let i = 0; i < value.length; i++) {
+    const c = value[i] as string;
+    if (c === '(') depth++;
+    else if (c === ')') depth--;
+    else if (depth === 0 && (at === ',' ? c === ',' : /\s/.test(c))) {
+      flush(i);
+      start = i + 1;
+    }
+  }
+  flush(value.length);
+  return out;
+}
+
+/**
+ * Why a `box-shadow` value is not one, or `undefined`. Each comma-separated layer (commas inside
+ * `rgb()` do not split) is an optional `inset`, two to four lengths (the blur not negative), and
+ * one colour the kit can read; nothing else. `none` and one `var(--omr-*)` stand as they are.
+ */
+export function shadowProblem(
+  value: string,
+  scheme: Partial<ThemeTokens> = {},
+): string | undefined {
+  const v = value.trim();
+  if (v === 'none' || /^var\(--omr-[a-z-]+\)$/.test(v)) return undefined;
+  const layers = topLevel(v, ',');
+  if (layers.some((layer) => layer === '')) return 'an empty layer';
+  for (const layer of layers) {
+    let inset = 0;
+    const lengths: string[] = [];
+    const colours: string[] = [];
+    for (const part of topLevel(layer, ' ')) {
+      if (part.toLowerCase() === 'inset') inset++;
+      else if (LENGTH.test(part)) lengths.push(part);
+      else colours.push(part);
+    }
+    if (inset > 1) return `"${layer}" says inset twice`;
+    if (lengths.length < 2 || lengths.length > 4)
+      return `"${layer}" has ${lengths.length} lengths, not 2 to 4`;
+    if (lengths[2]?.startsWith('-')) return `"${layer}" has a negative blur radius`;
+    if (colours.length !== 1) return `"${layer}" needs exactly one colour`;
+    const colour = colours[0] as string;
+    if (!parseColour(colour, scheme))
+      return `"${layer}" has a colour the kit cannot read: ${colour}`;
+  }
+  return undefined;
+}
 
 /**
  * Every rule the theme breaks, as sentences; an empty list is a pass. `minimum` contrasts are
@@ -159,8 +224,10 @@ export function runThemeContract(theme: UiTheme): string[] {
         say(`--omr-${name} is not a px or rem length: ${value}`);
       else if (kind === 'font' && !FONT_LIST.test(value.trim()))
         say(`--omr-${name} is not a font-family list: ${value}`);
-      else if (kind === 'shadow' && !SHADOW.test(value.trim()))
-        say(`--omr-${name} is not a box-shadow: ${value}`);
+      else if (kind === 'shadow') {
+        const why = shadowProblem(value, tokens);
+        if (why) say(`--omr-${name} is not a box-shadow: ${why}`);
+      }
     }
     const colour = (name: ThemeToken) => parseColour(tokens[name] ?? '', tokens);
     // Backgrounds are judged as painted: a translucent one over the canvas, which must be opaque.
@@ -180,7 +247,23 @@ export function runThemeContract(theme: UiTheme): string[] {
       need('primary', bg, 3);
       need('focus', bg, 3);
     }
-    need('on-primary', 'primary', 4.5);
+    // A translucent primary is painted over the canvas, a surface and a raised panel (buttons sit
+    // on cards), and can be lighter or darker over one than over another: judge on-primary on all.
+    const onPrimary = colour('on-primary');
+    const primary = colour('primary');
+    if (onPrimary && primary && canvas) {
+      for (const bg of ['canvas', 'surface', 'raised'] as const) {
+        const under = colour(bg);
+        if (!under) continue;
+        const base = over(canvas, [1, 1, 1, 1]);
+        const painted = over(primary, bg === 'canvas' ? base : over(under, base));
+        const ratio = contrast(onPrimary, painted);
+        if (ratio < 4.5)
+          say(
+            `--omr-on-primary on --omr-primary${bg === 'canvas' ? '' : ` over --omr-${bg}`} is ${ratio.toFixed(2)}:1, under 4.5:1`,
+          );
+      }
+    }
     const touch = pixels(tokens['touch-min'] ?? '');
     if (touch !== undefined && touch < 44) say(`--omr-touch-min is ${touch}px, under 44px`);
   }
