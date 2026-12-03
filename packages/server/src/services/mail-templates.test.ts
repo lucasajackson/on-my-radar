@@ -7,8 +7,10 @@
  * and read the diff in `__golden__/` before committing it.
  */
 import { fileURLToPath } from 'node:url';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../app.js';
+import { installExtensions } from '../extensions/install.js';
+import { ExtensionError, type SignInCopy } from '../extensions/registry.js';
 import { loadEnv, setEnvForTesting } from '../env.js';
 import {
   approvedMessage,
@@ -140,6 +142,101 @@ describe('email templates', () => {
     const { html } = approvedMessage('ada@example.com');
     expect(html).toContain('href="https://onmyradar.io/login"');
     expect(html).toContain('ada@example.com');
+  });
+
+  describe('a host-supplied sign-in copy (ServerExtension.signIn)', () => {
+    const own: SignInCopy = { sentence: 'Sign in with Roving', url: 'https://onmyradar.io/app' };
+    const withCopy = (signIn: SignInCopy) => installExtensions([{ name: 'host', signIn }], {});
+    afterEach(() => installExtensions([]));
+
+    it('leaves the core email untouched when no extension supplies one', () => {
+      installExtensions([{ name: 'host' }], {});
+      const { text, html } = approvedMessage('ada@example.com');
+      expect(text).toContain('Sign in at https://onmyradar.io/login with this email address');
+      expect(text).toContain('six-digit code');
+      expect(html).toContain('six-digit code');
+    });
+
+    it('replaces the six-digit-code sentence and the link, in the text and the HTML', () => {
+      withCopy(own);
+      const { text, html } = approvedMessage('ada@example.com');
+      expect(text).toContain('Sign in with Roving: https://onmyradar.io/app');
+      expect(html).toContain('Sign in with Roving');
+      expect(html).toContain('href="https://onmyradar.io/app"');
+      for (const part of [text, html]) {
+        expect(part).not.toContain('six-digit');
+        expect(part).not.toContain('/login');
+      }
+    });
+
+    it('escapes the sentence in the HTML and keeps it plain in the text', () => {
+      withCopy({ ...own, sentence: 'Sign in with <Roving> & friends' });
+      const { text, html } = approvedMessage('ada@example.com');
+      expect(html).toContain('Sign in with &lt;Roving&gt; &amp; friends');
+      expect(html).not.toContain('<Roving>');
+      expect(text).toContain('Sign in with <Roving> & friends: ');
+    });
+
+    it('accepts this server’s own origin, even over plain http', () => {
+      setEnvForTesting(
+        loadEnv({
+          DATABASE_URL: 'postgres://unused',
+          SESSION_SECRET: 'x'.repeat(48),
+          NODE_ENV: 'test',
+          APP_URL: 'http://localhost:5273',
+          PUBLIC_URL: 'http://localhost:5273',
+        }),
+      );
+      try {
+        expect(() => withCopy({ ...own, url: 'http://localhost:5273/app' })).not.toThrow();
+        expect(() => withCopy({ ...own, url: 'http://localhost:9999/app' })).toThrow(
+          ExtensionError,
+        );
+      } finally {
+        setEnvForTesting(
+          loadEnv({
+            DATABASE_URL: 'postgres://unused',
+            SESSION_SECRET: 'x'.repeat(48),
+            NODE_ENV: 'test',
+            APP_URL: 'https://onmyradar.io',
+            PUBLIC_URL: 'https://onmyradar.io',
+          }),
+        );
+      }
+    });
+
+    it.each([
+      ['a URL that is not one', 'not a url'],
+      ['a relative path', '/app'],
+      ['javascript:', 'javascript:alert(1)'],
+      ['data:', 'data:text/html,<script>1</script>'],
+      ['http on another origin', 'http://evil.example/app'],
+      ['http on this host (not its own origin)', 'http://onmyradar.io/app'],
+      ['credentials in the URL', 'https://user:pw@onmyradar.io/app'],
+    ])('refuses %s at install, and installs nothing', (_why, url) => {
+      expect(() => withCopy({ ...own, url })).toThrow(ExtensionError);
+      expect(approvedMessage('ada@example.com').text).toContain('six-digit code');
+    });
+
+    it.each([
+      ['an empty sentence', ' '],
+      ['a multi-line sentence', 'Sign in\nwith Roving'],
+      ['a very long sentence', 'x'.repeat(201)],
+    ])('refuses %s', (_why, sentence) => {
+      expect(() => withCopy({ ...own, sentence })).toThrow(ExtensionError);
+    });
+
+    it('refuses a second extension that supplies one', () => {
+      expect(() =>
+        installExtensions(
+          [
+            { name: 'a', signIn: own },
+            { name: 'b', signIn: own },
+          ],
+          {},
+        ),
+      ).toThrow(/only one extension/);
+    });
   });
 
   it('serves the mark the emails point at, as a PNG at a stable path', async () => {

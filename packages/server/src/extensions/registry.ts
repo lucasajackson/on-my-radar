@@ -114,6 +114,18 @@ export interface ExtensionHooks {
   ) => string | null | undefined | Promise<string | null | undefined>;
 }
 
+/**
+ * How the approval email tells somebody to sign in, for a build whose sign-in is not the core's
+ * emailed code (On My Radar Architecture, "Core extension seam"). It changes wording and one link
+ * and nothing else: with none registered the email is the core's, byte for byte.
+ */
+export interface SignInCopy {
+  /** The sentence that replaces "…we'll send a six-digit code…", e.g. `Sign in with Roving`. Plain text; the HTML part escapes it. */
+  sentence: string;
+  /** Where the sign-in link and button go. `https`, or this server's own origin (`APP_URL`). Refused at boot otherwise. */
+  url: string;
+}
+
 export interface ServerExtension {
   /** Lower-case kebab; it also namespaces the extension's outbox kinds (`<name>:<kind>`). */
   name: string;
@@ -133,6 +145,8 @@ export interface ServerExtension {
   /** Tables the extension owns, classified for the account export. */
   exportTables?: readonly ExportTablePolicy[];
   hooks?: ExtensionHooks;
+  /** The approval email's sign-in wording and link. At most one extension. */
+  signIn?: SignInCopy;
 }
 
 let installed: readonly ServerExtension[] = [];
@@ -165,6 +179,11 @@ export function slots<K extends keyof ServerExtension>(
   return installed.flatMap((e) =>
     e[key] === undefined ? [] : [{ extension: e.name, value: e[key] }],
   );
+}
+
+/** The installed extension's sign-in wording for the approval email, or null for the core's own. */
+export function signInCopy(): SignInCopy | null {
+  return slots('signIn')[0]?.value ?? null;
 }
 
 /** The second migration track, when an extension brings one (`db/migrate.ts`). */

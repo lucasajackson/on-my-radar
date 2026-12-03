@@ -23,6 +23,7 @@ import { logger } from '../logger.js';
 import { registerOutboxHandler, type OutboxJob } from './outbox.js';
 import { textValue } from '../text-value.js';
 import { parseSmtpUrl } from '../smtp-url.js';
+import { signInCopy } from '../extensions/registry.js';
 import { button, codeBlock, layout, paragraph, quote } from './mail-layout.js';
 
 export interface Message {
@@ -307,14 +308,19 @@ export function waitlistConfirmationMessage(to: string, name?: string | null): M
  * mailboxes has to know which one to type.
  */
 export function approvedMessage(to: string): Message {
-  const login = `${env().APP_URL}/login`;
+  // A build with its own sign-in (`ServerExtension.signIn`) says so in its own words and links
+  // there; with none registered this is the core's email, byte for byte.
+  const own = signInCopy();
+  const login = own?.url ?? `${env().APP_URL}/login`;
   return {
     to,
     subject: 'Your On My Radar account is ready',
     text: [
       'You’re in — your On My Radar account has been approved.',
       '',
-      `Sign in at ${login} with this email address (${to}). We’ll send a six-digit code to this inbox; there’s no password to remember.`,
+      own
+        ? `${own.sentence}: ${login}`
+        : `Sign in at ${login} with this email address (${to}). We’ll send a six-digit code to this inbox; there’s no password to remember.`,
       '',
       'Your first radar is waiting for you.',
     ].join('\n'),
@@ -323,11 +329,15 @@ export function approvedMessage(to: string): Message {
       preheader: 'Your account has been approved. Your first radar is waiting.',
       blocks: [
         paragraph(['Your account has been approved, and your first radar is waiting for you.']),
-        paragraph([
-          'Sign in with this email address — ',
-          { strong: to },
-          '. We’ll send a six-digit code to this inbox; there’s no password to remember.',
-        ]),
+        paragraph(
+          own
+            ? [own.sentence]
+            : [
+                'Sign in with this email address — ',
+                { strong: to },
+                '. We’ll send a six-digit code to this inbox; there’s no password to remember.',
+              ],
+        ),
         button(login, 'Sign in to On My Radar'),
       ],
     }),

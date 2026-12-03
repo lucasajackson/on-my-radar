@@ -3,7 +3,7 @@ import { assertAccountOpen } from '../services/account-lifecycle.js';
  * Account provisioning: the waitlist policy, first-run workspace, and claiming
  * shares that were addressed to an email before that person had an account.
  */
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import {
   DEFAULT_RADAR_ACCENT,
   DEFAULT_RADAR_GLYPH,
@@ -200,6 +200,44 @@ export async function activateUser(
   await ensureDefaultWorkspace(updated);
   await recordAudit(actor, 'user.approve', 'user', updated.id, { email: updated.email, via });
   return true;
+}
+
+/** Suspensions take this lock, so two cannot each leave the other as the last admin. */
+const SUSPEND_LOCK = 'omr/admin/suspend';
+
+/**
+ * Suspend a waiting or active account, unless that leaves On My Radar without an active admin.
+ * The check and the update are one transaction under a try-lock on suspensions: two admins
+ * suspending each other at once would otherwise each count the other as still active. A busy
+ * lock is a 409 `busy` and the caller retries; it is never waited on, because a waiter would
+ * hold a pooled connection the holder may need. Returns the account as it now is, or undefined
+ * when it was not waiting or active (the caller says so). Revoking sessions and the audit row
+ * stay with the caller.
+ */
+export async function suspendAccount(userId: string): Promise<UserRow | undefined> {
+  return getDb().transaction(async (tx) => {
+    const lock = await tx.execute<{ held: boolean }>(
+      sql`SELECT pg_try_advisory_xact_lock(hashtext(${SUSPEND_LOCK})) AS held`,
+    );
+    if (lock.rows[0]?.held !== true)
+      throw new ApiError(409, 'busy', 'Another suspension is being made; try again.');
+    const counted = await tx.execute<{ target: boolean | null; admins: number }>(sql`
+      SELECT (SELECT is_admin AND state = 'active' FROM users WHERE id = ${userId}::uuid) AS target,
+             (SELECT count(*)::int FROM users WHERE is_admin AND state = 'active') AS admins`);
+    const [row] = counted.rows;
+    if (row?.target && row.admins <= 1)
+      throw new ApiError(
+        409,
+        'last_admin',
+        'That is the last active admin; make someone else an admin first.',
+      );
+    const [updated] = await tx
+      .update(schema.users)
+      .set({ state: 'suspended', updatedAt: new Date() })
+      .where(and(eq(schema.users.id, userId), inArray(schema.users.state, ['pending', 'active'])))
+      .returning();
+    return updated;
+  });
 }
 
 /**

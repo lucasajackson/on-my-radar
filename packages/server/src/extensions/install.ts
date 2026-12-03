@@ -5,12 +5,35 @@
  * `createApp` and `buildMcpServer`, both of which run at boot.
  */
 import { RADAR_TEMPLATE_IDS } from '@onmyradar/contract';
-import { CORE_ENV_KEYS } from '../env.js';
+import { CORE_ENV_KEYS, env } from '../env.js';
 import { CORE_EXPORT_TABLES } from '../services/account-export-schema.js';
 import { registerOutboxHandler } from '../services/outbox.js';
-import { ExtensionError, setInstalled, type ServerExtension } from './registry.js';
+import { ExtensionError, setInstalled, type ServerExtension, type SignInCopy } from './registry.js';
 
 const NAME = /^[a-z][a-z0-9-]*$/;
+
+/**
+ * Why a sign-in copy cannot be used, or null. The URL becomes a link in an email the core
+ * sends to a person it has just approved, so it is `https` or this server's own origin and
+ * carries no credentials; anything else (`javascript:`, `data:`, another host over plain http)
+ * is a build error, not a link.
+ */
+function signInCopyRefusal({ sentence, url }: SignInCopy): string | null {
+  if (typeof sentence !== 'string' || sentence.trim() === '' || sentence.length > 200)
+    return 'sentence must be 1 to 200 characters';
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u001f\u007f]/.test(sentence)) return 'sentence must be a single line of text';
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return 'url is not a URL';
+  }
+  if (parsed.username !== '' || parsed.password !== '') return 'url must not carry credentials';
+  if (parsed.protocol === 'https:') return null;
+  if (parsed.protocol === 'http:' && parsed.origin === new URL(env().APP_URL).origin) return null;
+  return 'url must be https, or on this server’s own origin (APP_URL)';
+}
 
 export function installExtensions(
   list: readonly ServerExtension[],
@@ -26,6 +49,7 @@ export function installExtensions(
   };
   const parsed = new Map<string, Readonly<Record<string, unknown>>>();
   let migrationTracks = 0;
+  let signInCopies = 0;
 
   for (const ext of list) {
     const refuse = (why: string): never => {
@@ -72,6 +96,11 @@ export function installExtensions(
     if (ext.migrations !== undefined && ++migrationTracks > 1)
       refuse('adds a second migration track; only one extension may');
     for (const table of ext.exportTables ?? []) claim('exportTable', table.table);
+    if (ext.signIn) {
+      if (++signInCopies > 1) refuse('adds a second sign-in copy; only one extension may');
+      const why = signInCopyRefusal(ext.signIn);
+      if (why) refuse(`has an invalid signIn: ${why}`);
+    }
   }
 
   // Only once every extension is accepted does any of it take effect.

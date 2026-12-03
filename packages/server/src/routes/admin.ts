@@ -10,7 +10,12 @@ import {
   updateModelCatalogEntrySchema,
   type AdminUserDto,
 } from '@onmyradar/contract';
-import { activateUser, ensureDefaultWorkspace, findUserById } from '../auth/accounts.js';
+import {
+  activateUser,
+  ensureDefaultWorkspace,
+  findUserById,
+  suspendAccount,
+} from '../auth/accounts.js';
 import { revokeAllSessions } from '../auth/session.js';
 import { getDb, schema } from '../db/client.js';
 import {
@@ -45,6 +50,20 @@ const uuid = (value: string, message: string): string => {
   if (!idSchema.safeParse(value).success) throw notFound(message);
   return value;
 };
+
+/**
+ * The canonical form of a user id, or null when it is not one. Postgres reads a uuid without
+ * hyphens, in braces or in capitals as the same person, so every comparison made before the
+ * database sees the id (is this me?) has to read it the way the database will.
+ */
+function normalizeUserId(raw: string): string | null {
+  const hex = raw
+    .replace(/^\{(.*)\}$/, '$1')
+    .replaceAll('-', '')
+    .toLowerCase();
+  if (!/^[0-9a-f]{32}$/.test(hex)) return null;
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
 
 adminRoutes.get('/users', async (c) => {
   requireAdmin(c);
@@ -108,7 +127,8 @@ adminRoutes.get('/users', async (c) => {
 adminRoutes.post('/users/:id', async (c) => {
   const admin = requireAdmin(c);
   const input = await readJson(c, adminUserActionSchema);
-  const target = await findUserById(c.req.param('id'));
+  const id = normalizeUserId(c.req.param('id'));
+  const target = id ? await findUserById(id) : null;
   if (!target) throw notFound('User not found');
 
   if (target.id === admin.user.id && input.action === 'suspend') {
@@ -145,11 +165,16 @@ adminRoutes.post('/users/:id', async (c) => {
   // The expected state is in the WHERE, so an approve and a suspend landing
   // together cannot overwrite each other: whichever arrives second finds the
   // row moved and says so.
-  const [updated] = await getDb()
-    .update(schema.users)
-    .set({ state: nextState, updatedAt: new Date() })
-    .where(and(eq(schema.users.id, target.id), inArray(schema.users.state, from)))
-    .returning();
+  const updated =
+    input.action === 'suspend'
+      ? await suspendAccount(target.id)
+      : (
+          await getDb()
+            .update(schema.users)
+            .set({ state: nextState, updatedAt: new Date() })
+            .where(and(eq(schema.users.id, target.id), inArray(schema.users.state, from)))
+            .returning()
+        )[0];
   if (!updated) {
     throw conflict(
       input.action === 'suspend'
