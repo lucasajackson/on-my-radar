@@ -86,6 +86,30 @@ describe('UI accent contrast across every selectable surface', () => {
     }
   });
 
+  it('keeps the lane-chip count AA in both chip states on every accent and surface', () => {
+    const chips = readFileSync(new URL('../components/blips.tsx', import.meta.url), 'utf8');
+    expect(chips).toContain('<span className="font-mono text-[10.5px]">{count}</span>');
+    // Selected: the count is the full selected-chip ink, checked on every fill above.
+    for (const accent of Object.values(RADAR_ACCENTS)) {
+      const ink = mix(rgb(accent.ink), [0, 0, 0], 0.85);
+      expect(contrast(ink, rgb(accent.from)), accent.label).toBeGreaterThanOrEqual(4.5);
+    }
+    // Unselected: the dim ink over the chip's panel.
+    const unselected = [
+      ...[dark, light].map((tokens) => ({
+        dim: must(tokens['paper-dim']),
+        panel: must(tokens['ink-800']),
+      })),
+      ...Object.values(RADAR_SURFACES)
+        .filter((surface) => surface.panel)
+        .map((surface) => ({ dim: surface.inkDim, panel: must(surface.panel) })),
+    ];
+    for (const { dim, panel } of unselected)
+      expect(contrast(rgb(dim), rgb(panel)), `count ${dim} on ${panel}`).toBeGreaterThanOrEqual(
+        4.5,
+      );
+  });
+
   it('keeps themed status messages readable without inheriting a conflicting system palette', () => {
     expect(themeStyle(themeFor({ surface: 'paper' }))).toHaveProperty(
       '--danger',

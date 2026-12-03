@@ -270,7 +270,9 @@ function Chip({
       }}
     >
       {label}
-      <span className="font-mono text-[10.5px] opacity-90">{count}</span>
+      {/* The count takes the chip's own ink, undimmed: AA in both states on every accent and
+          surface (lib/theme.test.ts). */}
+      <span className="font-mono text-[10.5px]">{count}</span>
     </button>
   );
 }
