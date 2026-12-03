@@ -8,10 +8,12 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SPA_ROOT_SEGMENTS } from '@onmyradar/contract';
 import type { FrameShellProps, UiExtension } from './extensions';
+import { DEFAULT_THEME } from './theme/test-support';
 
 const Page = () => <p>hosted</p>;
 const Core = ({ children }: { children: ReactNode }) => <div className="core">{children}</div>;
 const Shell = ({ children }: FrameShellProps) => <div className="shell">{children}</div>;
+const theme = (api: number) => ({ ...DEFAULT_THEME, id: 't', api });
 
 async function fresh() {
   vi.resetModules();
@@ -42,9 +44,23 @@ describe('registering', () => {
         { name: 'b', frame: { shell: Shell } },
       ],
     ],
+    [
+      'a second theme',
+      [
+        { name: 'a', theme: theme(1) },
+        { name: 'b', theme: theme(1) },
+      ],
+    ],
   ])('refuses %s', async (_why, list) => {
     const { registerUiExtensions } = await fresh();
     expect(() => registerUiExtensions(list)).toThrow(/taken/);
+  });
+
+  it("refuses a theme for another major of the core's theme API", async () => {
+    const { registerUiExtensions, uiTheme } = await fresh();
+    expect(() => registerUiExtensions([{ name: 'a', theme: theme(2) }])).toThrow(/theme API 2/);
+    registerUiExtensions([{ name: 'a', theme: theme(1.1) }]);
+    expect(uiTheme()?.id).toBe('t');
   });
 
   it('is refused once the router is built', async () => {
@@ -131,6 +147,15 @@ describe('the signed-in frame', () => {
     const { registerUiExtensions, signedInFrame } = await fresh();
     registerUiExtensions(list);
     expect(signedInFrame(Core)).toBe(Core);
+  });
+
+  it.each<[string, UiExtension[]]>([
+    ['nothing is registered', []],
+    ['extensions fill other slots', [{ name: 'a', frame: { shell: Shell }, nav: [] }]],
+  ])('leaves the default theme standing when %s', async (_why, list) => {
+    const { registerUiExtensions, uiTheme } = await fresh();
+    registerUiExtensions(list);
+    expect(uiTheme()).toBeUndefined();
   });
 
   it("is an extension's shell when one is registered, handed the core's frame", async () => {

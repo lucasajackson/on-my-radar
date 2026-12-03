@@ -87,6 +87,12 @@ export function accentStyle(accent: string | undefined): React.CSSProperties {
 /* --------------------------- per-radar themes ---------------------------- */
 
 /**
+ * The status hues a themed surface mixes toward its own ink. They belong to the surfaces, which
+ * are radar content, not to the app's theme: theme.test.ts checks every pairing for contrast.
+ */
+export const SURFACE_STATUS = { danger: '#ef4444', warn: '#d98a3a', ok: '#22c55e' } as const;
+
+/**
  * The colour half of a radar theme, as an inline token override.
  *
  * Exactly the same trick as `accentStyle`, one layer out: the design system is
@@ -116,9 +122,12 @@ export function themeStyle(theme: RadarTheme | undefined): React.CSSProperties {
   return {
     colorScheme: surface.scheme,
     ['--accent-strength' as string]: '35%',
-    ['--danger' as string]: 'color-mix(in srgb, #ef4444 35%, var(--paper))',
-    ['--warn' as string]: 'color-mix(in srgb, #d98a3a 35%, var(--paper))',
-    ['--ok' as string]: 'color-mix(in srgb, #22c55e 35%, var(--paper))',
+    ...Object.fromEntries(
+      Object.entries(SURFACE_STATUS).map(([name, hue]) => [
+        `--${name}`,
+        `color-mix(in srgb, ${hue} 35%, var(--paper))`,
+      ]),
+    ),
     ['--ink-900' as string]: surface.bg,
     ['--ink-850' as string]: surface.bg,
     ['--ink-800' as string]: surface.panel,

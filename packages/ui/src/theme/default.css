@@ -1,0 +1,95 @@
+/*
+  The default theme: theme API 1 (docs/THEMING.md, theme/contract.ts). These are the values the
+  app had before the seam, unchanged; core's older names (--ink-900, --paper, ...) are aliases of
+  them in styles.css. A theme overrides them in `@layer omr-theme`, which wins over this layer.
+*/
+@layer omr-default {
+  :root {
+    --omr-canvas: #000000;
+    --omr-sunk: #0a0a0a;
+    --omr-surface: #141414;
+    --omr-raised: #1c1c1c;
+    --omr-hover: #242424;
+    --omr-scrim: color-mix(in srgb, #000 55%, transparent);
+    --omr-line: #292929;
+    --omr-line-strong: #383838;
+    --omr-text: #f5f5f5;
+    --omr-text-muted: #b5b5b5;
+    --omr-text-subtle: #999999;
+    --omr-primary: color-mix(in srgb, #60a5fa 80%, var(--omr-text));
+    --omr-primary-hover: color-mix(in srgb, var(--omr-primary) 88%, #fff);
+    --omr-primary-soft: color-mix(in srgb, var(--omr-primary) 14%, transparent);
+    --omr-on-primary: color-mix(in srgb, #1e1b4b 85%, #000);
+    --omr-focus: var(--omr-primary);
+    --omr-danger: #ff6b6b;
+    --omr-ok: #4ade80;
+    --omr-warn: #d98a3a;
+    --omr-orphan: #b79cf5;
+    --omr-human: #ffb457;
+    --omr-font-ui:
+      ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Display', 'Segoe UI',
+      Roboto, 'Helvetica Neue', Arial, sans-serif;
+    --omr-font-reading:
+      ui-serif, 'Iowan Old Style', 'Palatino Linotype', Charter, Georgia, 'Times New Roman', serif;
+    --omr-font-mono:
+      ui-monospace, 'SF Mono', SFMono-Regular, 'JetBrains Mono', Menlo, Consolas, monospace;
+    --omr-font-display: var(--omr-font-ui);
+    --omr-radius-sm: 6px;
+    --omr-radius-md: 10px;
+    --omr-radius-card: 14px;
+    --omr-radius-pill: 999px;
+    --omr-control-h: 2.5rem;
+    --omr-touch-min: 44px;
+    --omr-shadow: 0 8px 24px #0003;
+    --omr-shadow-pop: 0 12px 36px rgb(0 0 0 / 0.22);
+    --omr-shade: #000;
+    --omr-highlight: #fff;
+    --omr-diff-add: #2f9e44;
+  }
+
+  :root[data-theme='light'] {
+    --omr-canvas: #fafafa;
+    --omr-sunk: #f5f5f5;
+    --omr-surface: #ffffff;
+    --omr-raised: #fcfcfc;
+    --omr-hover: #eeeeee;
+    --omr-line: #e5e5e5;
+    --omr-line-strong: #d4d4d4;
+    --omr-text: #171717;
+    --omr-text-muted: #525252;
+    --omr-text-subtle: #646464;
+    --omr-primary: color-mix(in srgb, #60a5fa 35%, var(--omr-text));
+    --omr-primary-hover: color-mix(in srgb, var(--omr-primary) 88%, #000);
+    --omr-on-primary: #ffffff;
+    /* Darker than the dark theme's: #d98a3a on white is about 3:1. */
+    --omr-danger: #b91c1c;
+    --omr-ok: #166534;
+    --omr-warn: #a35d10;
+    --omr-orphan: #6d3fc4;
+    --omr-human: #9c4f06;
+  }
+
+  /* The same values as the block above, for a device that prefers light. */
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme='dark']) {
+      --omr-canvas: #fafafa;
+      --omr-sunk: #f5f5f5;
+      --omr-surface: #ffffff;
+      --omr-raised: #fcfcfc;
+      --omr-hover: #eeeeee;
+      --omr-line: #e5e5e5;
+      --omr-line-strong: #d4d4d4;
+      --omr-text: #171717;
+      --omr-text-muted: #525252;
+      --omr-text-subtle: #646464;
+      --omr-primary: color-mix(in srgb, #60a5fa 35%, var(--omr-text));
+      --omr-primary-hover: color-mix(in srgb, var(--omr-primary) 88%, #000);
+      --omr-on-primary: #ffffff;
+      --omr-danger: #b91c1c;
+      --omr-ok: #166534;
+      --omr-warn: #a35d10;
+      --omr-orphan: #6d3fc4;
+      --omr-human: #9c4f06;
+    }
+  }
+}

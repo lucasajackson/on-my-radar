@@ -1140,6 +1140,10 @@ floods its own accent through `--accent-*`, set on a container element rather
 than `:root` so two radars can sit side by side on a dashboard, each in its own
 colour.
 
+The app's own colours, fonts, radii and shadows are theme tokens (`--omr-*`,
+[THEMING.md](THEMING.md)); a radar's accent and surface are content and sit
+outside the theme.
+
 The signature element is the **bearing strip** under a radar's header: one tick
 per blip, positioned by when it was captured across the radar's lifetime, taller
 as it gets more recent. It is a readout of the radar's own activity — a radar

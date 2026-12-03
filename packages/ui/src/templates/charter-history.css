@@ -197,7 +197,7 @@
     border: 1px solid var(--line);
     border-radius: 12px;
     background: var(--ink-800);
-    box-shadow: 0 6px 14px #0004;
+    box-shadow: 0 6px 14px color-mix(in srgb, var(--omr-shade) 26.6667%, transparent);
   }
   /* Which versions, and which change: two short lines on a phone, one line beside each other. */
   .chist-where {
@@ -233,7 +233,7 @@
     .chist-banner.is-viewing {
       position: sticky;
       z-index: 4;
-      box-shadow: 0 6px 14px #0004;
+      box-shadow: 0 6px 14px color-mix(in srgb, var(--omr-shade) 26.6667%, transparent);
     }
   }
   @media (max-width: 1023px) {

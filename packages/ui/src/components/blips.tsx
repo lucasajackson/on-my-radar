@@ -264,7 +264,9 @@ function Chip({
       style={{
         borderColor: active ? 'transparent' : 'var(--line)',
         background: active ? 'var(--accent-fill)' : 'var(--ink-800)',
-        color: active ? 'color-mix(in srgb, var(--accent-ink) 85%, black)' : 'var(--paper-dim)',
+        color: active
+          ? 'color-mix(in srgb, var(--accent-ink) 85%, var(--omr-shade))'
+          : 'var(--paper-dim)',
       }}
     >
       {label}

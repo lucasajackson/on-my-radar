@@ -5,7 +5,7 @@
  * A build that is not the open core imports a module that calls `registerUiExtensions` before
  * it imports the router; the core's own `main.tsx` registers nothing, and with nothing
  * registered every slot below is empty and the app renders exactly as it did. An extension
- * adds pages, sidebar entries, frame slots, settings sections and template views; it never
+ * adds pages, sidebar entries, frame slots, settings sections, template views and a theme; it never
  * replaces a core page, section or view, and sign-in buttons come from the server
  * (`/api/auth/config`), which is the side that decides what a person may sign in with.
  */
@@ -13,6 +13,7 @@ import { RADAR_TEMPLATES } from '@onmyradar/contract';
 import type { LucideIcon } from 'lucide-react';
 import { createElement, type ComponentType, type ReactElement, type ReactNode } from 'react';
 import { SETTINGS_SECTIONS } from './lib/settings-sections';
+import { THEME_API, type UiTheme } from './theme/contract';
 import type { Pane, TemplateViewProps } from './templates';
 
 export interface UiExtension {
@@ -39,6 +40,12 @@ export interface UiExtension {
   views?: Readonly<
     Record<string, { view: (props: TemplateViewProps) => ReactElement; pane?: Pane }>
   >;
+  /**
+   * The build's theme (docs/THEMING.md): its `--omr-*` values, which the contract kit checks. Its
+   * CSS is pre-built and imported by the build in `@layer omr-theme`; core injects nothing. One
+   * extension at most, and only for this core's theme API.
+   */
+  theme?: UiTheme;
 }
 
 /** What a frame `shell` is given: the signed-in page, and the core's own frame. */
@@ -59,6 +66,7 @@ export function registerUiExtensions(list: readonly UiExtension[]): void {
     section: new Set<string>(SETTINGS_SECTIONS.map((s) => s.key)),
     layout: new Set(CORE_LAYOUTS),
     shell: new Set<string>(),
+    theme: new Set<string>(),
   };
   for (const ext of list) {
     const claim = (kind: keyof typeof taken, id: string) => {
@@ -70,6 +78,13 @@ export function registerUiExtensions(list: readonly UiExtension[]): void {
     for (const section of ext.settingsSections ?? []) claim('section', section.key);
     for (const layout of Object.keys(ext.views ?? {})) claim('layout', layout);
     if (ext.frame?.shell) claim('shell', 'frame');
+    if (ext.theme) {
+      if (Math.trunc(ext.theme.api) !== THEME_API)
+        throw new Error(
+          `UI extension "${ext.name}" cannot register theme "${ext.theme.id}": it is for theme API ${ext.theme.api}, this core speaks ${THEME_API}`,
+        );
+      claim('theme', 'build');
+    }
   }
   registered = Object.freeze([...list]);
 }
@@ -95,6 +110,11 @@ export function signedInFrame(
   return function ExtensionFrame({ children }: { children: ReactNode }) {
     return createElement(Shell, { core, children });
   };
+}
+
+/** The build's registered theme, or none: the default theme's values stand. */
+export function uiTheme(): UiTheme | undefined {
+  return registered.find((e) => e.theme)?.theme;
 }
 
 /** The router's read: after it, the route table is built and registering is refused. */

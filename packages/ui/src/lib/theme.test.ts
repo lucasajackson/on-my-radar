@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { RADAR_ACCENTS, RADAR_SURFACES, themeFor } from '@onmyradar/contract';
 import { accentStyle, themeStyle } from './theme';
 import { must } from './must';
+import { legacy } from '../theme/test-support';
 
 const rgb = (hex: string) =>
   [1, 3, 5].map((index) => Number.parseInt(hex.slice(index, index + 2), 16) / 255);
@@ -23,8 +24,12 @@ const palette = (block: string): Record<string, string> => {
   }
   return tokens;
 };
-const dark = palette(must(must(css.split(':root {')[1]).split('}')[0]));
-const light = palette(must(must(css.split(":root[data-theme='light'] {")[1]).split('}')[0]));
+// The shell's neutrals are the default theme's tokens, reached through core's older names.
+const dark = { ...palette(must(must(css.split(':root {')[1]).split('}')[0])), ...legacy('dark') };
+const light = {
+  ...palette(must(must(css.split(":root[data-theme='light'] {")[1]).split('}')[0])),
+  ...legacy('light'),
+};
 const surfaces = [
   ...Object.values(RADAR_SURFACES)
     .filter((surface) => surface.bg)

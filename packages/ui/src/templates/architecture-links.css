@@ -151,7 +151,7 @@
     border: 1px solid var(--line);
     border-radius: 12px;
     background: var(--ink-800);
-    box-shadow: 0 6px 24px rgb(0 0 0 / 0.35);
+    box-shadow: 0 6px 24px color-mix(in srgb, var(--omr-shade) 35%, transparent);
   }
   .passage-pop:not([data-placed]) {
     visibility: hidden;
