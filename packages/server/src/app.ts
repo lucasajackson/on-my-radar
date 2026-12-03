@@ -243,6 +243,10 @@ export function createApp() {
           },
         ],
       },
+      // An HTTPS callback for ASWebAuthenticationSession (the native handoff, `HANDOFF.path`) needs
+      // this service, not applinks: the handoff URL is caught by the sign-in session alone, never
+      // opened as a link from elsewhere.
+      webcredentials: { apps: ['6BUHQ4F5AN.io.onmyradar.app'] },
     }),
   );
 

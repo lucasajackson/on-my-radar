@@ -16,6 +16,7 @@ it('serves Apple association JSON without an installed UI or session', async () 
   expect(response.headers.get('content-type')).toContain('application/json');
   const body = (await response.json()) as {
     applinks: { details: Array<{ appIDs: string[]; components: Array<Record<string, string>> }> };
+    webcredentials: { apps: string[] };
   };
   expect(body.applinks.details).toEqual([
     {
@@ -23,4 +24,6 @@ it('serves Apple association JSON without an installed UI or session', async () 
       components: [{ '/': '/radar/*' }, { '/': '/topic/*' }, { '/': '/notifications' }],
     },
   ]);
+  // The native handoff's HTTPS callback; the handoff path is deliberately not an app link.
+  expect(body.webcredentials).toEqual({ apps: ['6BUHQ4F5AN.io.onmyradar.app'] });
 });

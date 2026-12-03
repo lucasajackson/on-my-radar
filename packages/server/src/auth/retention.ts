@@ -23,6 +23,7 @@ const TABLES = {
   },
   sessions: { key: 'id', expired: sql`expires_at < now()` },
   login_codes: { key: 'id', expired: sql`expires_at < now() - interval '1 day'` },
+  handoff_codes: { key: 'code_hash', expired: sql`expires_at < now()` },
   oauth_codes: { key: 'id', expired: sql`expires_at < now() - interval '1 day'` },
   // One hour is active; a day of inactivity leaves ample room for in-flight issues.
   login_code_limits: { key: 'email', expired: sql`window_started_at < now() - interval '1 day'` },

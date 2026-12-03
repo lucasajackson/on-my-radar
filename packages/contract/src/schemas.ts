@@ -13,6 +13,7 @@ import {
   NOTIFICATION_KINDS,
   DECISIONS,
   SESSION_CLIENTS,
+  HANDOFF,
   NOTIFICATIONS,
   PASSWORD,
   RADAR_ACCENT_KEYS,
@@ -132,6 +133,21 @@ export const verifyCodeSchema = z.object({
    */
   client: z.enum(SESSION_CLIENTS).optional(),
   /** A device name for the sessions list. Only meaningful with `client`. */
+  label: optionalText(120),
+});
+
+/** A native sign-in's start (`HANDOFF`): which app, and the PKCE challenge its code is bound to. */
+export const handoffStartSchema = z.object({
+  client: z.enum(HANDOFF.clients),
+  challenge: z.string().regex(HANDOFF.challenge),
+});
+
+/** Trade a handoff code for a session token: the code, the verifier its challenge came from. */
+export const handoffSchema = z.object({
+  code: z.string().trim().min(1).max(200),
+  verifier: z.string().regex(HANDOFF.verifier),
+  client: z.enum(HANDOFF.clients),
+  /** A device name for the sessions list. */
   label: optionalText(120),
 });
 

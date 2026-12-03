@@ -133,6 +133,12 @@ export const ACCOUNT_EXPORT_TABLES: readonly ExportTablePolicy[] = [
     reason: 'Authentication rate limits',
   },
   {
+    table: 'handoff_codes',
+    include: [],
+    exclude: ['code_hash', 'user_id', 'client', 'challenge', 'expires_at', 'created_at'],
+    reason: 'Authentication credentials',
+  },
+  {
     table: 'user_passwords',
     include: [],
     exclude: ['user_id', 'hash', 'created_at', 'updated_at'],

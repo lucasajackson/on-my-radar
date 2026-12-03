@@ -2,6 +2,8 @@
 import { Hono, type MiddlewareHandler } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import {
+  handoffSchema,
+  HANDOFF,
   isBearerClient,
   LOGIN_CODE,
   normalizeEmail,
@@ -12,6 +14,7 @@ import {
   setPasswordSchema,
   updateProfileSchema,
   verifyCodeSchema,
+  type HandoffClient,
   type SessionClient,
   type UserDto,
 } from '@onmyradar/contract';
@@ -39,6 +42,7 @@ import {
   verifyPassword,
 } from '../auth/password.js';
 import { singleUserAccount } from '../auth/single-user.js';
+import { issueHandoffCode, redeemHandoffCode } from '../auth/handoff.js';
 import { randomToken, safeEqual, signFor } from '../auth/crypto.js';
 import {
   buildAuthorizationRequest,
@@ -84,7 +88,7 @@ import {
 import { logger } from '../logger.js';
 import { loginCodeMessage, sendMail } from '../services/mail.js';
 import { networkOf } from '../services/public-request.js';
-import { emailOpen } from '../services/account-lifecycle.js';
+import { assertAccountOpen, emailOpen } from '../services/account-lifecycle.js';
 import { assertHumanDecision } from '../services/access.js';
 import { recordAudit } from '../services/audit.js';
 import { and, eq } from 'drizzle-orm';
@@ -128,7 +132,8 @@ const only =
   };
 const humans = only(() => !env().SINGLE_USER_EMAIL);
 const passwords = only(() => env().PASSWORD_LOGIN_ENABLED);
-for (const path of ['/request-code', '/verify-code', '/oidc/*']) authRoutes.use(path, humans);
+for (const path of ['/request-code', '/verify-code', '/handoff', '/oidc/*'])
+  authRoutes.use(path, humans);
 for (const path of ['/password', '/password/*']) authRoutes.use(path, passwords);
 
 /**
@@ -382,6 +387,22 @@ authRoutes.post('/verify-code', async (c) => {
     await recordAudit(null, 'user.signup', 'user', user.id, { via: 'email' });
   }
   return finishSignIn(c, user, { ...input, created: created && !existed });
+});
+
+/**
+ * A native app trades the one-time code its browser sign-in ended with (`HANDOFF`) for its own
+ * session token, proving with the PKCE verifier that it is the app that started that sign-in.
+ */
+authRoutes.post('/handoff', async (c) => {
+  const input = await readJson(c, handoffSchema);
+  const userId = await redeemHandoffCode(input.code, input.client, input.verifier);
+  const [user] = userId
+    ? await getDb().select().from(schema.users).where(eq(schema.users.id, userId)).limit(1)
+    : [];
+  if (!user) throw unauthorized('That sign-in has expired. Sign in again.');
+  // Closed in the seconds since the code was issued: no new session.
+  await assertAccountOpen(user.id);
+  return finishSignIn(c, user, { created: false, client: input.client, label: input.label });
 });
 
 /* -------------------------------- passwords ------------------------------- */
@@ -780,6 +801,12 @@ export type IdentityProfile = Pick<
   'subject' | 'issuer' | 'email' | 'emailVerified' | 'name' | 'avatarUrl'
 > & { legacySubject?: string | null };
 
+/** A native app started this sign-in: end it with a handoff code for that app (`HANDOFF`). */
+export interface NativeHandoff {
+  client: HandoffClient;
+  challenge: string;
+}
+
 /**
  * How a sign-in method an extension registered (`extensions/registry.ts`) signs a person in, and
  * the only way it can: through `identities`, keyed by the method's own id as the provider, so it
@@ -791,8 +818,10 @@ export async function signInWithIdentity(
   methodId: string,
   profile: IdentityProfile,
   next: string,
-  /** Runs with the new browser session's id before the response is sent. */
+  /** Runs with the new browser session's id before the response is sent; never for a handoff. */
   onSession?: (sessionId: string) => Promise<void>,
+  /** Opens no browser session: redirects to `HANDOFF.path` with a code for this app. */
+  handoff?: NativeHandoff,
 ): Promise<Response> {
   if (!slots('loginMethods').some((s) => s.value.some((m) => m.id === methodId)))
     throw new ExtensionError(`"${methodId}" is not a registered sign-in method`);
@@ -801,7 +830,7 @@ export async function signInWithIdentity(
     return c.redirect(
       `/login?error=${encodeURIComponent('This server signs in one person only.')}`,
     );
-  return finishIdentitySignIn(c, methodId, profile, next, onSession);
+  return finishIdentitySignIn(c, methodId, profile, next, onSession, handoff);
 }
 
 /**
@@ -814,6 +843,7 @@ async function finishIdentitySignIn(
   profile: IdentityProfile,
   next: string,
   onSession?: (sessionId: string) => Promise<void>,
+  handoff?: NativeHandoff,
 ): Promise<Response> {
   const fail = (reason: string) => c.redirect(`/login?error=${encodeURIComponent(reason)}`);
   let resolved;
@@ -832,6 +862,10 @@ async function finishIdentitySignIn(
   }
   await afterSignIn(user, created);
 
+  if (handoff) {
+    const code = await issueHandoffCode(user.id, handoff);
+    return c.redirect(`${HANDOFF.path}?handoff=${encodeURIComponent(code)}`);
+  }
   const { id, token } = await createSession(user, {
     userAgent: c.req.header('user-agent') ?? null,
     ip: clientIp(c),

@@ -844,6 +844,26 @@ export function isBearerClient(client: SessionClient): boolean {
 }
 
 /**
+ * A native app's sign-in through a browser it cannot share cookies with (an identity provider's
+ * pages in `ASWebAuthenticationSession` / a Custom Tab). The sign-in ends on `HANDOFF_PATH` with a
+ * one-time code, which the app trades at `POST /api/auth/handoff` for its own session token.
+ *
+ * The app starts with `challenge` = base64url(SHA-256(verifier)) and trades the code with that
+ * `verifier` (PKCE, RFC 7636 S256): a code that reaches the app any other way, such as a link an
+ * attacker sends to plant their own account, belongs to a challenge the app never made and is refused.
+ */
+export const HANDOFF = {
+  clients: ['ios', 'android'] as const,
+  path: '/app/signed-in',
+  ttlSeconds: 60,
+  /** base64url of a 32-byte SHA-256. */
+  challenge: /^[A-Za-z0-9_-]{43}$/,
+  /** RFC 7636 code_verifier. */
+  verifier: /^[A-Za-z0-9._~-]{43,128}$/,
+} as const;
+export type HandoffClient = (typeof HANDOFF.clients)[number];
+
+/**
  * Share-by-email invitations.
  *
  * `ttlDays` bounds two things and deliberately not a third:

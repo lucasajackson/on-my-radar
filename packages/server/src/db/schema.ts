@@ -280,6 +280,18 @@ export const userPasswords = pgTable('user_passwords', {
   updatedAt: ts('updated_at').notNull().defaultNow(),
 });
 
+/** A native sign-in's one-time handoff code (0105, `auth/handoff.ts`). Deleted when traded. */
+export const handoffCodes = pgTable('handoff_codes', {
+  codeHash: text('code_hash').primaryKey(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  client: text('client').notNull(),
+  challenge: text('challenge').notNull(),
+  expiresAt: ts('expires_at').notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
 /** What the marketing site's waitlist form said, beside the pending user it created (0037). */
 export const waitlistRequests = pgTable('waitlist_requests', {
   userId: uuid('user_id')
@@ -1653,6 +1665,7 @@ export const ALL_TABLE_NAMES = [
   'email_relay_nonces',
   'upload_tickets',
   'user_passwords',
+  'handoff_codes',
 ] as const;
 
 /** Feed configuration and compact import tombstones; payloads live only in blips. */
