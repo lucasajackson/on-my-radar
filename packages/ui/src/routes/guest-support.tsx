@@ -191,14 +191,14 @@ export function GuestSupportRoute() {
         Send a private support request even if you cannot access your account or email. Return here
         to check replies; we do not send email from this form.
       </p>
-      <p className="mt-3 text-sm text-[color:var(--paper-dim)]">
+      <p className="mt-3 text-sm text-[color:var(--omr-text-muted)]">
         Keep passwords, sign-in codes, API keys, card numbers and private blip content out. An email
         address or conversation link does not prove account ownership. Account changes, cancellation
         and data requests require separate identity verification by support. No response deadline is
         promised.
       </p>
       {error ? (
-        <p role="alert" className="mt-5 text-[color:var(--danger)]">
+        <p role="alert" className="mt-5 text-[color:var(--omr-danger)]">
           {error}
         </p>
       ) : null}
@@ -446,7 +446,7 @@ export function GuestSupportRoute() {
         </p>
       ) : null}
       <section
-        className="mt-10 border-t border-[color:var(--line)] pt-5"
+        className="mt-10 border-t border-[color:var(--omr-line-strong)] pt-5"
         aria-label="Recover a support conversation"
       >
         <h2 className="font-serif text-xl">Lost your conversation link?</h2>

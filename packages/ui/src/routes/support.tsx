@@ -112,11 +112,11 @@ export function SupportRoute() {
         </Link>
       </header>
       <h1 className="font-serif text-3xl">Contact support</h1>
-      <p className="mt-3 text-[color:var(--paper-dim)]">
+      <p className="mt-3 text-[color:var(--omr-text-muted)]">
         Send a private request and follow the replies here. Only you and the support team can read
         it.
       </p>
-      <p className="mt-3 text-sm text-[color:var(--paper-dim)]">
+      <p className="mt-3 text-sm text-[color:var(--omr-text-muted)]">
         Keep passwords, API keys, payment details and private blip content out of your request. For
         a bug, include the steps and a redacted example.
       </p>

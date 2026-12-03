@@ -8,14 +8,31 @@ export const DEFAULT_THEME = themeFromCss(
   'default',
 );
 
-/** `--paper: var(--omr-text)` and the like, from the alias block and `@theme`. */
-export const ALIASES: Record<string, string> = Object.fromEntries(
-  [...STYLES_CSS.matchAll(/^\s*--([a-z0-9-]+): var\(--omr-([a-z-]+)\);/gm)].map(
-    ([, name = '', token = '']) => [name, token],
-  ),
-);
+/** Core's names before the theme seam, and the token each became (theme API 1, S3). */
+export const RENAMED: Record<string, string> = {
+  'ink-900': 'canvas',
+  'ink-850': 'sunk',
+  'ink-800': 'surface',
+  'ink-750': 'raised',
+  'ink-700': 'hover',
+  line: 'line-strong',
+  'line-soft': 'line',
+  paper: 'text',
+  'paper-dim': 'text-muted',
+  'paper-faint': 'text-subtle',
+  danger: 'danger',
+  ok: 'ok',
+  warn: 'warn',
+  orphan: 'orphan',
+  human: 'human',
+  'font-sans': 'font-ui',
+  'font-serif': 'font-reading',
+  'font-mono': 'font-mono',
+  'radius-card': 'radius-card',
+  'accent-from': 'primary',
+};
 
-/** What an older name resolves to in one scheme of the default theme. */
+/** What an older name resolved to in one scheme of the default theme. */
 export function legacy(scheme: 'light' | 'dark'): Record<string, string> {
   const tokens = DEFAULT_THEME[scheme] as Record<string, string>;
   // As a browser computes a custom property: references substituted, nothing else.
@@ -23,5 +40,5 @@ export function legacy(scheme: 'light' | 'dark'): Record<string, string> {
     (tokens[token] ?? `missing ${token}`).replace(/var\(--omr-([a-z-]+)\)/g, (_, t: string) =>
       value(t),
     );
-  return Object.fromEntries(Object.entries(ALIASES).map(([name, token]) => [name, value(token)]));
+  return Object.fromEntries(Object.entries(RENAMED).map(([name, token]) => [name, value(token)]));
 }

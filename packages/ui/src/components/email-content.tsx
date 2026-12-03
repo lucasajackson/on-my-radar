@@ -259,7 +259,7 @@ function EmailReader({
                         <li key={file.id}>
                           <a
                             href={`${file.href}${file.href.includes('?') ? '&' : '?'}download=1`}
-                            className="flex items-center gap-2 rounded px-2 py-2 text-[13px] hover:bg-[color:var(--ink-750)]"
+                            className="flex items-center gap-2 rounded px-2 py-2 text-[13px] hover:bg-[color:var(--omr-raised)]"
                           >
                             <Paperclip className="h-4 w-4 shrink-0" />
                             <span className="min-w-0 flex-1 break-all">{file.filename}</span>

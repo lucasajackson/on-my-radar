@@ -51,7 +51,7 @@ function TokenOnce({ token, onClose }: { token: string; onClose: () => void }) {
           />
           <CopyButton value={token} />
         </div>
-        <p className="text-[12.5px] leading-relaxed text-[color:var(--paper-dim)]">
+        <p className="text-[12.5px] leading-relaxed text-[color:var(--omr-text-muted)]">
           Store it in the portal&apos;s secret store. Never paste it into a CI variable or a chat.
         </p>
       </div>
@@ -76,7 +76,7 @@ function SecretOnce({ secret, onClose }: { secret: string; onClose: () => void }
           />
           <CopyButton value={secret} />
         </div>
-        <p className="text-[12.5px] leading-relaxed text-[color:var(--paper-dim)]">
+        <p className="text-[12.5px] leading-relaxed text-[color:var(--omr-text-muted)]">
           Store it where the portal verifies events, keeping the old one until the portal picks this
           one up. On My Radar signs with this one from now on.
         </p>
@@ -194,7 +194,7 @@ function DeliveryPanel({ integration }: { integration: IntegrationDto }) {
                 ))}
               </ul>
             ) : (
-              <p className="text-[12.5px] text-[color:var(--paper-faint)]">
+              <p className="text-[12.5px] text-[color:var(--omr-text-subtle)]">
                 {deliveries.isPending ? 'Loading…' : 'Nothing sent yet.'}
               </p>
             )
@@ -202,7 +202,7 @@ function DeliveryPanel({ integration }: { integration: IntegrationDto }) {
         </>
       ) : (
         <>
-          <p className="text-[12.5px] text-[color:var(--paper-faint)]">
+          <p className="text-[12.5px] text-[color:var(--omr-text-subtle)]">
             The portal pulls events (ids only) from On My Radar. Add its receiver to have them
             pushed as they happen, signed.
           </p>
@@ -281,7 +281,7 @@ function DeliveryPanel({ integration }: { integration: IntegrationDto }) {
                 New signing secret
               </button>
             ) : (
-              <p className="text-[12.5px] leading-relaxed text-[color:var(--paper-dim)]">
+              <p className="text-[12.5px] leading-relaxed text-[color:var(--omr-text-muted)]">
                 A signing secret is shown once when you save. The portal verifies every delivery
                 with it before reading it.
               </p>
@@ -318,7 +318,7 @@ function IntegrationRow({
             replies to clients as “{integration.staffDisplayName}”
           </div>
           {revoked ? (
-            <div className="instrument text-[color:var(--paper-faint)]">
+            <div className="instrument text-[color:var(--omr-text-subtle)]">
               revoked {fullTime(integration.revokedAt ?? '')}
             </div>
           ) : (
@@ -346,7 +346,7 @@ function IntegrationRow({
       {!revoked ? (
         <>
           {integration.enrolments.length === 0 ? (
-            <p className="text-[12.5px] text-[color:var(--paper-faint)]">
+            <p className="text-[12.5px] text-[color:var(--omr-text-subtle)]">
               Reaches no Helpdesk yet. Connect one from that Helpdesk’s settings → Client portal.
             </p>
           ) : (
@@ -441,7 +441,7 @@ function IntegrationRow({
               onValueChange={setOverlap}
               options={OVERLAPS}
             />
-            <span className="text-[12.5px] text-[color:var(--paper-dim)]">
+            <span className="text-[12.5px] text-[color:var(--omr-text-muted)]">
               The new token expires in {INTEGRATION_LIMITS.expiryDays} days. Store it where the
               portal reads it, let the portal pick it up, then watch “previous token … last used”
               stop moving.
@@ -488,8 +488,8 @@ export function IntegrationsSection() {
   return (
     <Section title="Integrations">
       <div className="flex items-start gap-3">
-        <Plug className="mt-0.5 h-5 w-5 shrink-0 text-[color:var(--accent-from)]" />
-        <p className="min-w-0 text-[13.5px] leading-relaxed text-[color:var(--paper-dim)]">
+        <Plug className="mt-0.5 h-5 w-5 shrink-0 text-[color:var(--omr-primary)]" />
+        <p className="min-w-0 text-[13.5px] leading-relaxed text-[color:var(--omr-text-muted)]">
           The client portal files requests on the Helpdesks you connect, shows each client their own
           requests and the replies you release, and posts their answers back. It never sees internal
           notes, tags, or replies waiting for your review.
@@ -503,11 +503,11 @@ export function IntegrationsSection() {
         </button>
       </div>
       {query.isPending ? null : list.length === 0 ? (
-        <p className="text-[13px] text-[color:var(--paper-faint)]">
+        <p className="text-[13px] text-[color:var(--omr-text-subtle)]">
           No portal connected. Connect one, then connect each Helpdesk it should reach.
         </p>
       ) : (
-        <ul className="flex flex-col divide-y divide-[color:var(--line-soft)]">
+        <ul className="flex flex-col divide-y divide-[color:var(--omr-line)]">
           {list.map((integration) => (
             <IntegrationRow key={integration.id} integration={integration} onIssued={setIssued} />
           ))}
@@ -558,7 +558,7 @@ export function IntegrationsSection() {
               maxLength={INTEGRATION_LIMITS.name}
               onChange={(event) => setName(event.target.value)}
             />
-            <p className="text-[12.5px] leading-relaxed text-[color:var(--paper-dim)]">
+            <p className="text-[12.5px] leading-relaxed text-[color:var(--omr-text-muted)]">
               It reaches nothing until you connect a Helpdesk to it. Clients see replies signed
               “Workshop &amp; Web Support”, never your name. The token expires in{' '}
               {INTEGRATION_LIMITS.expiryDays} days.
@@ -586,21 +586,21 @@ export function HelpdeskPortalPanel({ radar }: { radar: RadarDto }) {
 
   return (
     <Section title="Client portal">
-      <p className="text-[13.5px] leading-relaxed text-[color:var(--paper-dim)]">
+      <p className="text-[13.5px] leading-relaxed text-[color:var(--omr-text-muted)]">
         A connected portal can list this Helpdesk’s requests to the client account that filed each
         one, file new requests, and post that client’s replies. It sees the request, its client
         status and the replies you release — never internal notes, tags, lanes, or drafts waiting
         for review.
       </p>
       {query.isPending ? null : live.length === 0 ? (
-        <p className="text-[13px] text-[color:var(--paper-faint)]">
+        <p className="text-[13px] text-[color:var(--omr-text-subtle)]">
           No client portal is connected to your account.{' '}
           <Link to="/settings/connections" className="accent-text hover:underline">
             Connect one in Settings → Connections.
           </Link>
         </p>
       ) : (
-        <ul className="flex flex-col divide-y divide-[color:var(--line-soft)]">
+        <ul className="flex flex-col divide-y divide-[color:var(--omr-line)]">
           {live.map((integration) => {
             const enrolment = integration.enrolments.find((e) => e.radarId === radar.id);
             return (

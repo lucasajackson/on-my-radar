@@ -60,12 +60,56 @@ same layer statement, so the order holds whichever file loads first. The shape:
 
 Theme CSS is built ahead of time and imported by the build. Core never injects CSS at runtime.
 
-In API 1, core's older names (`--ink-900`, `--paper`, `--line`, `--danger`, `--font-sans` and so
-on) are aliases of these tokens, declared once on `:root`. A theme sets `--omr-*` only.
+Core reads the `--omr-*` names directly. The names it used before the seam (`--ink-900`,
+`--paper`, `--line`, `--danger`, and so on) are gone: a theme that set one of them sets nothing
+now, and one that read one gets an unset property. Each became the token of the same job:
+
+| Before                                              | Now                                                      |
+| --------------------------------------------------- | -------------------------------------------------------- |
+| `--ink-900`, `-850`, `-800`, `-750`, `-700`         | `--omr-canvas`, `-sunk`, `-surface`, `-raised`, `-hover` |
+| `--line-soft`, `--line`                             | `--omr-line`, `--omr-line-strong`                        |
+| `--paper`, `--paper-dim`, `--paper-faint`           | `--omr-text`, `--omr-text-muted`, `--omr-text-subtle`    |
+| `--danger`, `--ok`, `--warn`, `--orphan`, `--human` | `--omr-danger`, `-ok`, `-warn`, `-orphan`, `-human`      |
+| `--font-sans`, `--font-serif`, `--font-mono`        | `--omr-font-ui`, `--omr-font-reading`, `--omr-font-mono` |
+| `--radius-card`                                     | `--omr-radius-card`                                      |
+| `--accent-from`, outside a radar                    | `--omr-primary`                                          |
+
+Tailwind's `font-sans`, `font-serif`, `font-mono` and `rounded-card` classes still exist; they
+read the `--omr-*` token themselves.
+
 Core does not yet read `primary-hover`, `primary-soft`, `on-primary`, `focus`, `font-display`,
 `radius-sm`, `radius-md`, `radius-pill`, `control-h` or `touch-min`; it moves onto them as its
-rules move onto `--omr-*` names. A theme gives them anyway, and the kit checks them. Where a
-radar's own colours apply, the radar's values still win inside it.
+rules move. A theme gives them anyway, and the kit checks them. Where a radar's own colours
+apply, the radar's values still win inside it.
+
+## The chrome accent and the radar accent
+
+`--accent-from` (with `--accent-fill`, `--accent-to`, `--accent-ink`, `--accent-raw-from`,
+`--accent-strength`) is the **radar's** accent: `accentStyle()` sets it on a container, and it is
+content. Outside every such container it falls back to the theme: `--accent-from` is the theme's
+`--omr-primary`. A rule that can only ever paint outside a radar's container, such as the sidebar
+brand, the Settings page, sign-in, the tab bar, dialogs and toasts (both portaled to the body),
+reads `--omr-primary` itself.
+
+Audit of the 212 `var(--accent-from)` uses in core at v0.6.0 (S3):
+
+| Class               | Uses | Rule                                                                    | Now                  |
+| ------------------- | ---: | ----------------------------------------------------------------------- | -------------------- |
+| Chrome              |   25 | the element is never inside an `accentStyle` container                  | `var(--omr-primary)` |
+| Radar or contextual |  187 | inside a radar's container, or a class used both inside and outside one | `var(--accent-from)` |
+
+The 25 chrome uses are Settings (4 icon and theme-switch), the integrations section, the sidebar
+brand mark (2), sign-in, the connect and waiting screens, the admin overview and models pages
+(4), the notifications filter (3), the add-radars dialog, and the rules `.sidebar-drop`,
+`.nav-back`, `.app-tabbar`, `.tab-dot`, `.tab-capture-dot` and `.toast-undo` (7). The 187 stay
+because switching one to the primary would repaint it in a radar: focus rings, fields, chips,
+links, tags and the editor are radar-coloured inside a radar, and they already resolve to the
+theme's primary outside one.
+
+The resting `--accent-fill`, `--accent-to`, `--accent-ink` and `--accent-raw-from` at `:root` are
+the default cobalt. `.btn-accent` (the Settings buttons, among others) and `.tab-capture-dot` paint
+with `--accent-fill`, which is not a theme token, so the default stays `#60a5fa`. A host that wants
+them in its own primary sets `--accent-fill: var(--omr-primary)` in its theme's CSS.
 
 ## Registering
 

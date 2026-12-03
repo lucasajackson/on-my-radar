@@ -49,7 +49,7 @@ export function TopicsRoute() {
         need is "what is this and does it share anything", and by the time you
         have an array to look at you have already had to guess.
       */}
-      <p className="text-[15px] text-[color:var(--paper-dim)]">
+      <p className="text-[15px] text-[color:var(--omr-text-muted)]">
         Keep related radars together by project or interest. Each radar keeps its own sharing
         settings unless you turn on array sharing.
       </p>
@@ -105,12 +105,12 @@ export function TopicsRoute() {
                         question this screen is here to answer, and a count does
                         not answer it. */}
                     {held.length > 0 ? (
-                      <span className="instrument mt-0.5 block truncate text-[color:var(--paper-faint)]">
+                      <span className="instrument mt-0.5 block truncate text-[color:var(--omr-text-subtle)]">
                         {held.map((radar) => radar.name).join(' · ')}
                       </span>
                     ) : null}
                   </span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-[color:var(--paper-faint)]" />
+                  <ChevronRight className="h-4 w-4 shrink-0 text-[color:var(--omr-text-subtle)]" />
                 </Link>
                 {topic.access.canManage ? (
                   // Rename lives here as well as on the topic's own screen: a

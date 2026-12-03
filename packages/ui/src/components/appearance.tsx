@@ -172,7 +172,7 @@ function PickerSearch({
 }) {
   return (
     <div className="relative">
-      <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[color:var(--paper-faint)]" />
+      <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[color:var(--omr-text-subtle)]" />
       <input
         className="field field-sm pl-8"
         value={value}
@@ -183,7 +183,7 @@ function PickerSearch({
       {value ? (
         <button
           type="button"
-          className="absolute top-1/2 right-2 -translate-y-1/2 p-1 text-[color:var(--paper-faint)] hover:text-[color:var(--paper)]"
+          className="absolute top-1/2 right-2 -translate-y-1/2 p-1 text-[color:var(--omr-text-subtle)] hover:text-[color:var(--omr-text)]"
           aria-label="Clear search"
           onClick={() => onChange('')}
         >

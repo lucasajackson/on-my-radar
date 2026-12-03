@@ -176,8 +176,8 @@ export function SharePanel({ radar, onChanged }: { radar: RadarDto; onChanged: (
         </div>
 
         {membersState === 'failed' ? (
-          <div className="flex flex-col gap-2 rounded-md border border-[color:var(--warn)] px-3 py-2.5">
-            <p className="text-[13px] text-[color:var(--paper-dim)]">
+          <div className="flex flex-col gap-2 rounded-md border border-[color:var(--omr-warn)] px-3 py-2.5">
+            <p className="text-[13px] text-[color:var(--omr-text-muted)]">
               Who this radar is shared with could not be loaded. This is not the same as it being
               shared with nobody — the list is unknown, not empty.
             </p>
@@ -196,7 +196,7 @@ export function SharePanel({ radar, onChanged }: { radar: RadarDto; onChanged: (
           // by absence.
           <p className="note">Nobody is listed on this radar.</p>
         ) : members.length > 0 ? (
-          <ul className="flex flex-col divide-y divide-[color:var(--line-soft)]">
+          <ul className="flex flex-col divide-y divide-[color:var(--omr-line)]">
             {members.map((member) => (
               <li key={`${member.userId}-${member.email}`} className="flex items-center gap-3 py-2">
                 <div className="min-w-0 flex-1">
@@ -252,7 +252,7 @@ export function SharePanel({ radar, onChanged }: { radar: RadarDto; onChanged: (
             share-with-a-person half above stays: that is a deliberate act with a
             named recipient, which is a different thing from an address. */}
         {radar.isDropBox ? (
-          <p className="border-t border-[color:var(--line-soft)] pt-4 text-[13px] text-[color:var(--paper-dim)]">
+          <p className="border-t border-[color:var(--omr-line)] pt-4 text-[13px] text-[color:var(--omr-text-muted)]">
             Your drop box has no public link. It is the one radar holding things you have not sorted
             yet, so there is nothing in it you have decided to show anyone.
           </p>
@@ -260,12 +260,12 @@ export function SharePanel({ radar, onChanged }: { radar: RadarDto; onChanged: (
           // Same rule as the drop box: the section goes rather than being shown
           // and then refused. The service, the access check and a CHECK
           // constraint refuse it regardless of what is on screen.
-          <p className="border-t border-[color:var(--line-soft)] pt-4 text-[13px] text-[color:var(--paper-dim)]">
+          <p className="border-t border-[color:var(--omr-line)] pt-4 text-[13px] text-[color:var(--omr-text-muted)]">
             {helpdesk ? 'A helpdesk has' : 'A radar that was a helpdesk has'} no public link. Its
             comments include internal notes about a client.
           </p>
         ) : (
-          <div className="flex flex-col gap-2 border-t border-[color:var(--line-soft)] pt-4">
+          <div className="flex flex-col gap-2 border-t border-[color:var(--omr-line)] pt-4">
             <span className="instrument">Public link</span>
             {publicUrl ? (
               <>
@@ -273,7 +273,7 @@ export function SharePanel({ radar, onChanged }: { radar: RadarDto; onChanged: (
                   <input className="field font-mono text-[12.5px]" readOnly value={publicUrl} />
                   <CopyButton value={publicUrl} />
                 </div>
-                <p className="text-[12.5px] text-[color:var(--paper-dim)]">
+                <p className="text-[12.5px] text-[color:var(--omr-text-muted)]">
                   Anyone with this link can read the radar.
                   {current.allowIndex
                     ? ' Search engines may list it.'
@@ -296,7 +296,7 @@ export function SharePanel({ radar, onChanged }: { radar: RadarDto; onChanged: (
               </>
             ) : (
               <div className="flex items-center justify-between gap-3">
-                <p className="text-[13px] text-[color:var(--paper-dim)]">
+                <p className="text-[13px] text-[color:var(--omr-text-muted)]">
                   Not published. Publishing creates an unguessable, read-only link.
                 </p>
                 <button

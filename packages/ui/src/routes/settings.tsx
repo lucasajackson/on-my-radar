@@ -152,7 +152,7 @@ export function SettingsHome() {
     <>
       <div className="flex flex-col gap-8 lg:hidden">
         <nav aria-label="Settings sections">
-          <ul className="panel flex flex-col divide-y divide-[color:var(--line-soft)]">
+          <ul className="panel flex flex-col divide-y divide-[color:var(--omr-line)]">
             {settingsSections().map((section) => {
               const Icon = section.icon;
               return (
@@ -162,16 +162,16 @@ export function SettingsHome() {
                     className="flex min-h-14 items-center gap-3 px-4 py-3"
                     data-omr="settings-section-link"
                   >
-                    <Icon className="h-[18px] w-[18px] shrink-0 text-[color:var(--accent-from)]" />
+                    <Icon className="h-[18px] w-[18px] shrink-0 text-[color:var(--omr-primary)]" />
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[14.5px] text-[color:var(--paper)]">
+                      <span className="block text-[14.5px] text-[color:var(--omr-text)]">
                         {section.label}
                       </span>
-                      <span className="block truncate text-[12.5px] text-[color:var(--paper-dim)]">
+                      <span className="block truncate text-[12.5px] text-[color:var(--omr-text-muted)]">
                         {section.hint}
                       </span>
                     </span>
-                    <ChevronRight className="h-4 w-4 shrink-0 text-[color:var(--paper-faint)]" />
+                    <ChevronRight className="h-4 w-4 shrink-0 text-[color:var(--omr-text-subtle)]" />
                   </Link>
                 </li>
               );
@@ -240,8 +240,9 @@ export function ProfileSettings() {
               className="btn"
               aria-pressed={user?.theme === option}
               style={{
-                borderColor: user?.theme === option ? 'var(--accent-from)' : 'var(--line)',
-                color: user?.theme === option ? 'var(--accent-from)' : undefined,
+                borderColor:
+                  user?.theme === option ? 'var(--omr-primary)' : 'var(--omr-line-strong)',
+                color: user?.theme === option ? 'var(--omr-primary)' : undefined,
               }}
               onClick={() => void setTheme(option)}
             >
@@ -422,8 +423,8 @@ export function ConnectionsSettings() {
 
       <Section title="Connections">
         <div className="flex items-start gap-3">
-          <Bot className="mt-0.5 h-5 w-5 shrink-0 text-[color:var(--accent-from)]" />
-          <div className="min-w-0 text-[13.5px] leading-relaxed text-[color:var(--paper-dim)]">
+          <Bot className="mt-0.5 h-5 w-5 shrink-0 text-[color:var(--omr-primary)]" />
+          <div className="min-w-0 text-[13.5px] leading-relaxed text-[color:var(--omr-text-muted)]">
             Connect Claude — or any MCP-capable agent — to your radars. It gets exactly the access
             you have: it can read, search, capture and re-file blips, and manage radars and sharing.
             Nothing more.{' '}
@@ -436,7 +437,7 @@ export function ConnectionsSettings() {
         <div className="flex flex-col gap-2">
           <span className="instrument">Server URL</span>
           <CopyRow value={mcpUrl} />
-          <p className="text-[12.5px] text-[color:var(--paper-dim)]">
+          <p className="text-[12.5px] text-[color:var(--omr-text-muted)]">
             Remote clients that support OAuth (like claude.ai) can use this URL on its own — you
             will be asked to approve the connection. For a local agent, create a token below and
             send it as a bearer token.
@@ -453,11 +454,11 @@ export function ConnectionsSettings() {
           </div>
 
           {(tokensQuery.data?.tokens.length ?? 0) === 0 ? (
-            <p className="text-[13px] text-[color:var(--paper-faint)]">
+            <p className="text-[13px] text-[color:var(--omr-text-subtle)]">
               No tokens yet. Create one to connect a local agent.
             </p>
           ) : (
-            <ul className="flex flex-col divide-y divide-[color:var(--line-soft)]">
+            <ul className="flex flex-col divide-y divide-[color:var(--omr-line)]">
               {tokensQuery.data?.tokens.map((token) => (
                 <li key={token.id} className="flex items-center gap-3 py-2.5">
                   <div className="min-w-0 flex-1">
@@ -493,7 +494,7 @@ export function ConnectionsSettings() {
 
         <details className="text-[13px]">
           <summary className="instrument cursor-pointer">Claude Code configuration</summary>
-          <pre className="mt-2 overflow-x-auto rounded-lg border border-[color:var(--line-soft)] p-3 font-mono text-[12px] text-[color:var(--paper-dim)]">
+          <pre className="mt-2 overflow-x-auto rounded-lg border border-[color:var(--omr-line)] p-3 font-mono text-[12px] text-[color:var(--omr-text-muted)]">
             {`claude mcp add --transport http onmyradar ${mcpUrl} \\
   --header "Authorization: Bearer <your token>"`}
           </pre>
@@ -576,12 +577,12 @@ function ConnectedApps() {
     <div className="flex flex-col gap-2">
       <span className="instrument">Connected apps</span>
       {list.length === 0 ? (
-        <p className="text-[13px] text-[color:var(--paper-faint)]">
+        <p className="text-[13px] text-[color:var(--omr-text-subtle)]">
           No apps connected through OAuth. claude.ai and other remote clients appear here once you
           approve them.
         </p>
       ) : (
-        <ul className="flex flex-col divide-y divide-[color:var(--line-soft)]">
+        <ul className="flex flex-col divide-y divide-[color:var(--omr-line)]">
           {list.map((grant) => (
             <li key={grant.clientId} className="flex items-center gap-3 py-2.5">
               <div className="min-w-0 flex-1">
@@ -600,7 +601,7 @@ function ConnectedApps() {
                 {/* Wraps rather than truncates, with the id first: at a narrow
                     width the end of the line was cut, and the end was the one
                     part that told two apps apart. */}
-                <div className="instrument break-words whitespace-normal text-[color:var(--paper-faint)]">
+                <div className="instrument break-words whitespace-normal text-[color:var(--omr-text-subtle)]">
                   {[
                     namesShared.has(grant.clientName ?? grant.clientId)
                       ? `id …${clientTail(grant.clientId)}`
@@ -792,7 +793,7 @@ function NewTokenDialog({
               })),
             ]}
           />
-          <span className="text-[12.5px] text-[color:var(--paper-dim)]">
+          <span className="text-[12.5px] text-[color:var(--omr-text-muted)]">
             {chosen
               ? `It writes as ${chosen.name}, cosigned by you — you are recorded underneath ` +
                 'everything it writes. It can write under your own name only if you allow that below.'
@@ -813,7 +814,7 @@ function NewTokenDialog({
             />
             <span>
               Let it also write under my name when asked.
-              <span className="block text-[12.5px] text-[color:var(--paper-dim)]">
+              <span className="block text-[12.5px] text-[color:var(--omr-text-muted)]">
                 The agent’s name stays the default. Leave this off and it can never write as you,
                 whatever it is asked to do.
               </span>

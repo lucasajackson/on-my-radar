@@ -141,7 +141,7 @@ export function SearchRoute() {
           hint="Try fewer words, or drop a filter. Quoted phrases match exactly and a leading minus excludes."
         />
       ) : (
-        <div className="divide-y divide-[color:var(--line-soft)]">
+        <div className="divide-y divide-[color:var(--omr-line)]">
           {groups
             .filter((group) => group.items.length > 0)
             .map((group) => (
@@ -256,7 +256,7 @@ function Result({
             live one, and clicking through to the radar would not show it. */}
         {blip.archivedAt ? (
           <span
-            className="instrument text-[color:var(--paper-dim)]"
+            className="instrument text-[color:var(--omr-text-muted)]"
             title="This blip has aged out of its radar. It is still here, and commenting on it brings it back."
           >
             archived

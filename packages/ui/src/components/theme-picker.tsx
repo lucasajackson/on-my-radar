@@ -69,7 +69,7 @@ export function ThemePicker({
         {!isDefaultTheme(theme) ? (
           <button
             type="button"
-            className="instrument flex items-center gap-1 hover:text-[color:var(--paper)]"
+            className="instrument flex items-center gap-1 hover:text-[color:var(--omr-text)]"
             onClick={() => onChange({ ...DEFAULT_RADAR_THEME })}
           >
             <RotateCcw className="h-3 w-3" />
@@ -164,9 +164,9 @@ function ThemeChips({ preset }: { preset: ThemePreset }) {
   return (
     <span className="theme-chips" aria-hidden="true">
       {[
-        surface.bg || 'var(--ink-900)',
-        surface.line || 'var(--line)',
-        surface.ink || 'var(--paper)',
+        surface.bg || 'var(--omr-canvas)',
+        surface.line || 'var(--omr-line-strong)',
+        surface.ink || 'var(--omr-text)',
       ].map((colour, at) => (
         <span key={at} className="theme-chip" style={{ background: colour }} />
       ))}

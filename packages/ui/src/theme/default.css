@@ -1,7 +1,7 @@
 /*
   The default theme: theme API 1 (docs/THEMING.md, theme/contract.ts). These are the values the
-  app had before the seam, unchanged; core's older names (--ink-900, --paper, ...) are aliases of
-  them in styles.css. A theme overrides them in `@layer omr-theme`, which wins over this layer.
+  app had before the seam, unchanged; every rule in core reads them by these names. A theme
+  overrides them in `@layer omr-theme`, which wins over this layer.
 */
 @layer omr-default {
   :root {

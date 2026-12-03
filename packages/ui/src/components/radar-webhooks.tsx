@@ -45,7 +45,7 @@ export function WebhooksPanel({ radar }: { radar: RadarDto }) {
             system and into your thinking without you having to copy it across.
           </p>
         ) : (
-          <ul className="flex flex-col divide-y divide-[color:var(--line-soft)]">
+          <ul className="flex flex-col divide-y divide-[color:var(--omr-line)]">
             {webhooks.map((webhook) => (
               <WebhookRow
                 key={webhook.id}
@@ -71,7 +71,7 @@ export function WebhooksPanel({ radar }: { radar: RadarDto }) {
             }}
           />
         ) : (
-          <div className="flex justify-end border-t border-[color:var(--line-soft)] pt-4">
+          <div className="flex justify-end border-t border-[color:var(--omr-line)] pt-4">
             <button className="btn btn-accent" onClick={() => setCreating(true)}>
               <Plus className="h-4 w-4" />
               New webhook
@@ -98,7 +98,7 @@ function SecretPanel({
         <input className="field font-mono text-[12px]" readOnly value={secret.url} />
         <CopyButton value={secret.url} />
       </div>
-      <p className="text-[12.5px] leading-relaxed text-[color:var(--paper-dim)]">
+      <p className="text-[12.5px] leading-relaxed text-[color:var(--omr-text-muted)]">
         Paste this into whatever will be sending. It is not stored anywhere you can read it back —
         if you lose it, issue a new one. Anyone holding it can write to this radar.
       </p>
@@ -149,7 +149,7 @@ function WebhookRow({
           {` · ${webhook.format}`}
         </div>
         {webhook.lastError ? (
-          <p className="mt-1 text-[12.5px] text-[color:var(--danger)]">
+          <p className="mt-1 text-[12.5px] text-[color:var(--omr-danger)]">
             Last failure: {webhook.lastError}
           </p>
         ) : null}
@@ -194,7 +194,7 @@ function WebhookRow({
           body={
             <>
               The current URL for{' '}
-              <strong className="text-[color:var(--paper)]">{webhook.name}</strong> stops working
+              <strong className="text-[color:var(--omr-text)]">{webhook.name}</strong> stops working
               immediately. Anything already configured to POST to it will start failing until you
               paste the new one in.
             </>
@@ -270,7 +270,7 @@ function NewWebhookForm({
   };
 
   return (
-    <div className="flex flex-col gap-3 border-t border-[color:var(--line-soft)] pt-4">
+    <div className="flex flex-col gap-3 border-t border-[color:var(--omr-line)] pt-4">
       <label className="flex flex-col gap-1.5">
         <span className="instrument">What will be sending?</span>
         <input
@@ -306,7 +306,7 @@ function NewWebhookForm({
       </label>
 
       {format === 'auto' ? (
-        <p className="text-[12.5px] leading-relaxed text-[color:var(--paper-dim)]">
+        <p className="text-[12.5px] leading-relaxed text-[color:var(--omr-text-muted)]">
           A payload with one obvious message field is used as-is. Anything else — a form submission
           with eleven fields — becomes one labelled line per field, so nothing is thrown away.
         </p>
@@ -320,7 +320,7 @@ function NewWebhookForm({
             placeholder={'{{name}} asked about {{service}}\n\n{{message}}'}
             onChange={(e) => setBodyTemplate(e.target.value)}
           />
-          <span className="text-[12.5px] text-[color:var(--paper-dim)]">
+          <span className="text-[12.5px] text-[color:var(--omr-text-muted)]">
             {'{{field.path}}'} is replaced from the payload. Markdown works, and #hashtags in the
             result become tags like anywhere else.
           </span>

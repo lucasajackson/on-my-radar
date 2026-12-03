@@ -267,7 +267,10 @@ export function BindingDialog({
         aria-describedby={`${id}-hint`}
         onChange={(event) => set(event.target.value)}
       />
-      <span id={`${id}-hint`} className={`note ${shown(key) ? 'text-[color:var(--danger)]' : ''}`}>
+      <span
+        id={`${id}-hint`}
+        className={`note ${shown(key) ? 'text-[color:var(--omr-danger)]' : ''}`}
+      >
         {shown(key) ?? hint}
       </span>
     </div>
@@ -340,7 +343,7 @@ export function BindingDialog({
           </span>
         </label>
         {error ? (
-          <p className="note text-[color:var(--danger)]" role="alert">
+          <p className="note text-[color:var(--omr-danger)]" role="alert">
             {error}
           </p>
         ) : null}

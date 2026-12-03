@@ -16,10 +16,10 @@ const USE_CASE: Record<NonNullable<NonNullable<AdminUserDto['waitlist']>['useCas
 
 export function WaitlistNote({ waitlist }: { waitlist: NonNullable<AdminUserDto['waitlist']> }) {
   return (
-    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-[color:var(--paper-dim)]">
+    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-[color:var(--omr-text-muted)]">
       <span className="instrument">waitlist form · unverified</span>
       {waitlist.useCase ? (
-        <span className="instrument rounded-full border border-[color:var(--line)] px-2 py-0.5 !tracking-normal text-[color:var(--paper)]">
+        <span className="instrument rounded-full border border-[color:var(--omr-line-strong)] px-2 py-0.5 !tracking-normal text-[color:var(--omr-text)]">
           {USE_CASE[waitlist.useCase]}
         </span>
       ) : null}

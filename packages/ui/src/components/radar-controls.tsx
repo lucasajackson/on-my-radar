@@ -19,7 +19,7 @@ export function Toggle({
       />
       <span className="min-w-0">
         <span className="block text-[13.5px] font-medium">{label}</span>
-        <span className="mt-0.5 block text-[12.5px] leading-relaxed text-[color:var(--paper-dim)]">
+        <span className="mt-0.5 block text-[12.5px] leading-relaxed text-[color:var(--omr-text-muted)]">
           {hint}
         </span>
       </span>

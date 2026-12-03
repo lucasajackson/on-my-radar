@@ -541,7 +541,7 @@ function MemoryHistory({
               >
                 <span>
                   <strong>r{revision.revision}</strong>{' '}
-                  <span className="text-[color:var(--paper-dim)]">
+                  <span className="text-[color:var(--omr-text-muted)]">
                     · {revision.op} · {writerOf({ ...revision, collaborator: false })}
                   </span>
                 </span>

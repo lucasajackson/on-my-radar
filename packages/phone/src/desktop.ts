@@ -1484,7 +1484,7 @@ export async function runDesktopSweep(
       return 0.2126 * lin(r ?? 0) + 0.7152 * lin(g ?? 0) + 0.0722 * lin(b ?? 0);
     };
     const root = getComputedStyle(document.documentElement);
-    const faint = root.getPropertyValue('--paper-faint').trim();
+    const faint = root.getPropertyValue('--omr-text-subtle').trim();
     const probe = document.createElement('span');
     probe.style.color = faint;
     document.body.appendChild(probe);

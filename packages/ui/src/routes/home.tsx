@@ -167,8 +167,8 @@ export function HomeRoute() {
               aria-current={active?.id === dashboard.id}
               className="relative shrink-0 rounded-t-lg px-3 py-2 text-[13.5px] transition-colors"
               style={{
-                color: active?.id === dashboard.id ? 'var(--paper)' : 'var(--paper-dim)',
-                background: active?.id === dashboard.id ? 'var(--ink-800)' : 'transparent',
+                color: active?.id === dashboard.id ? 'var(--omr-text)' : 'var(--omr-text-muted)',
+                background: active?.id === dashboard.id ? 'var(--omr-surface)' : 'transparent',
               }}
             >
               {dashboard.name}
@@ -458,7 +458,7 @@ function RadarWidget({
           <Link
             to="/radar/$radarId"
             params={{ radarId: radar.id }}
-            className="flex items-center gap-2 border-b border-[color:var(--line-soft)] px-3 py-2.5 pr-12 pl-12"
+            className="flex items-center gap-2 border-b border-[color:var(--omr-line)] px-3 py-2.5 pr-12 pl-12"
           >
             <span className="text-[color:var(--accent-from)]">
               <RadarGlyph glyph={radar.glyph} />
@@ -480,11 +480,11 @@ function RadarWidget({
           ) : error ? (
             <QueryError error={error} resource="Radar activity" retry={() => refetch()} />
           ) : (data?.items.length ?? 0) === 0 ? (
-            <p className="px-3 py-4 text-[12.5px] text-[color:var(--paper-faint)]">
+            <p className="px-3 py-4 text-[12.5px] text-[color:var(--omr-text-subtle)]">
               Nothing here yet.
             </p>
           ) : (
-            <ul className="divide-y divide-[color:var(--line-soft)]">
+            <ul className="divide-y divide-[color:var(--omr-line)]">
               {data?.items.map((blip) => (
                 <li key={blip.id} data-dashboard-blip={blip.id}>
                   {blip.email ? (
@@ -494,12 +494,12 @@ function RadarWidget({
                       to="/radar/$radarId"
                       params={{ radarId: radar.id }}
                       search={{ blip: blip.id }}
-                      className="block px-3 py-2 hover:bg-[color:var(--ink-750)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[color:var(--accent-from)]"
+                      className="block px-3 py-2 hover:bg-[color:var(--omr-raised)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[color:var(--accent-from)]"
                     >
                       <div className="instrument mb-0.5">
                         <RelativeTime iso={blip.createdAt} />
                       </div>
-                      <div className="line-clamp-3 text-[13px] leading-snug text-[color:var(--paper-dim)]">
+                      <div className="line-clamp-3 text-[13px] leading-snug text-[color:var(--omr-text-muted)]">
                         {blip.title ?? plainText(blip.body || blip.url || '', 160)}
                       </div>
                     </Link>
@@ -518,7 +518,7 @@ function RadarWidget({
 function MissingRadar() {
   return (
     <div className="flex h-full items-center justify-center px-4 text-center">
-      <p className="text-[13px] text-[color:var(--paper-faint)]">
+      <p className="text-[13px] text-[color:var(--omr-text-subtle)]">
         This radar is no longer shared with you. Remove it from the tab.
       </p>
     </div>
@@ -551,7 +551,7 @@ function RenameTabDialog({
         title="Delete this tab?"
         body={
           <>
-            <strong className="text-[color:var(--paper)]">{dashboard.name}</strong> holds{' '}
+            <strong className="text-[color:var(--omr-text)]">{dashboard.name}</strong> holds{' '}
             {tabContents(dashboard)}. Deleting the tab removes the arrangement only — every radar on
             it, and everything in them, stays exactly where it is.
           </>

@@ -255,7 +255,7 @@ export function NotificationSettings() {
         {settings.devices.length ? (
           <section>
             <h3 className="font-semibold">Devices</h3>
-            <ul className="flex flex-col divide-y divide-[color:var(--line-soft)]">
+            <ul className="flex flex-col divide-y divide-[color:var(--omr-line)]">
               {settings.devices.map((device) => (
                 <li key={device.id} className="flex items-center gap-3 py-3">
                   {device.platform === 'apns' || device.platform === 'fcm' ? (
@@ -303,12 +303,12 @@ export function NotificationSettings() {
                 : `${changed} of ${settings.radars.length} changed`}
             </span>
           </summary>
-          <p className="mt-1 text-[12.5px] text-[color:var(--paper-dim)]">
+          <p className="mt-1 text-[12.5px] text-[color:var(--omr-text-muted)]">
             {RADAR_NOTIFY_LEVEL_LABELS[DEFAULT_RADAR_NOTIFY_LEVEL].label} unless you change it:{' '}
             {RADAR_NOTIFY_LEVEL_LABELS[DEFAULT_RADAR_NOTIFY_LEVEL].hint.toLowerCase()}. Your own
             setting — turning a shared radar down does not quieten it for anybody else.
           </p>
-          <ul className="flex flex-col divide-y divide-[color:var(--line-soft)]">
+          <ul className="flex flex-col divide-y divide-[color:var(--omr-line)]">
             {settings.radars.map((radar) => (
               <li
                 key={radar.id}

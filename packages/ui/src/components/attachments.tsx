@@ -114,7 +114,7 @@ export function BlipAttachments({
             <a
               key={file.id}
               href={`${file.href}?download=1`}
-              className="flex items-center gap-1.5 rounded-lg border border-[color:var(--line)] px-2 py-1 text-[12.5px] hover:border-[color:var(--accent-from)]"
+              className="flex items-center gap-1.5 rounded-lg border border-[color:var(--omr-line-strong)] px-2 py-1 text-[12.5px] hover:border-[color:var(--accent-from)]"
             >
               <FileText className="h-3.5 w-3.5 opacity-60" />
               <span className="max-w-[12rem] truncate">{file.filename}</span>

@@ -73,7 +73,7 @@ export function accentStyle(accent: string | undefined): React.CSSProperties {
   const value = RADAR_ACCENTS[key];
   return {
     ['--accent-from' as string]:
-      'color-mix(in srgb, var(--accent-raw-from) var(--accent-strength), var(--paper))',
+      'color-mix(in srgb, var(--accent-raw-from) var(--accent-strength), var(--omr-text))',
     ['--accent-fill' as string]: value.from,
     ['--accent-to' as string]: value.to,
     ['--accent-ink' as string]: value.ink,
@@ -124,24 +124,24 @@ export function themeStyle(theme: RadarTheme | undefined): React.CSSProperties {
     ['--accent-strength' as string]: '35%',
     ...Object.fromEntries(
       Object.entries(SURFACE_STATUS).map(([name, hue]) => [
-        `--${name}`,
-        `color-mix(in srgb, ${hue} 35%, var(--paper))`,
+        `--omr-${name}`,
+        `color-mix(in srgb, ${hue} 35%, var(--omr-text))`,
       ]),
     ),
-    ['--ink-900' as string]: surface.bg,
-    ['--ink-850' as string]: surface.bg,
-    ['--ink-800' as string]: surface.panel,
-    ['--ink-750' as string]: surface.panel,
-    ['--ink-700' as string]: surface.panel,
-    ['--line' as string]: surface.line,
-    ['--line-soft' as string]: surface.line,
-    ['--paper' as string]: surface.ink,
-    ['--paper-dim' as string]: surface.inkDim,
+    ['--omr-canvas' as string]: surface.bg,
+    ['--omr-sunk' as string]: surface.bg,
+    ['--omr-surface' as string]: surface.panel,
+    ['--omr-raised' as string]: surface.panel,
+    ['--omr-hover' as string]: surface.panel,
+    ['--omr-line-strong' as string]: surface.line,
+    ['--omr-line' as string]: surface.line,
+    ['--omr-text' as string]: surface.ink,
+    ['--omr-text-muted' as string]: surface.inkDim,
     // Deliberately `inkDim` rather than something fainter still. The instrument
     // voice is the smallest text on the page, and a surface's dim ink is the
     // palest value that was contrast-checked — see theme.test.ts. A themed page
     // therefore has a *more* readable chrome voice than an unthemed one.
-    ['--paper-faint' as string]: surface.inkDim,
+    ['--omr-text-subtle' as string]: surface.inkDim,
   };
 }
 
@@ -173,9 +173,11 @@ export function searchThemeStyle(
 ): React.CSSProperties | undefined {
   if (!radar || !isThemeable(radar.template) || isDefaultTheme(radar.theme)) return undefined;
   const theme = themeFor(radar.theme);
-  const chrome = { sans: 'var(--font-sans)', serif: 'var(--font-serif)', mono: 'var(--font-mono)' }[
-    theme.chromeFont
-  ];
+  const chrome = {
+    sans: 'var(--omr-font-ui)',
+    serif: 'var(--omr-font-reading)',
+    mono: 'var(--omr-font-mono)',
+  }[theme.chromeFont];
   return {
     ...accentStyle(radar.accent),
     ...themeStyle(theme),

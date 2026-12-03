@@ -34,11 +34,11 @@ export function WaitingRoute() {
   return (
     <div className="auth-screen flex min-h-full items-center justify-center px-5 py-12">
       <div className="w-full max-w-[420px] text-center">
-        <span className="inline-block text-[color:var(--accent-from)]">
+        <span className="inline-block text-[color:var(--omr-primary)]">
           <Mark size={56} />
         </span>
         <h1 className="auth-title mt-5 text-[26px] leading-tight">You are on the list</h1>
-        <p className="mt-2 text-[14px] leading-relaxed text-[color:var(--paper-dim)]">
+        <p className="mt-2 text-[14px] leading-relaxed text-[color:var(--omr-text-muted)]">
           On My Radar is invite-only while it settles down. Your account is waiting to be approved —
           you will get an email the moment it is, and this page will let you in on its own.
         </p>

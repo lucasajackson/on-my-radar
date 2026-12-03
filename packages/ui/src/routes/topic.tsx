@@ -189,7 +189,7 @@ export function TopicRoute() {
       </header>
 
       {topic.description ? (
-        <p className="text-[15px] text-[color:var(--paper-dim)]">{topic.description}</p>
+        <p className="text-[15px] text-[color:var(--omr-text-muted)]">{topic.description}</p>
       ) : null}
 
       <Section
@@ -258,7 +258,7 @@ export function TopicRoute() {
                     {unread > 0 ? (
                       <span className="notification-badge">{unread > 99 ? '99+' : unread}</span>
                     ) : null}
-                    <ChevronRight className="h-4 w-4 shrink-0 text-[color:var(--paper-faint)]" />
+                    <ChevronRight className="h-4 w-4 shrink-0 text-[color:var(--omr-text-subtle)]" />
                   </Link>
                   {topic.access.canManage ? (
                     <>
@@ -305,7 +305,7 @@ export function TopicRoute() {
         </>
       ) : (
         <Section title="Your access">
-          <p className="text-[14px] text-[color:var(--paper-dim)]">
+          <p className="text-[14px] text-[color:var(--omr-text-muted)]">
             {topic.cascade
               ? `You reach every radar in ${topic.name} because it is shared throughout.`
               : `Being in ${topic.name} groups the radars you have been given. It does not give ` +
@@ -315,9 +315,9 @@ export function TopicRoute() {
       )}
 
       {topic.access.canManage ? (
-        <div className="flex justify-end border-t border-[color:var(--line-soft)] pt-4">
+        <div className="flex justify-end border-t border-[color:var(--omr-line)] pt-4">
           <button
-            className="btn btn-ghost text-[color:var(--danger)]"
+            className="btn btn-ghost text-[color:var(--omr-danger)]"
             onClick={() => setDeleting(true)}
             aria-label="Delete this array"
             title="Delete this array"
@@ -359,7 +359,7 @@ export function TopicRoute() {
           danger
           body={
             <>
-              This does <strong className="text-[color:var(--paper)]">not</strong> delete the{' '}
+              This does <strong className="text-[color:var(--omr-text)]">not</strong> delete the{' '}
               {topic.radarCount === 1 ? 'radar' : `${topic.radarCount} radars`} in it. They keep
               every person they are shared with and simply stop being grouped
               {topic.cascade
@@ -382,7 +382,7 @@ export function TopicRoute() {
             <>
               {topic.name} is shared throughout, so{' '}
               {/* memberCount counts the owner, who is not the one losing anything. */}
-              <strong className="text-[color:var(--paper)]">
+              <strong className="text-[color:var(--omr-text)]">
                 {topic.memberCount - 1} {topic.memberCount - 1 === 1 ? 'person' : 'people'}
               </strong>{' '}
               reach this radar through it. Taking it out ends that immediately. Anyone shared on the
@@ -435,23 +435,23 @@ function CascadePanel({ topic, onChanged }: { topic: TopicDto; onChanged: () => 
   return (
     <Section title="Sharing">
       <div className="flex flex-col gap-1.5">
-        <p className="text-[14px] text-[color:var(--paper-dim)]">
+        <p className="text-[14px] text-[color:var(--omr-text-muted)]">
           {topic.cascade ? (
             <>
               Everyone in this array can reach{' '}
-              <strong className="text-[color:var(--paper)]">every radar in it</strong>, including
+              <strong className="text-[color:var(--omr-text)]">every radar in it</strong>, including
               radars added later. Turning this off removes exactly that and nothing else — anyone
               you shared a radar with directly keeps it.
             </>
           ) : (
             <>
               Being in this array grants{' '}
-              <strong className="text-[color:var(--paper)]">no radar access</strong>. Radars are
+              <strong className="text-[color:var(--omr-text)]">no radar access</strong>. Radars are
               shared one at a time. Turning this on would give{' '}
               {others === 0 ? (
                 <>anyone you add</>
               ) : (
-                <strong className="text-[color:var(--paper)]">
+                <strong className="text-[color:var(--omr-text)]">
                   {others} {others === 1 ? 'person' : 'people'}
                 </strong>
               )}{' '}
@@ -494,7 +494,7 @@ function CascadePanel({ topic, onChanged }: { topic: TopicDto; onChanged: () => 
           body={
             <>
               This immediately gives{' '}
-              <strong className="text-[color:var(--paper)]">
+              <strong className="text-[color:var(--omr-text)]">
                 {others} {others === 1 ? 'person' : 'people'}
               </strong>{' '}
               access to {topic.radarCount === 1 ? 'the radar' : `all ${topic.radarCount} radars`} in{' '}
@@ -580,7 +580,7 @@ function TopicMembers({ topic, onChanged }: { topic: TopicDto; onChanged: () => 
             <span className="min-w-0 flex-1 truncate">
               {member.name ?? member.email}
               {member.pending ? (
-                <span className="instrument ml-2 text-[color:var(--paper-faint)]">invited</span>
+                <span className="instrument ml-2 text-[color:var(--omr-text-subtle)]">invited</span>
               ) : null}
             </span>
             <span className="instrument shrink-0">{member.role}</span>

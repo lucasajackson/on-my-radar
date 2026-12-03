@@ -223,7 +223,7 @@ function TransferDialog({
         </label>
         <label className="flex flex-col gap-1.5">
           <span className="instrument">
-            Type <span className="text-[color:var(--paper)]">{agent.handle}</span> to confirm
+            Type <span className="text-[color:var(--omr-text)]">{agent.handle}</span> to confirm
           </span>
           <input
             className="field"

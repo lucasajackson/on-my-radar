@@ -395,7 +395,7 @@ export function Modal({
           aria-label={title}
           aria-describedby={description ? descriptionId : undefined}
           className={`panel modal-panel ${fill ? 'is-full' : ''} ${side ? 'is-side' : ''} ${size === 'reader' ? 'is-reader' : ''} ${size === 'kanban' ? 'is-kanban' : ''} ${MODAL_WIDTHS[size]}`}
-          style={{ background: 'var(--ink-800)' }}
+          style={{ background: 'var(--omr-surface)' }}
         >
           <div className="modal-head">
             <div className="min-w-0">
@@ -533,12 +533,14 @@ export function ConfirmDialog({
       }
     >
       <div className="flex flex-col gap-3">
-        <div className="text-[13.5px] leading-relaxed text-[color:var(--paper-dim)]">{body}</div>
+        <div className="text-[13.5px] leading-relaxed text-[color:var(--omr-text-muted)]">
+          {body}
+        </div>
         {phrase !== undefined ? (
           <label className="flex flex-col gap-1.5">
             <span className="instrument">
-              Type <span className="!tracking-normal text-[color:var(--paper)]">{phrase}</span> to
-              confirm
+              Type <span className="!tracking-normal text-[color:var(--omr-text)]">{phrase}</span>{' '}
+              to confirm
             </span>
             <input
               className="field"
@@ -629,8 +631,8 @@ function ToastItem({ toast, onDone }: { toast: Toast; onDone: () => void }) {
       data-toast-paused={paused ? 'true' : undefined}
       className="ping-in panel pointer-events-auto flex max-w-md items-center gap-3 px-4 py-2.5 text-[13px] shadow-xl"
       style={{
-        borderColor: toast.tone === 'error' ? 'var(--danger)' : 'var(--line)',
-        background: 'var(--ink-750)',
+        borderColor: toast.tone === 'error' ? 'var(--omr-danger)' : 'var(--omr-line-strong)',
+        background: 'var(--omr-raised)',
       }}
       onMouseEnter={() => setHeld((h) => ({ ...h, hover: true }))}
       onMouseLeave={() => setHeld((h) => ({ ...h, hover: false }))}
@@ -704,7 +706,7 @@ export function Empty({
         <Mark size={54} />
       </div>
       <h3 className="mt-5 text-[15px] font-semibold tracking-tight">{title}</h3>
-      <p className="mt-1.5 max-w-sm text-[13.5px] leading-relaxed text-[color:var(--paper-dim)]">
+      <p className="mt-1.5 max-w-sm text-[13.5px] leading-relaxed text-[color:var(--omr-text-muted)]">
         {hint}
       </p>
       {action ? <div className="mt-5">{action}</div> : null}
@@ -714,7 +716,7 @@ export function Empty({
 
 export function Spinner({ label = 'Loading' }: { label?: string }) {
   return (
-    <div className="flex items-center justify-center gap-2 py-10 text-[color:var(--paper-faint)]">
+    <div className="flex items-center justify-center gap-2 py-10 text-[color:var(--omr-text-subtle)]">
       <span className="sweep inline-block h-3.5 w-3.5 rounded-full border-2 border-current border-t-transparent" />
       <span className="instrument">{label}</span>
     </div>
@@ -731,7 +733,7 @@ export function AccentSwatch({ accent, active }: { accent: string; active: boole
       className="block h-6 w-6 rounded-full"
       style={{
         background: value.from,
-        boxShadow: active ? `0 0 0 2px var(--ink-800), 0 0 0 4px ${value.from}` : undefined,
+        boxShadow: active ? `0 0 0 2px var(--omr-surface), 0 0 0 4px ${value.from}` : undefined,
       }}
     />
   );

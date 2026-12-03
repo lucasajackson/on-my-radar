@@ -638,11 +638,11 @@ function HistoryDrawer({
                 >
                   <span>
                     <strong>v{version.version}</strong>{' '}
-                    <span className="text-[color:var(--paper-dim)]">
+                    <span className="text-[color:var(--omr-text-muted)]">
                       · {authoredAs(version, who)}
                     </span>
                     {version.source === 'agent' && version.author ? (
-                      <span className="text-[color:var(--paper-dim)]">
+                      <span className="text-[color:var(--omr-text-muted)]">
                         {' · '}
                         <span className="cosign">
                           cosigned by <span className="human">{who(version.author)}</span>
@@ -671,7 +671,7 @@ function HistoryDrawer({
           </button>
         ) : null}
 
-        <div className="flex flex-col gap-3 border-t border-[color:var(--line-soft)] pt-4">
+        <div className="flex flex-col gap-3 border-t border-[color:var(--omr-line)] pt-4">
           <VersionCompare
             name={`v${selected}`}
             isCurrent={isCurrent}

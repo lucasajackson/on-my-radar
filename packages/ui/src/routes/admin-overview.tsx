@@ -44,7 +44,7 @@ function Tile({
         {count.format(value)}
       </span>
       {detail ? (
-        <span className="text-[12.5px] text-[color:var(--paper-dim)]">{detail}</span>
+        <span className="text-[12.5px] text-[color:var(--omr-text-muted)]">{detail}</span>
       ) : null}
       {to ? (
         <Link to={to} className="accent-text mt-1 inline-flex min-h-11 items-center text-[13px]">
@@ -65,7 +65,7 @@ function SessionsByTool({ rows }: { rows: AdminOverviewDto['sessionsByHarness'] 
   const max = Math.max(1, ...sorted.map((row) => row.count));
   if (sorted.length === 0) {
     return (
-      <p className="text-[13px] text-[color:var(--paper-faint)]">
+      <p className="text-[13px] text-[color:var(--omr-text-subtle)]">
         No agent has been loaded in the last 7 days.
       </p>
     );
@@ -78,9 +78,9 @@ function SessionsByTool({ rows }: { rows: AdminOverviewDto['sessionsByHarness'] 
             <span className="min-w-0 truncate text-[13.5px]">{harnessLabel(row.harness)}</span>
             <span className="instrument shrink-0 tabular-nums">{count.format(row.count)}</span>
           </div>
-          <div className="h-1 rounded-full bg-[color:var(--line-soft)]" aria-hidden>
+          <div className="h-1 rounded-full bg-[color:var(--omr-line)]" aria-hidden>
             <div
-              className="h-1 rounded-full bg-[color:var(--accent-from)]"
+              className="h-1 rounded-full bg-[color:var(--omr-primary)]"
               style={{ width: `${Math.max(2, (row.count / max) * 100)}%` }}
             />
           </div>

@@ -51,7 +51,7 @@ export function GuestSupportRevoke({ requestId }: { requestId: string }) {
         </button>
       )}
       {error ? (
-        <p role="alert" className="mt-2 text-[color:var(--danger)]">
+        <p role="alert" className="mt-2 text-[color:var(--omr-danger)]">
           {error}
         </p>
       ) : null}

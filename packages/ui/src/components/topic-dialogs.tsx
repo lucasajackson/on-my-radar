@@ -274,7 +274,7 @@ export function AddRadarsDialog({
     >
       <div className="flex flex-col gap-3">
         {topic.cascade ? (
-          <p className="note" style={{ color: 'var(--warn)' }}>
+          <p className="note" style={{ color: 'var(--omr-warn)' }}>
             {topic.name} is shared throughout
             {topic.memberCount > 1
               ? `: everyone in it (${topic.memberCount}) will be able to reach whatever you add.`
@@ -317,14 +317,14 @@ export function AddRadarsDialog({
                       </span>
                     ) : null}
                   </span>
-                  <Plus className="h-4 w-4 shrink-0 text-[color:var(--accent-from)]" />
+                  <Plus className="h-4 w-4 shrink-0 text-[color:var(--omr-primary)]" />
                 </button>
               </li>
             ))}
           </ul>
         )}
 
-        <div className="flex justify-end gap-2 border-t border-[color:var(--line-soft)] pt-4">
+        <div className="flex justify-end gap-2 border-t border-[color:var(--omr-line)] pt-4">
           <button className="btn" onClick={onClose}>
             Done
           </button>
@@ -402,7 +402,7 @@ export function TopicPicker({
         </p>
       ) : null}
       {chosen?.cascade ? (
-        <p className="note" style={{ color: 'var(--warn)' }}>
+        <p className="note" style={{ color: 'var(--omr-warn)' }}>
           {chosen.memberCount > 1
             ? `Everyone in ${chosen.name} (${chosen.memberCount}) will be able to reach this radar.`
             : `${chosen.name} shares every radar in it with its members.`}

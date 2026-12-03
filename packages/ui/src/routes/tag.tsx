@@ -98,7 +98,7 @@ export function TagRoute() {
           {spread.map((radar) => (
             <span
               key={radar.id}
-              className="flex shrink-0 items-center gap-1.5 rounded-full border border-[color:var(--line)] px-2.5 py-1 text-[12.5px] text-[color:var(--paper-dim)]"
+              className="flex shrink-0 items-center gap-1.5 rounded-full border border-[color:var(--omr-line-strong)] px-2.5 py-1 text-[12.5px] text-[color:var(--omr-text-muted)]"
               style={accentStyle(radar.accent)}
             >
               <span className="text-[color:var(--accent-from)]">
@@ -134,7 +134,7 @@ export function TagRoute() {
           hint="Write #tags inside a blip and they land here — from every radar at once."
         />
       ) : (
-        <div className="divide-y divide-[color:var(--line-soft)]">
+        <div className="divide-y divide-[color:var(--omr-line)]">
           {blips.map((blip) => {
             const radar = radars.find((r) => r.id === blip.radarId);
             return (
@@ -261,11 +261,11 @@ function SmartRadarDialog({
                 onClick={() => toggle(value)}
                 className="rounded-full border px-2.5 py-1 text-[12.5px] transition-colors"
                 style={{
-                  borderColor: tags.includes(value) ? 'transparent' : 'var(--line)',
-                  background: tags.includes(value) ? 'var(--accent-fill)' : 'var(--ink-800)',
+                  borderColor: tags.includes(value) ? 'transparent' : 'var(--omr-line-strong)',
+                  background: tags.includes(value) ? 'var(--accent-fill)' : 'var(--omr-surface)',
                   color: tags.includes(value)
                     ? 'color-mix(in srgb, var(--accent-ink) 85%, black)'
-                    : 'var(--paper-dim)',
+                    : 'var(--omr-text-muted)',
                 }}
               >
                 #{value}
@@ -289,7 +289,7 @@ function SmartRadarDialog({
           </label>
         ) : null}
 
-        <p className="text-[12.5px] leading-relaxed text-[color:var(--paper-dim)]">
+        <p className="text-[12.5px] leading-relaxed text-[color:var(--omr-text-muted)]">
           You cannot capture into a smart radar or publish one — it is a view of your own radars, so
           it shows each person only what they could already read.
         </p>

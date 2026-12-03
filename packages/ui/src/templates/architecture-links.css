@@ -10,7 +10,7 @@
   .arch,
   .passage-pop {
     --link-boundary: var(--accent-from);
-    --link-contract: color-mix(in srgb, #14b8a6 65%, var(--paper));
+    --link-contract: color-mix(in srgb, #14b8a6 65%, var(--omr-text));
   }
 
   ::highlight(charter-link-boundary) {
@@ -53,7 +53,7 @@
     align-self: stretch;
     width: 1px;
     margin: 0.2rem 0.1rem;
-    background: var(--line);
+    background: var(--omr-line-strong);
   }
   @media (max-width: 1023.98px) {
     .amend-bar-actions .btn {
@@ -93,7 +93,7 @@
     list-style: none;
     max-height: min(15rem, 38dvh);
     overflow-y: auto;
-    border: 1px solid var(--line-soft);
+    border: 1px solid var(--omr-line);
     border-radius: 10px;
   }
   .link-picker-row {
@@ -106,10 +106,10 @@
     cursor: pointer;
   }
   .link-picker-row + .link-picker-row {
-    border-top: 1px solid var(--line-soft);
+    border-top: 1px solid var(--omr-line);
   }
   .link-picker-row.is-active {
-    background: var(--ink-700);
+    background: var(--omr-hover);
   }
   .link-picker-row.is-new {
     color: var(--accent-from);
@@ -120,19 +120,19 @@
   }
   .link-picker-detail {
     font-size: 0.75rem;
-    color: var(--paper-faint);
+    color: var(--omr-text-subtle);
     overflow-wrap: anywhere;
   }
   .link-picker-empty {
     padding: 0.7rem;
     font-size: 0.8125rem;
-    color: var(--paper-dim);
+    color: var(--omr-text-muted);
   }
   .link-picker-problem {
     margin: 0;
     font-size: 0.8125rem;
     line-height: 1.35;
-    color: var(--danger);
+    color: var(--omr-danger);
     overflow-wrap: anywhere;
   }
 
@@ -148,9 +148,9 @@
     width: max-content;
     max-width: min(26rem, calc(100vw - 1rem));
     padding: 0.35rem;
-    border: 1px solid var(--line);
+    border: 1px solid var(--omr-line-strong);
     border-radius: 12px;
-    background: var(--ink-800);
+    background: var(--omr-surface);
     box-shadow: 0 6px 24px color-mix(in srgb, var(--omr-shade) 35%, transparent);
   }
   .passage-pop:not([data-placed]) {
@@ -171,7 +171,7 @@
     overflow-wrap: anywhere;
   }
   .passage-pop-name .instrument {
-    color: var(--paper-faint);
+    color: var(--omr-text-subtle);
   }
   .passage-pop-kind {
     display: grid;
@@ -182,7 +182,7 @@
     border: 1.5px solid var(--link-boundary);
     border-radius: 50%;
     color: var(--link-boundary);
-    font: 700 0.6875rem/1 var(--font-sans);
+    font: 700 0.6875rem/1 var(--omr-font-ui);
   }
   .passage-pop-kind.is-contract {
     border-color: var(--link-contract);
@@ -211,17 +211,17 @@
   }
   .linked-section {
     padding: 0.6rem 0.75rem;
-    border: 1px solid var(--line-soft);
+    border: 1px solid var(--omr-line);
     border-radius: 10px;
   }
   .linked-section blockquote {
     margin: 0;
     padding-left: 0.75rem;
-    border-left: 3px solid var(--line);
-    font-family: var(--font-serif);
+    border-left: 3px solid var(--omr-line-strong);
+    font-family: var(--omr-font-reading);
     font-size: 0.9375rem;
     line-height: 1.45;
-    color: var(--paper-dim);
+    color: var(--omr-text-muted);
     overflow-wrap: anywhere;
   }
   .linked-section-actions {
@@ -234,7 +234,7 @@
   .linked-section-where {
     flex: 1 1 auto;
     font-size: 0.75rem;
-    color: var(--paper-faint);
+    color: var(--omr-text-subtle);
   }
   .linked-section .btn,
   .charter-orphan-actions .btn {
@@ -248,12 +248,12 @@
   }
   .linked-section.is-orphan {
     border-style: dashed;
-    border-color: color-mix(in srgb, var(--orphan) 70%, transparent);
-    background: color-mix(in srgb, var(--orphan) 6%, transparent);
+    border-color: color-mix(in srgb, var(--omr-orphan) 70%, transparent);
+    background: color-mix(in srgb, var(--omr-orphan) 6%, transparent);
   }
   .linked-section.is-orphan blockquote {
-    color: var(--paper-faint);
-    border-left-color: color-mix(in srgb, var(--orphan) 60%, transparent);
+    color: var(--omr-text-subtle);
+    border-left-color: color-mix(in srgb, var(--omr-orphan) 60%, transparent);
   }
 
   /* ---- the orphan tray ---- */
@@ -288,7 +288,7 @@
       position: sticky;
       top: calc(var(--radar-header-h, 6.25rem) - 1px + var(--arch-bar, 3.75rem));
       z-index: 4;
-      background: color-mix(in srgb, var(--accent-from) 10%, var(--ink-850));
+      background: color-mix(in srgb, var(--accent-from) 10%, var(--omr-sunk));
     }
   }
 }

@@ -214,7 +214,7 @@ export function AgentsRoute() {
                     ) : null}
                   </span>
                   <ChevronRight
-                    className="h-4 w-4 text-[color:var(--paper-faint)]"
+                    className="h-4 w-4 text-[color:var(--omr-text-subtle)]"
                     aria-hidden="true"
                   />
                 </span>
@@ -358,7 +358,7 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
               placeholder='Or paste it: {"name": "Architect", "prompt": "…", "memories": […]}'
               onChange={(event) => setText(event.target.value)}
             />
-            {problem ? <p className="note text-[color:var(--danger)]">{problem}</p> : null}
+            {problem ? <p className="note text-[color:var(--omr-danger)]">{problem}</p> : null}
             {parsed?.success ? (
               <p className="instrument">
                 {parsed.data.name} · {parsed.data.memories.length} memories

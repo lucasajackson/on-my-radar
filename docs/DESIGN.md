@@ -1499,9 +1499,9 @@ product. And `--paper-faint` measured **3.60:1** in the dark theme and
 So `.note` carries prose — sentence case, 12.5px, `--paper-dim`, normal tracking
 — and `.instrument` keeps labels, timestamps, counts, tag rows and lane names.
 This is not a retreat from "ink on an instrument panel"; it restores it, by
-giving the chrome voice back its meaning. `--paper-faint` was raised in both
-themes until it clears 4.5:1 against every `--ink-*` token, worst case 4.58:1
-dark and 4.60:1 light — `--ink-700` included, because that is the active sidebar
+giving the chrome voice back its meaning. `--omr-text-subtle` (then `--paper-faint`) was
+raised in both themes until it clears 4.5:1 against every surface token (then
+`--ink-*`), worst case 4.58:1 dark and 4.60:1 light — `--omr-hover` (then `--ink-700`) included, because that is the active sidebar
 row and it does carry a count in this colour.
 
 **Radar settings is a page, not a dialog** — `/radar/$radarId/settings`, four

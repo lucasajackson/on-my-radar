@@ -117,7 +117,7 @@ export function EmailCaptureSettings() {
                   messages from your account email. You can pause receiving in its Sources settings.
                 </p>
                 {error ? (
-                  <p className="note" role="alert" style={{ color: 'var(--danger)' }}>
+                  <p className="note" role="alert" style={{ color: 'var(--omr-danger)' }}>
                     {error}
                   </p>
                 ) : null}
@@ -239,16 +239,16 @@ export function RadarEmailCapture({ radarId, isDropBox }: { radarId: string; isD
               </span>
             </span>
           </label>
-          <div className="flex flex-col gap-2 border-t border-[color:var(--line-soft)] pt-3">
+          <div className="flex flex-col gap-2 border-t border-[color:var(--omr-line)] pt-3">
             <h3 className="text-[14px] font-semibold">Approved senders</h3>
             <p className="note">
               One exact email address per sender. Domains and wildcards are never accepted. The
               sender’s mail provider must authenticate the message.
             </p>
-            <ul className="divide-y divide-[color:var(--line-soft)]">
+            <ul className="divide-y divide-[color:var(--omr-line)]">
               {settings.allowedSenders.map((email) => (
                 <li key={email} className="flex items-center gap-2 py-2">
-                  <Mail className="h-4 w-4 shrink-0 text-[color:var(--paper-dim)]" />
+                  <Mail className="h-4 w-4 shrink-0 text-[color:var(--omr-text-muted)]" />
                   <span className="min-w-0 flex-1 break-all text-[13.5px]">
                     {email}
                     {email.toLowerCase() === user?.email.toLowerCase() ? (
@@ -308,7 +308,7 @@ export function RadarEmailCapture({ radarId, isDropBox }: { radarId: string; isD
             ) : null}
           </div>
           {error ? (
-            <p className="note" role="alert" style={{ color: 'var(--danger)' }}>
+            <p className="note" role="alert" style={{ color: 'var(--omr-danger)' }}>
               {error}
             </p>
           ) : null}
@@ -316,7 +316,7 @@ export function RadarEmailCapture({ radarId, isDropBox }: { radarId: string; isD
             <p className="note">Last email received {relativeTime(settings.lastReceivedAt)}.</p>
           ) : null}
           {settings.lastError ? (
-            <p className="note" role="status" style={{ color: 'var(--warn)' }}>
+            <p className="note" role="status" style={{ color: 'var(--omr-warn)' }}>
               Last delivery issue: {settings.lastError}
             </p>
           ) : null}

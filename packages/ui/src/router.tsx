@@ -203,7 +203,7 @@ function NotFound() {
   return (
     <div className="flex min-h-full flex-col items-center justify-center gap-3 px-6 py-20 text-center">
       <h1 className="text-[19px] font-semibold tracking-tight">Nothing here</h1>
-      <p className="max-w-sm text-[13.5px] text-[color:var(--paper-dim)]">
+      <p className="max-w-sm text-[13.5px] text-[color:var(--omr-text-muted)]">
         That address does not point at anything on On My Radar.
       </p>
       <Link to="/" className="btn mt-2">

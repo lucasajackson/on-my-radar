@@ -739,7 +739,7 @@ function RadarForm({
             radar.kind === 'smart' ? (
               <>
                 This deletes the saved search.{' '}
-                <strong className="text-[color:var(--paper)]">
+                <strong className="text-[color:var(--omr-text)]">
                   Nothing it was gathering is deleted
                 </strong>{' '}
                 — every blip stays on the radar it was captured into.
@@ -747,7 +747,7 @@ function RadarForm({
             ) : (
               <>
                 This removes{' '}
-                <strong className="text-[color:var(--paper)]">
+                <strong className="text-[color:var(--omr-text)]">
                   {radar.blipCount} {radar.blipCount === 1 ? 'blip' : 'blips'}
                 </strong>{' '}
                 and everything attached to them. It cannot be undone.

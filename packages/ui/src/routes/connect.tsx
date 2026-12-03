@@ -180,9 +180,9 @@ export function ConnectRoute() {
   return (
     <div className="flex min-h-full items-center justify-center px-5 py-12">
       <div className="panel w-full max-w-[440px] p-6">
-        <div className="flex items-center gap-3 text-[color:var(--accent-from)]">
+        <div className="flex items-center gap-3 text-[color:var(--omr-primary)]">
           <Mark size={30} sweeping={false} />
-          <span className="text-[color:var(--paper-faint)]">·</span>
+          <span className="text-[color:var(--omr-text-subtle)]">·</span>
           <Bot className="h-6 w-6" />
         </div>
 
@@ -190,13 +190,13 @@ export function ConnectRoute() {
           Connect {clientQuery.data?.clientName ?? 'this agent'} to your radars?
         </h1>
 
-        <ul className="mt-4 flex flex-col gap-2.5 text-[13.5px] text-[color:var(--paper-dim)]">
+        <ul className="mt-4 flex flex-col gap-2.5 text-[13.5px] text-[color:var(--omr-text-muted)]">
           {base.map((scope) => (
             <li key={scope} className="flex gap-2.5">
-              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[color:var(--ok)]" />
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[color:var(--omr-ok)]" />
               <span>
                 {SCOPE_COPY[scope].title}
-                <span className="mt-0.5 block text-[12px] text-[color:var(--paper-faint)]">
+                <span className="mt-0.5 block text-[12px] text-[color:var(--omr-text-subtle)]">
                   {SCOPE_COPY[scope].detail}
                 </span>
               </span>
@@ -204,7 +204,7 @@ export function ConnectRoute() {
           ))}
         </ul>
 
-        <label className="mt-4 flex items-start gap-2 text-[13.5px] text-[color:var(--paper-dim)]">
+        <label className="mt-4 flex items-start gap-2 text-[13.5px] text-[color:var(--omr-text-muted)]">
           <input
             type="checkbox"
             className="mt-1"
@@ -213,13 +213,13 @@ export function ConnectRoute() {
           />
           <span>
             Also allow: {SCOPE_COPY['radars:manage'].title}
-            <span className="mt-0.5 block text-[12px] text-[color:var(--paper-faint)]">
+            <span className="mt-0.5 block text-[12px] text-[color:var(--omr-text-subtle)]">
               {SCOPE_COPY['radars:manage'].detail} Off unless you tick it.
             </span>
           </span>
         </label>
 
-        <p className="mt-4 text-[13px] text-[color:var(--paper-dim)]">
+        <p className="mt-4 text-[13px] text-[color:var(--omr-text-muted)]">
           Never more than you can do yourself — it acts as {user.email}.
         </p>
 
@@ -233,7 +233,7 @@ export function ConnectRoute() {
           it writes, rather than defaulted into by a client.
         */}
         {agents.length > 0 ? (
-          <div className="mt-5 flex flex-col gap-2 border-t border-[color:var(--line-soft)] pt-4">
+          <div className="mt-5 flex flex-col gap-2 border-t border-[color:var(--omr-line)] pt-4">
             <span className="instrument">Writes as</span>
             <Select
               className="field"
@@ -258,17 +258,17 @@ export function ConnectRoute() {
                 />
                 <span>
                   {VOICE_COPY.principal.title}
-                  <span className="mt-0.5 block text-[12px] text-[color:var(--paper-faint)]">
+                  <span className="mt-0.5 block text-[12px] text-[color:var(--omr-text-subtle)]">
                     {VOICE_COPY.principal.detail}
                   </span>
                 </span>
               </label>
             ) : (
-              <span className="text-[12.5px] text-[color:var(--paper-faint)]">
+              <span className="text-[12.5px] text-[color:var(--omr-text-subtle)]">
                 Everything it writes appears under your name.
               </span>
             )}
-            <span className="text-[12.5px] text-[color:var(--paper-faint)]">
+            <span className="text-[12.5px] text-[color:var(--omr-text-subtle)]">
               You can also choose per chat by loading an agent.
             </span>
           </div>

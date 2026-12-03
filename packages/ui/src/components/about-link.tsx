@@ -10,7 +10,10 @@
 export function AboutLink({ href = '/' }: { href?: '/' | '/features' }) {
   return (
     <p className="mt-6 text-center text-[13px]">
-      <a className="text-[color:var(--paper-dim)] underline-offset-4 hover:underline" href={href}>
+      <a
+        className="text-[color:var(--omr-text-muted)] underline-offset-4 hover:underline"
+        href={href}
+      >
         What is On My Radar?
       </a>
     </p>

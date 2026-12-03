@@ -242,7 +242,7 @@ export function WidgetEditor({
             <label className="flex flex-col gap-1.5">
               <span className="instrument">
                 Widget name {/* Seen, not heard twice: aria-required already says it. */}
-                <span className="text-[color:var(--paper-faint)]" aria-hidden="true">
+                <span className="text-[color:var(--omr-text-subtle)]" aria-hidden="true">
                   (required)
                 </span>
               </span>
@@ -437,11 +437,11 @@ export function QueryWidget({
         className={
           display === 'count'
             ? 'widget-count-header'
-            : 'flex items-center gap-2 border-b border-[color:var(--line-soft)] py-2.5 pr-11 pl-12'
+            : 'flex items-center gap-2 border-b border-[color:var(--omr-line)] py-2.5 pr-11 pl-12'
         }
       >
         {display !== 'count' ? (
-          <Search className="h-4 w-4 shrink-0 text-[color:var(--paper-dim)]" />
+          <Search className="h-4 w-4 shrink-0 text-[color:var(--omr-text-muted)]" />
         ) : null}
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-[13.5px] font-medium" title={config.title}>
@@ -507,7 +507,7 @@ export function QueryWidget({
         <Link
           to="/search"
           search={{ q: config.query }}
-          className="note flex items-center justify-center gap-1.5 border-t border-[color:var(--line-soft)] px-3 py-2 hover:underline"
+          className="note flex items-center justify-center gap-1.5 border-t border-[color:var(--omr-line)] px-3 py-2 hover:underline"
         >
           Open full results
           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -546,7 +546,7 @@ function WidgetResults({
                 <span>{group.total}</span>
               </h3>
             ) : null}
-            <ul className="divide-y divide-[color:var(--line-soft)]">
+            <ul className="divide-y divide-[color:var(--omr-line)]">
               {group.items.map((blip) => (
                 <li key={blip.id} data-dashboard-blip={blip.id}>
                   {blip.email ? (
@@ -566,7 +566,7 @@ function WidgetResults({
                       to="/radar/$radarId"
                       params={{ radarId: blip.radarId }}
                       search={{ blip: blip.id }}
-                      className="block px-3 py-3 hover:bg-[color:var(--ink-750)]"
+                      className="block px-3 py-3 hover:bg-[color:var(--omr-raised)]"
                     >
                       <p className="line-clamp-2 break-words text-[13.5px] leading-relaxed">
                         {blip.title || plainText(blip.body).slice(0, 180) || 'Untitled blip'}

@@ -97,7 +97,7 @@ export function RadarsRoute() {
 
       <label className="relative block">
         <Search
-          className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[color:var(--paper-dim)]"
+          className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[color:var(--omr-text-muted)]"
           aria-hidden="true"
         />
         <input
@@ -112,7 +112,7 @@ export function RadarsRoute() {
       <ul className="directory-shortcuts">
         <li>
           <Link to="/search" className="radar-row">
-            <span className="shrink-0 text-[color:var(--paper-dim)]">
+            <span className="shrink-0 text-[color:var(--omr-text-muted)]">
               <Search className="h-5 w-5" />
             </span>
             <span className="min-w-0 flex-1">
@@ -123,7 +123,7 @@ export function RadarsRoute() {
         </li>
         <li>
           <Link to="/arrays" className="radar-row">
-            <span className="shrink-0 text-[color:var(--paper-dim)]">
+            <span className="shrink-0 text-[color:var(--omr-text-muted)]">
               <Users className="h-5 w-5" />
             </span>
             <span className="min-w-0 flex-1">
@@ -134,7 +134,7 @@ export function RadarsRoute() {
         </li>
         <li>
           <Link to="/repo" className="radar-row">
-            <span className="shrink-0 text-[color:var(--paper-dim)]">
+            <span className="shrink-0 text-[color:var(--omr-text-muted)]">
               <Bot className="h-5 w-5" />
             </span>
             <span className="min-w-0 flex-1">
@@ -145,7 +145,7 @@ export function RadarsRoute() {
         </li>
         <li>
           <Link to="/notifications" className="radar-row">
-            <span className="shrink-0 text-[color:var(--paper-dim)]">
+            <span className="shrink-0 text-[color:var(--omr-text-muted)]">
               <Bell className="h-5 w-5" />
             </span>
             <span className="min-w-0 flex-1">
@@ -196,7 +196,9 @@ export function RadarsRoute() {
               <span className="truncate">{group.topic.name}</span>
             </Link>
             {group.topic.cascade ? (
-              <span className="instrument text-[color:var(--paper-faint)]">shared throughout</span>
+              <span className="instrument text-[color:var(--omr-text-subtle)]">
+                shared throughout
+              </span>
             ) : null}
             {(() => {
               const unread = group.radars.reduce(
@@ -252,7 +254,7 @@ export function RadarsRoute() {
                       {topic.cascade ? 'shared throughout' : 'grouping only'}
                     </span>
                   </span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-[color:var(--paper-faint)]" />
+                  <ChevronRight className="h-4 w-4 shrink-0 text-[color:var(--omr-text-subtle)]" />
                 </Link>
               </li>
             ))}
@@ -393,7 +395,7 @@ function RadarRow({
           <span className="instrument !tracking-normal shrink-0">{radar.blipCount}</span>
         )}
         {!hideChevron ? (
-          <ChevronRight className="h-4 w-4 shrink-0 text-[color:var(--paper-faint)]" />
+          <ChevronRight className="h-4 w-4 shrink-0 text-[color:var(--omr-text-subtle)]" />
         ) : null}
       </Link>
       {radar.access.canManage && !hideSettings ? (

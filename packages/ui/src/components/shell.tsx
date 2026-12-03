@@ -260,7 +260,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const frame = uiSlots('frame');
   return (
     <div className={`app-shell ${furled ? 'is-furled' : ''}`}>
-      <aside ref={sidebar} className="app-sidebar" style={{ background: 'var(--ink-850)' }}>
+      <aside ref={sidebar} className="app-sidebar" style={{ background: 'var(--omr-sunk)' }}>
         <RailLabel enabled={furled} container={sidebar} />
         {/*
           The brand row, and the control that furls the sidebar.
@@ -288,7 +288,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               data-rail-label="Expand the sidebar"
               onClick={autoFurled ? undefined : toggleFurl}
             >
-              <span className="sidebar-brand-mark text-[color:var(--accent-from)]">
+              <span className="sidebar-brand-mark text-[color:var(--omr-primary)]">
                 <Mark size={24} />
               </span>
               <span className="sidebar-brand-open" aria-hidden="true">
@@ -299,7 +299,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <>
               <Link
                 to="/"
-                className="flex min-w-0 items-center gap-2.5 text-[color:var(--accent-from)]"
+                className="flex min-w-0 items-center gap-2.5 text-[color:var(--omr-primary)]"
                 title="On My Radar"
               >
                 <Mark size={24} />
@@ -532,10 +532,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                 saying about itself — rather than as a row you can click, which
                 is the one thing it has to read as.
               */}
-              <span className="shrink-0 text-[color:var(--paper-faint)]">
+              <span className="shrink-0 text-[color:var(--omr-text-subtle)]">
                 <Users className="h-4 w-4" />
               </span>
-              <span className="sidebar-label text-[12.5px] text-[color:var(--paper-faint)]">
+              <span className="sidebar-label text-[12.5px] text-[color:var(--omr-text-subtle)]">
                 Group related radars
               </span>
             </Link>
@@ -572,11 +572,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             60px of glyphs carries no sentences.
           */}
           {sidebarPending || sidebarError || filter ? null : radars.length === 0 ? (
-            <p className="sidebar-item sidebar-hint sidebar-label text-[12.5px] text-[color:var(--paper-faint)]">
+            <p className="sidebar-item sidebar-hint sidebar-label text-[12.5px] text-[color:var(--omr-text-subtle)]">
               No radars yet. Create one to start dropping blips.
             </p>
           ) : ungrouped.length === 0 ? (
-            <p className="sidebar-item sidebar-hint sidebar-label text-[12.5px] text-[color:var(--paper-faint)]">
+            <p className="sidebar-item sidebar-hint sidebar-label text-[12.5px] text-[color:var(--omr-text-subtle)]">
               Every radar is in an array.
             </p>
           ) : null}

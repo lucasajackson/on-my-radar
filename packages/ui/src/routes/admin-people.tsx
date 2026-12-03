@@ -71,7 +71,7 @@ export function AdminPeopleRoute() {
     <div className="flex flex-col gap-5">
       <header>
         <h2 className="text-[17px] font-semibold tracking-tight">Waitlist</h2>
-        <p className="mt-1 text-[13.5px] text-[color:var(--paper-dim)]">
+        <p className="mt-1 text-[13.5px] text-[color:var(--omr-text-muted)]">
           Anyone can ask for an account. Nobody gets in until you say so.
         </p>
       </header>
@@ -84,12 +84,12 @@ export function AdminPeopleRoute() {
             aria-pressed={tab === key}
             className="flex items-center gap-2 rounded-full border px-3 py-1.5 text-[13px]"
             style={{
-              borderColor: tab === key ? 'transparent' : 'var(--line)',
-              background: tab === key ? 'var(--accent-fill)' : 'var(--ink-800)',
+              borderColor: tab === key ? 'transparent' : 'var(--omr-line-strong)',
+              background: tab === key ? 'var(--accent-fill)' : 'var(--omr-surface)',
               color:
                 tab === key
                   ? 'color-mix(in srgb, var(--accent-ink) 85%, black)'
-                  : 'var(--paper-dim)',
+                  : 'var(--omr-text-muted)',
             }}
           >
             {label}
@@ -114,7 +114,7 @@ export function AdminPeopleRoute() {
           }
         />
       ) : (
-        <ul className="panel divide-y divide-[color:var(--line-soft)]">
+        <ul className="panel divide-y divide-[color:var(--omr-line)]">
           {query.data?.users.map((account) => (
             <li key={account.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
               <div className="min-w-0 flex-1">
@@ -123,7 +123,7 @@ export function AdminPeopleRoute() {
                   {/* The name they gave the form, beside the address it came
                       with — theirs to claim, not ours to confirm. */}
                   {account.state === 'pending' && !account.name && account.waitlist?.name ? (
-                    <span className="text-[color:var(--paper-dim)]">
+                    <span className="text-[color:var(--omr-text-muted)]">
                       {' '}
                       · {account.waitlist.name}
                     </span>

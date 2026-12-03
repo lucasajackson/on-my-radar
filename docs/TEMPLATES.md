@@ -572,8 +572,8 @@ vocabulary rather than user CSS — is in `docs/DESIGN.md` §20.
 Three things a template author needs to know:
 
 - **A theme is a token override on a container**, exactly like the accent. Every
-  component in `styles.css` already reads `--paper`, `--line`, `--ink-800` and so
-  on, so a themed surface re-skins everything nested inside it without any
+  component in `styles.css` already reads `--omr-text`, `--omr-line-strong`,
+  `--omr-surface` and so on, so a themed surface re-skins everything nested inside it without any
   component knowing a theme exists. A new layout gets theming for free if it uses
   the tokens, and gets none of it if it hard-codes a colour. That is a good
   reason not to hard-code a colour.

@@ -83,10 +83,10 @@ export function NotificationsRoute() {
             // On reads as on: tinted like your own reaction, not only an
             // outline colour that is easy to take for hover.
             style={{
-              borderColor: unreadOnly ? 'var(--accent-from)' : 'var(--line)',
-              color: unreadOnly ? 'var(--accent-from)' : undefined,
+              borderColor: unreadOnly ? 'var(--omr-primary)' : 'var(--omr-line-strong)',
+              color: unreadOnly ? 'var(--omr-primary)' : undefined,
               background: unreadOnly
-                ? 'color-mix(in srgb, var(--accent-from) 14%, var(--ink-800))'
+                ? 'color-mix(in srgb, var(--omr-primary) 14%, var(--omr-surface))'
                 : undefined,
             }}
             onClick={() => setUnreadOnly((v) => !v)}

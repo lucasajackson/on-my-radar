@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { RADAR_ACCENTS, RADAR_SURFACES, themeFor } from '@onmyradar/contract';
 import { accentStyle, themeStyle } from './theme';
 import { must } from './must';
-import { legacy } from '../theme/test-support';
+import { DEFAULT_THEME, legacy } from '../theme/test-support';
 
 const rgb = (hex: string) =>
   [1, 3, 5].map((index) => Number.parseInt(hex.slice(index, index + 2), 16) / 255);
@@ -59,12 +59,13 @@ describe('UI accent contrast across every selectable surface', () => {
     }
   });
   it('keeps accent text AA on the surface and its panel, independently of the accent fill', () => {
-    expect(css).toContain(
-      '--accent-from: color-mix(in srgb, var(--accent-raw-from) var(--accent-strength), var(--paper))',
+    // Prettier may wrap the declaration; the spaces are not what is asserted.
+    expect(css.replace(/\s+/g, '')).toContain(
+      '--accent-from:color-mix(insrgb,var(--accent-raw-from)var(--accent-strength),var(--omr-text))',
     );
     expect(accentStyle('cobalt')).toHaveProperty(
       '--accent-from',
-      'color-mix(in srgb, var(--accent-raw-from) var(--accent-strength), var(--paper))',
+      'color-mix(in srgb, var(--accent-raw-from) var(--accent-strength), var(--omr-text))',
     );
     for (const accent of Object.values(RADAR_ACCENTS)) {
       for (const surface of surfaces) {
@@ -88,10 +89,15 @@ describe('UI accent contrast across every selectable surface', () => {
 
   it('keeps the lane-chip count AA in both chip states on every accent and surface', () => {
     const chips = readFileSync(new URL('../components/blips.tsx', import.meta.url), 'utf8');
-    expect(chips).toContain('<span className="font-mono text-[10.5px]">{count}</span>');
+    // The count inherits the chip's colour: no opacity of its own, so it is never dimmer than the
+    // ink checked below.
+    const count = must(/<span className="([^"]*)">\{count\}<\/span>/.exec(chips))[1] ?? '';
+    expect(count).not.toMatch(/opacity/);
+    // The dark end the chip mixes its ink toward is the theme's `shade`, not assumed black.
+    const shade = rgb(must(DEFAULT_THEME.dark.shade).replace(/^#(.)(.)(.)$/, '#$1$1$2$2$3$3'));
     // Selected: the count is the full selected-chip ink, checked on every fill above.
     for (const accent of Object.values(RADAR_ACCENTS)) {
-      const ink = mix(rgb(accent.ink), [0, 0, 0], 0.85);
+      const ink = mix(rgb(accent.ink), shade, 0.85);
       expect(contrast(ink, rgb(accent.from)), accent.label).toBeGreaterThanOrEqual(4.5);
     }
     // Unselected: the dim ink over the chip's panel.
@@ -112,8 +118,8 @@ describe('UI accent contrast across every selectable surface', () => {
 
   it('keeps themed status messages readable without inheriting a conflicting system palette', () => {
     expect(themeStyle(themeFor({ surface: 'paper' }))).toHaveProperty(
-      '--danger',
-      'color-mix(in srgb, #ef4444 35%, var(--paper))',
+      '--omr-danger',
+      'color-mix(in srgb, #ef4444 35%, var(--omr-text))',
     );
     for (const surface of surfaces)
       for (const status of ['#ef4444', '#d98a3a', '#22c55e']) {

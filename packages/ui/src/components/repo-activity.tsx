@@ -176,7 +176,7 @@ function ActivityLine({ item }: { item: ActivityItemDto }) {
           <strong>
             <HarnessChip {...item} />
           </strong>
-          {where ? <span className="text-[color:var(--paper-dim)]"> · {where}</span> : null} ·
+          {where ? <span className="text-[color:var(--omr-text-muted)]"> · {where}</span> : null} ·
           session
           <Cosigner item={item} />
           {item.summary ? ` · ${item.summary}` : ''}
@@ -221,7 +221,7 @@ function ActivityLine({ item }: { item: ActivityItemDto }) {
           ) : null}
           <Cosigner item={item} />
           {item.note ? (
-            <span className="text-[color:var(--paper-dim)]"> · “{item.note}”</span>
+            <span className="text-[color:var(--omr-text-muted)]"> · “{item.note}”</span>
           ) : null}
           {item.version ? (
             <>
@@ -290,7 +290,7 @@ function ActivityLine({ item }: { item: ActivityItemDto }) {
           ) : null}
           <Cosigner item={item} />
           {item.note ? (
-            <span className="text-[color:var(--paper-dim)]"> · “{item.note}”</span>
+            <span className="text-[color:var(--omr-text-muted)]"> · “{item.note}”</span>
           ) : null}
           {brief.op === 'update' && item.version ? (
             <>

@@ -822,7 +822,7 @@ function CommentRow({
           {canReply && comment.canDelete ? <span className="row-split" aria-hidden="true" /> : null}
           {comment.canDelete ? (
             <button
-              className="btn btn-ghost p-1.5 hover:text-[color:var(--danger)]"
+              className="btn btn-ghost p-1.5 hover:text-[color:var(--omr-danger)]"
               aria-label={`Delete ${shape.replyNoun}`}
               disabled={busy}
               onClick={() => setConfirming(true)}

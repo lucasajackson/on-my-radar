@@ -213,7 +213,7 @@ function Identity({ agent }: { agent: RepoAgentDto }) {
     <Section title="Identity">
       <p>
         Everything it writes shows as <strong className="font-serif">{agent.name}</strong>{' '}
-        <span className="text-[color:var(--paper-dim)]">
+        <span className="text-[color:var(--omr-text-muted)]">
           ·{' '}
           <Cosigned
             name={agent.role === 'owner' ? you : `whoever runs it — ${you}, when it is you`}
@@ -483,7 +483,7 @@ function RadarReach({ agent }: { agent: RepoAgentDto }) {
         />
       </div>
       {scope === 'selected' ? (
-        <ul className="panel divide-y divide-[color:var(--line-soft)]">
+        <ul className="panel divide-y divide-[color:var(--omr-line)]">
           {readable.map((radar) => {
             const ceiling = chosen.get(radar.id);
             return (

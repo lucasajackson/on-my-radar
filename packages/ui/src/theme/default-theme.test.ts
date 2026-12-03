@@ -1,11 +1,12 @@
 /**
  * The default theme is the app as it was before the theme seam (docs/THEMING.md): every older
- * name still resolves to the value it had, and the default passes the contract kit.
+ * name's token still holds the value that name had, and the default passes the contract kit.
  */
+import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { THEME_TOKENS, type UiTheme } from './contract';
 import { runThemeContract } from './kit';
-import { ALIASES, DEFAULT_THEME, STYLES_CSS, legacy } from './test-support';
+import { DEFAULT_THEME, RENAMED, STYLES_CSS, legacy } from './test-support';
 
 const SANS =
   "ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Display', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
@@ -37,10 +38,13 @@ const TODAY = {
 };
 
 describe('the default theme', () => {
-  it.each(['dark', 'light'] as const)('keeps every older name at its value, %s', (scheme) => {
-    expect(Object.keys(ALIASES).sort()).toEqual(Object.keys(TODAY[scheme]).sort());
-    expect(legacy(scheme)).toEqual(TODAY[scheme]);
-  });
+  it.each(['dark', 'light'] as const)(
+    "keeps every older name's value in its token, %s",
+    (scheme) => {
+      expect(Object.keys(RENAMED).sort()).toEqual(Object.keys(TODAY[scheme]).sort());
+      expect(legacy(scheme)).toEqual(TODAY[scheme]);
+    },
+  );
 
   it('pins every --omr-* value in both schemes', () => {
     for (const scheme of ['dark', 'light'] as const)
@@ -48,6 +52,37 @@ describe('the default theme', () => {
         expect.arrayContaining(Object.keys(THEME_TOKENS)),
       );
     expect(DEFAULT_THEME).toMatchSnapshot();
+  });
+
+  it('no longer declares or reads a name from before the seam', () => {
+    const names = Object.keys(RENAMED)
+      .filter((name) => name !== 'accent-from')
+      .map((name) => name.replace(/-/g, '\\-'));
+    // A bare `--paper`, not `--omr-paper`; and a read of Tailwind's font or radius names, which
+    // are only the utility classes' own theme (`@theme` in styles.css).
+    const old = new RegExp(`(?<![\\w-])--(${names.join('|')})(?![\\w-])`);
+    const direct = /var\(--(font-sans|font-serif|font-mono|radius-card)[,)]/;
+    const src = new URL('..', import.meta.url);
+    const walk = (dir: URL): URL[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+        e.isDirectory()
+          ? walk(new URL(`${e.name}/`, dir))
+          : /\.(tsx?|css)$/.test(e.name)
+            ? [new URL(e.name, dir)]
+            : [],
+      );
+    const found = walk(src).flatMap((file) =>
+      readFileSync(file, 'utf8')
+        // Tailwind's own `@theme inline` names stay: they are what makes `font-mono` a class.
+        .replace(/@theme inline \{[^}]*\}/, (block) => block.replace(/[^\n]/g, ' '))
+        .split('\n')
+        .flatMap((line, i) =>
+          (old.test(line) || direct.test(line)) && !file.pathname.endsWith('.test.ts')
+            ? [`${file.pathname.split('/src/')[1]}:${i + 1}`]
+            : [],
+        ),
+    );
+    expect(found).toEqual([]);
   });
 
   it('passes the contract kit', () => {

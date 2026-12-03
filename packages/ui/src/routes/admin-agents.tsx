@@ -138,7 +138,7 @@ export function AdminAgentsRoute() {
     <div className="flex flex-col gap-6">
       <header>
         <h2 className="text-[17px] font-semibold tracking-tight">Agents and connections</h2>
-        <p className="mt-1 text-[13.5px] text-[color:var(--paper-dim)]">
+        <p className="mt-1 text-[13.5px] text-[color:var(--omr-text-muted)]">
           What is connected to this instance and what each agent may reach. You see who and how
           much, never what they wrote or which radars. Revoking cuts the credentials off at once;
           the agent and its owner’s radars stay.
@@ -163,7 +163,7 @@ export function AdminAgentsRoute() {
           />
         ) : (
           <>
-            <ul className="panel divide-y divide-[color:var(--line-soft)]">
+            <ul className="panel divide-y divide-[color:var(--omr-line)]">
               {agentRows.map((agent) => (
                 <li key={agent.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
                   <div className="min-w-0 flex-1">
@@ -233,7 +233,7 @@ export function AdminAgentsRoute() {
           />
         ) : (
           <>
-            <ul className="panel divide-y divide-[color:var(--line-soft)]">
+            <ul className="panel divide-y divide-[color:var(--omr-line)]">
               {tokenRows.map((token) => (
                 <li
                   key={`${token.kind}:${token.owner.id}:${token.id}`}

@@ -68,7 +68,7 @@ export function RadarSubscriptions({ radarId }: { radarId: string }) {
         </button>
       }
     >
-      <p className="text-sm text-[color:var(--paper-dim)]">
+      <p className="text-sm text-[color:var(--omr-text-muted)]">
         Send signed blip and comment events to another service. Choose a public HTTPS receiver and
         save its signing secret.
       </p>
@@ -135,7 +135,7 @@ export function RadarSubscriptions({ radarId }: { radarId: string }) {
                   {row.enabled ? 'Active' : 'Paused'}
                 </span>
               </div>
-              <p className="break-all text-sm text-[color:var(--paper-dim)]">{row.url}</p>
+              <p className="break-all text-sm text-[color:var(--omr-text-muted)]">{row.url}</p>
               <p className="break-words text-xs">{row.events.join(', ')}</p>
               {row.lastError && (
                 <p className="text-sm" role="status">
@@ -241,7 +241,7 @@ export function RadarSubscriptions({ radarId }: { radarId: string }) {
                     {d.event} · attempt {d.attempt} ·{' '}
                     {d.status ? `HTTP ${d.status}` : 'Connection failed'}
                   </div>
-                  <div className="text-xs text-[color:var(--paper-dim)]">
+                  <div className="text-xs text-[color:var(--omr-text-muted)]">
                     {new Date(d.createdAt).toLocaleString()}
                   </div>
                   <code className="break-all text-xs">{d.eventId}</code>
@@ -322,7 +322,7 @@ function NewSubscription({
             <span
               id="subscription-error"
               role="alert"
-              className="text-sm text-[color:var(--danger)]"
+              className="text-sm text-[color:var(--omr-danger)]"
             >
               {error}
             </span>
@@ -345,7 +345,7 @@ function NewSubscription({
             </label>
           ))}
         </fieldset>
-        <p className="text-sm text-[color:var(--paper-dim)]">
+        <p className="text-sm text-[color:var(--omr-text-muted)]">
           Your receiver will receive blip content and comments for these events while you have write
           access to this radar.
         </p>

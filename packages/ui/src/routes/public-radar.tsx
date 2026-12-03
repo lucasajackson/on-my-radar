@@ -82,7 +82,7 @@ export function PublicRadarRoute() {
         contrast assertions in theme.test.ts.
       */}
       <RadarSurface radar={radar} page>
-        <header className="border-b border-[color:var(--line-soft)]">
+        <header className="border-b border-[color:var(--omr-line)]">
           <div
             className={`mx-auto flex ${measure} items-center justify-between gap-4 px-4 pt-5 pb-4 sm:px-6`}
           >
@@ -163,7 +163,7 @@ export function PublicRadarRoute() {
         </div>
 
         <footer className={`mx-auto ${measure} px-4 py-10 text-center sm:px-6`}>
-          <Link to="/" className="instrument attribution hover:text-[color:var(--paper)]">
+          <Link to="/" className="instrument attribution hover:text-[color:var(--omr-text)]">
             Published with On My Radar
           </Link>
         </footer>

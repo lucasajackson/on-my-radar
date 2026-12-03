@@ -53,13 +53,13 @@ export interface SelectProps {
 // distinct from Radix's empty placeholder value, without sentinel collisions.
 const encode = (value: string) => `option:${value}`;
 const TOKENS = [
-  '--ink-800',
-  '--ink-850',
-  '--paper',
-  '--paper-dim',
-  '--paper-faint',
-  '--line',
-  '--line-soft',
+  '--omr-surface',
+  '--omr-sunk',
+  '--omr-text',
+  '--omr-text-muted',
+  '--omr-text-subtle',
+  '--omr-line-strong',
+  '--omr-line',
   '--accent-from',
 ] as const;
 

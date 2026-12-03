@@ -106,7 +106,7 @@ export function AdminModelsRoute() {
       <header className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1 basis-64">
           <h2 className="text-[17px] font-semibold tracking-tight">Model catalog</h2>
-          <p className="mt-1 text-[13.5px] text-[color:var(--paper-dim)]">
+          <p className="mt-1 text-[13.5px] text-[color:var(--omr-text-muted)]">
             Profiles offer these, plus Custom… for any id a tool accepts. Hiding removes a model
             from the picker without touching profiles that already use it.
           </p>
@@ -277,7 +277,7 @@ function AddModelForm({
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[12.5px] text-[color:var(--paper-faint)]">
+        <span className="text-[12.5px] text-[color:var(--omr-text-subtle)]">
           Lower sort orders are offered first. {HARNESSES[harness].label} {HARNESSES[harness].reads}
           .
         </span>
@@ -322,7 +322,7 @@ function ToolGroup({
       </h3>
       {models.length === 0 ? (
         <div className="panel flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-          <span className="text-[13px] text-[color:var(--paper-faint)]">
+          <span className="text-[13px] text-[color:var(--omr-text-subtle)]">
             No models listed. Profiles for {def.short} offer only Custom… until one is added.
           </span>
           <button className="btn min-h-11" onClick={onAdd}>
@@ -331,7 +331,7 @@ function ToolGroup({
           </button>
         </div>
       ) : (
-        <ul className="panel divide-y divide-[color:var(--line-soft)]">
+        <ul className="panel divide-y divide-[color:var(--omr-line)]">
           {models.map((model) => (
             <ModelRow
               key={model.id}
@@ -351,8 +351,8 @@ function ToolGroup({
           body={
             <>
               It leaves the {def.label} picker and this catalog. Profiles that already use{' '}
-              <code className="font-mono text-[color:var(--paper)]">{deleting.modelId}</code> keep
-              it. To stop offering it but keep the row, hide it instead.
+              <code className="font-mono text-[color:var(--omr-text)]">{deleting.modelId}</code>{' '}
+              keep it. To stop offering it but keep the row, hide it instead.
             </>
           }
           onClose={() => setDeleting(null)}
@@ -428,7 +428,9 @@ function ModelRow({
     <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
       <div className="min-w-0 flex-1 basis-56">
         <div className="flex flex-wrap items-baseline gap-x-2">
-          <span className={`text-[14px] ${model.hidden ? 'text-[color:var(--paper-faint)]' : ''}`}>
+          <span
+            className={`text-[14px] ${model.hidden ? 'text-[color:var(--omr-text-subtle)]' : ''}`}
+          >
             {model.displayName}
           </span>
           {model.deprecated ? <span className="instrument">deprecated</span> : null}
@@ -503,9 +505,9 @@ function Toggle({
       style={
         on
           ? {
-              borderColor: 'var(--accent-from)',
-              color: 'var(--accent-from)',
-              background: 'color-mix(in srgb, var(--accent-from) 12%, transparent)',
+              borderColor: 'var(--omr-primary)',
+              color: 'var(--omr-primary)',
+              background: 'color-mix(in srgb, var(--omr-primary) 12%, transparent)',
             }
           : undefined
       }
@@ -595,10 +597,10 @@ function EditModel({
         </label>
       </div>
       {modelId.trim() !== model.modelId ? (
-        <p className="text-[12.5px] text-[color:var(--paper-dim)]">
+        <p className="text-[12.5px] text-[color:var(--omr-text-muted)]">
           Profiles that already use{' '}
-          <code className="font-mono text-[color:var(--paper)]">{model.modelId}</code> keep it; the
-          picker offers the new id from now on.
+          <code className="font-mono text-[color:var(--omr-text)]">{model.modelId}</code> keep it;
+          the picker offers the new id from now on.
         </p>
       ) : null}
       <div className="flex flex-wrap justify-end gap-2">

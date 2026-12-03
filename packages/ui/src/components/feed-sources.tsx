@@ -46,14 +46,14 @@ export function FeedSources({ radarId }: { radarId: string }) {
       ) : query.error ? (
         <QueryError resource="RSS feeds" error={query.error} retry={() => query.refetch()} />
       ) : query.data?.feeds.length ? (
-        <ul className="divide-y divide-[color:var(--line-soft)]">
+        <ul className="divide-y divide-[color:var(--omr-line)]">
           {query.data.feeds.map((feed) => (
             <FeedRow key={feed.id} feed={feed} onChanged={refresh} />
           ))}
         </ul>
       ) : (
-        <div className="flex items-start gap-3 rounded-lg border border-dashed border-[color:var(--line)] p-4">
-          <Rss className="mt-0.5 h-5 w-5 shrink-0 text-[color:var(--paper-faint)]" />
+        <div className="flex items-start gap-3 rounded-lg border border-dashed border-[color:var(--omr-line-strong)] p-4">
+          <Rss className="mt-0.5 h-5 w-5 shrink-0 text-[color:var(--omr-text-subtle)]" />
           <div className="min-w-0">
             <p className="text-[14px] font-medium">No feeds yet</p>
             <p className="note mt-1">
@@ -103,7 +103,7 @@ function FeedRow({ feed, onChanged }: { feed: FeedDto; onChanged: () => void }) 
   return (
     <li className="flex flex-col gap-3 py-4 first:pt-1 last:pb-1">
       <div className="flex items-start gap-3">
-        <Rss className="mt-0.5 h-4 w-4 shrink-0 text-[color:var(--paper-dim)]" />
+        <Rss className="mt-0.5 h-4 w-4 shrink-0 text-[color:var(--omr-text-muted)]" />
         <div className="min-w-0 flex-1">
           <p className="break-words text-[14px] font-medium">{feed.title || 'RSS feed'}</p>
           <p className="note break-all">{feed.url}</p>
@@ -148,7 +148,7 @@ function FeedRow({ feed, onChanged }: { feed: FeedDto; onChanged: () => void }) 
         </button>
       </div>
       {feed.lastError ? (
-        <p className="note" role="status" style={{ color: 'var(--danger)' }}>
+        <p className="note" role="status" style={{ color: 'var(--omr-danger)' }}>
           Last check failed: {feed.lastError}.{' '}
           {feed.enabled ? 'We will try again automatically.' : 'Resume this feed to try again.'}
         </p>
@@ -260,7 +260,7 @@ function FeedEditor({
           publication date; Forever includes them.
         </p>
         {error ? (
-          <p className="note" role="alert" style={{ color: 'var(--danger)' }}>
+          <p className="note" role="alert" style={{ color: 'var(--omr-danger)' }}>
             {error}
           </p>
         ) : null}

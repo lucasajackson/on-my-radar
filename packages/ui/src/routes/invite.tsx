@@ -34,7 +34,7 @@ export function InviteRoute() {
   if (token && isPending) {
     return (
       <div className="flex min-h-full items-center justify-center px-5 py-12">
-        <Loader2 className="h-5 w-5 animate-spin text-[color:var(--paper-faint)]" />
+        <Loader2 className="h-5 w-5 animate-spin text-[color:var(--omr-text-subtle)]" />
         <span className="sr-only">Opening your invitation</span>
       </div>
     );

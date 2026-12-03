@@ -504,7 +504,7 @@ function RenameDialog({
           new one.
         </p>
         {error ? (
-          <p className="note text-[color:var(--danger)]" role="alert">
+          <p className="note text-[color:var(--omr-danger)]" role="alert">
             {error}
           </p>
         ) : null}
@@ -1074,9 +1074,11 @@ function BriefHistory({
               >
                 <span>
                   <strong>r{revision.revision}</strong>{' '}
-                  <span className="text-[color:var(--paper-dim)]">· {byline(revision, who)}</span>
+                  <span className="text-[color:var(--omr-text-muted)]">
+                    · {byline(revision, who)}
+                  </span>
                   {revision.source === 'agent' && revision.author ? (
-                    <span className="text-[color:var(--paper-dim)]">
+                    <span className="text-[color:var(--omr-text-muted)]">
                       {' · '}
                       <Cosigned name={who(revision.author)} />
                     </span>
@@ -1106,7 +1108,7 @@ function BriefHistory({
           </button>
         ) : null}
 
-        <div className="flex flex-col gap-3 border-t border-[color:var(--line-soft)] pt-4">
+        <div className="flex flex-col gap-3 border-t border-[color:var(--omr-line)] pt-4">
           <VersionCompare
             name={`r${selected}`}
             isCurrent={isCurrent}

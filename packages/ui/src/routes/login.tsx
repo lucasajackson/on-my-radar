@@ -46,10 +46,13 @@ function InvitationCard({ invite }: { invite: InvitePreviewDto }) {
       <div className="instrument">
         {invite.invitedBy} invited you · {invite.kind}
       </div>
-      <p className="mt-2 text-[19px] leading-snug" style={{ fontFamily: 'var(--font-serif)' }}>
+      <p
+        className="mt-2 text-[19px] leading-snug"
+        style={{ fontFamily: 'var(--omr-font-reading)' }}
+      >
         {invite.name}
       </p>
-      <p className="mt-2 text-[13px] text-[color:var(--paper-dim)]">
+      <p className="mt-2 text-[13px] text-[color:var(--omr-text-muted)]">
         {invite.role === 'editor'
           ? 'You will be able to read it and capture into it.'
           : 'You will be able to read it.'}{' '}
@@ -196,18 +199,21 @@ export function LoginRoute({
     <div className="auth-screen flex min-h-full items-center justify-center px-5 py-12">
       <div className="w-full max-w-[380px]">
         <div className="flex flex-col items-center text-center">
-          <span className="text-[color:var(--accent-from)]">
+          <span className="text-[color:var(--omr-primary)]">
             <Mark size={56} />
           </span>
           <h1 className="auth-title mt-5 text-[28px] leading-tight">On My Radar</h1>
-          <p className="mt-1.5 text-[14px] text-[color:var(--paper-dim)]">
+          <p className="mt-1.5 text-[14px] text-[color:var(--omr-text-muted)]">
             Drop your thoughts somewhere. Sort them out later.
           </p>
         </div>
 
         {invite ? <InvitationCard invite={invite} /> : null}
         {inviteError ? (
-          <p className="panel mt-6 p-4 text-[13px] text-[color:var(--paper-dim)]" role="status">
+          <p
+            className="panel mt-6 p-4 text-[13px] text-[color:var(--omr-text-muted)]"
+            role="status"
+          >
             {inviteError}
           </p>
         ) : null}
@@ -311,7 +317,7 @@ export function LoginRoute({
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />}
                 Send me a code
               </button>
-              <p className="text-center text-[12.5px] text-[color:var(--paper-faint)]">
+              <p className="text-center text-[12.5px] text-[color:var(--omr-text-subtle)]">
                 {/* What really happens to a new address: it becomes an account
                     that waits for approval. "This creates your account" said
                     the first half and left the waitlist as a surprise. */}
@@ -339,7 +345,7 @@ export function LoginRoute({
             >
               <label className="flex flex-col gap-1.5">
                 <span className="instrument">Six-digit code sent to {email}</span>
-                <span className="text-[12.5px] text-[color:var(--paper-faint)]">
+                <span className="text-[12.5px] text-[color:var(--omr-text-subtle)]">
                   Enter it here, in this browser — a code only works where it was requested.
                 </span>
                 <input
@@ -367,9 +373,9 @@ export function LoginRoute({
                 </label>
               ) : null}
               {devCode ? (
-                <p className="rounded-lg border border-dashed border-[color:var(--line)] px-3 py-2 text-center text-[12.5px] text-[color:var(--paper-dim)]">
+                <p className="rounded-lg border border-dashed border-[color:var(--omr-line-strong)] px-3 py-2 text-center text-[12.5px] text-[color:var(--omr-text-muted)]">
                   No mail provider configured — your code is{' '}
-                  <span className="font-mono text-[color:var(--paper)]">{devCode}</span>
+                  <span className="font-mono text-[color:var(--omr-text)]">{devCode}</span>
                 </p>
               ) : null}
               <button
@@ -403,7 +409,10 @@ export function LoginRoute({
           {error ? (
             <p
               className="mt-3 rounded-lg px-3 py-2 text-[13px]"
-              style={{ background: 'rgb(255 107 107 / 0.12)', color: 'var(--danger)' }}
+              style={{
+                background: 'color-mix(in srgb, var(--omr-danger) 12%, transparent)',
+                color: 'var(--omr-danger)',
+              }}
               role="alert"
             >
               {error}
@@ -425,9 +434,9 @@ export function LoginRoute({
             <>
               {formOn ? (
                 <div className="my-4 flex items-center gap-3">
-                  <span className="h-px flex-1 bg-[color:var(--line-soft)]" />
+                  <span className="h-px flex-1 bg-[color:var(--omr-line)]" />
                   <span className="instrument">or</span>
-                  <span className="h-px flex-1 bg-[color:var(--line-soft)]" />
+                  <span className="h-px flex-1 bg-[color:var(--omr-line)]" />
                 </div>
               ) : null}
               <a

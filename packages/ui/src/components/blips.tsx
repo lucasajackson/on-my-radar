@@ -262,11 +262,11 @@ function Chip({
       aria-pressed={active}
       className="flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12.5px] transition-colors"
       style={{
-        borderColor: active ? 'transparent' : 'var(--line)',
-        background: active ? 'var(--accent-fill)' : 'var(--ink-800)',
+        borderColor: active ? 'transparent' : 'var(--omr-line-strong)',
+        background: active ? 'var(--accent-fill)' : 'var(--omr-surface)',
         color: active
           ? 'color-mix(in srgb, var(--accent-ink) 85%, var(--omr-shade))'
-          : 'var(--paper-dim)',
+          : 'var(--omr-text-muted)',
       }}
     >
       {label}
@@ -627,7 +627,7 @@ export function BlipCard({
                  afford. The trigger truncates while the menu shows the full list. */
         <Select
           id={`state-${blip.id}`}
-          className={`instrument rounded border border-[color:var(--line)] bg-[color:var(--ink-850)] px-1.5 py-1 ${
+          className={`instrument rounded border border-[color:var(--omr-line-strong)] bg-[color:var(--omr-sunk)] px-1.5 py-1 ${
             inLane ? 'max-w-[6.5rem] min-w-0' : ''
           }`}
           value={blip.status ?? ''}
@@ -641,7 +641,7 @@ export function BlipCard({
       ) : (
         <Select
           id={`state-${blip.id}`}
-          className={`instrument rounded border border-[color:var(--line)] bg-[color:var(--ink-850)] px-1.5 py-1 ${
+          className={`instrument rounded border border-[color:var(--omr-line-strong)] bg-[color:var(--omr-sunk)] px-1.5 py-1 ${
             inLane ? 'max-w-[6.5rem] min-w-0' : ''
           }`}
           value={blip.state}
@@ -741,7 +741,7 @@ export function BlipCard({
           className={`blip-meta flex items-center gap-x-2.5 gap-y-1.5 ${detailSurface || boardSurface ? '' : 'pt-3'} ${inLane && !boardSurface ? 'flex-wrap' : ''}`}
         >
           <Icon
-            className="h-3.5 w-3.5 shrink-0 text-[color:var(--paper-faint)]"
+            className="h-3.5 w-3.5 shrink-0 text-[color:var(--omr-text-subtle)]"
             aria-hidden="true"
           />
           <span className="instrument shrink-0" title={fullTime(blip.createdAt)}>
@@ -780,7 +780,7 @@ export function BlipCard({
                of the card for it. */
             <span
               className="instrument blip-state-badge shrink-0 rounded px-1.5 py-0.5"
-              style={{ background: 'var(--ink-700)', color: 'var(--paper-dim)' }}
+              style={{ background: 'var(--omr-hover)', color: 'var(--omr-text-muted)' }}
             >
               {BLIP_STATE_LABELS[blip.state]}
             </span>
@@ -928,7 +928,7 @@ export function BlipCard({
               {...(publicSlug ? { publicSlug } : {})}
             />
             {blip.email.notes ? (
-              <div className="mt-3 border-l-2 border-[color:var(--line)] pl-3">
+              <div className="mt-3 border-l-2 border-[color:var(--omr-line-strong)] pl-3">
                 <p className="instrument mb-1">Notes</p>
                 <p
                   className={`text-[13.5px] whitespace-pre-wrap break-words ${compactPreview ? 'line-clamp-4 max-h-24 overflow-hidden' : ''}`}
@@ -1244,7 +1244,7 @@ export function BlipEditor({
         id={`title-${blip.id}`}
         value={title}
         placeholder="Title — optional"
-        className="w-full bg-transparent px-3.5 pt-3 text-[15.5px] font-semibold tracking-tight outline-none placeholder:font-normal placeholder:text-[color:var(--paper-faint)]"
+        className="w-full bg-transparent px-3.5 pt-3 text-[15.5px] font-semibold tracking-tight outline-none placeholder:font-normal placeholder:text-[color:var(--omr-text-subtle)]"
         onChange={(event) => setTitle(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === 'Escape') {
@@ -1282,7 +1282,7 @@ export function BlipEditor({
         }}
       />
       {theirs ? (
-        <div role="alert" className="conflict border-t border-[color:var(--line-soft)] px-3.5 py-2">
+        <div role="alert" className="conflict border-t border-[color:var(--omr-line)] px-3.5 py-2">
           <p className="instrument">
             Changed since you opened it
             {theirs.lastEditedBy?.name ? ` · by ${theirs.lastEditedBy.name}` : ''}
@@ -1311,7 +1311,7 @@ export function BlipEditor({
           </div>
         </div>
       ) : null}
-      <div className="flex items-center justify-between gap-3 border-t border-[color:var(--line-soft)] px-3 py-2">
+      <div className="flex items-center justify-between gap-3 border-t border-[color:var(--omr-line)] px-3 py-2">
         <span className="instrument truncate">
           {inferred.length > 0 ? `tags · ${inferred.join(' · ')}` : 'esc to cancel'}
         </span>
@@ -1454,8 +1454,8 @@ function LinkPreview({ blip: listed, poll }: { blip: BlipDto; poll: boolean }) {
       href={blip.url ?? '#'}
       target="_blank"
       rel="noreferrer noopener"
-      className="mt-2 flex gap-3 overflow-hidden rounded-[10px] border border-[color:var(--line-soft)] transition-colors hover:border-[color:var(--accent-from)]"
-      style={{ background: 'var(--ink-850)' }}
+      className="mt-2 flex gap-3 overflow-hidden rounded-[10px] border border-[color:var(--omr-line)] transition-colors hover:border-[color:var(--accent-from)]"
+      style={{ background: 'var(--omr-sunk)' }}
     >
       {blip.preview?.imageUrl ? (
         <img
@@ -1466,7 +1466,7 @@ function LinkPreview({ blip: listed, poll }: { blip: BlipDto; poll: boolean }) {
         />
       ) : (
         <span className="flex h-[86px] w-[86px] shrink-0 items-center justify-center">
-          <Link2 className="h-5 w-5 text-[color:var(--paper-faint)]" />
+          <Link2 className="h-5 w-5 text-[color:var(--omr-text-subtle)]" />
         </span>
       )}
       <span className="min-w-0 flex-1 py-2.5 pr-3">
@@ -1480,7 +1480,7 @@ function LinkPreview({ blip: listed, poll }: { blip: BlipDto; poll: boolean }) {
           {blip.preview?.title ?? blip.url}
         </span>
         {blip.preview?.description ? (
-          <span className="mt-0.5 line-clamp-2 block text-[12.5px] text-[color:var(--paper-dim)]">
+          <span className="mt-0.5 line-clamp-2 block text-[12.5px] text-[color:var(--omr-text-muted)]">
             {blip.preview.description}
           </span>
         ) : null}
@@ -1561,7 +1561,7 @@ export function BlipStream({
   if (blips.length === 0) return <Empty title={emptyTitle} hint={emptyHint} />;
 
   return (
-    <div className={grid ? 'blip-grid' : 'divide-y divide-[color:var(--line-soft)]'}>
+    <div className={grid ? 'blip-grid' : 'divide-y divide-[color:var(--omr-line)]'}>
       {blips.map((blip) => (
         <BlipCard
           key={blip.id}

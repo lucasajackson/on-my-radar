@@ -463,7 +463,7 @@ export function MarkdownEditor({
       ) : null}
 
       {failed ? (
-        <p className="note text-[color:var(--danger)]" role="alert">
+        <p className="note text-[color:var(--omr-danger)]" role="alert">
           The editor did not load ({failed}). View Markdown still edits the source.
         </p>
       ) : null}

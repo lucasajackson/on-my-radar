@@ -399,7 +399,7 @@ function FieldControl({
               aria-label={option.label}
               title={option.label}
               className={`swatch ${value === option.value ? 'is-on' : ''}`}
-              style={{ background: COLOUR_SWATCH[option.value] ?? 'var(--paper-faint)' }}
+              style={{ background: COLOUR_SWATCH[option.value] ?? 'var(--omr-text-subtle)' }}
               disabled={disabled}
               onClick={() => onChange(option.value)}
             />
@@ -597,7 +597,7 @@ function ProfileEditor({
           ref={validationRef}
           role="alert"
           tabIndex={-1}
-          className="note text-[color:var(--danger)]"
+          className="note text-[color:var(--omr-danger)]"
         >
           {validationError.message}
         </p>

@@ -188,7 +188,7 @@ function RadarContent() {
         <header
           ref={headerRef}
           className="radar-header sticky top-0 z-20"
-          style={{ background: 'var(--ink-900)' }}
+          style={{ background: 'var(--omr-canvas)' }}
         >
           <div className={`mx-auto flex ${measure} items-start gap-3 px-4 pt-5 pb-3 sm:px-6`}>
             <span className="mt-0.5 text-[color:var(--accent-from)]">

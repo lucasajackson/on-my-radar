@@ -243,7 +243,7 @@ export function DashboardGrid({
             {editable ? (
               <>
                 <button
-                  className="widget-handle absolute top-1.5 left-1.5 z-10 rounded p-1 text-[color:var(--paper-faint)] hover:text-[color:var(--paper)]"
+                  className="widget-handle absolute top-1.5 left-1.5 z-10 rounded p-1 text-[color:var(--omr-text-subtle)] hover:text-[color:var(--omr-text)]"
                   aria-label="Arrange widget"
                   aria-disabled={busy}
                   title="Drag to move, or click for position and size"
@@ -261,7 +261,7 @@ export function DashboardGrid({
                   <GripVertical className="h-3.5 w-3.5" />
                 </button>
                 <button
-                  className="absolute top-1.5 right-1.5 z-10 rounded p-1 text-[color:var(--paper-faint)] hover:text-[color:var(--danger)]"
+                  className="absolute top-1.5 right-1.5 z-10 rounded p-1 text-[color:var(--omr-text-subtle)] hover:text-[color:var(--omr-danger)]"
                   aria-label="Remove from this tab"
                   aria-disabled={busy}
                   onClick={() => {
@@ -277,7 +277,7 @@ export function DashboardGrid({
                   onPointerDown={(event) => beginDrag(event, item, 'resize')}
                   style={{
                     background:
-                      'linear-gradient(135deg, transparent 50%, var(--line) 50%, var(--line) 62%, transparent 62%, transparent 74%, var(--line) 74%)',
+                      'linear-gradient(135deg, transparent 50%, var(--omr-line-strong) 50%, var(--omr-line-strong) 62%, transparent 62%, transparent 74%, var(--omr-line-strong) 74%)',
                   }}
                 />
               </>

@@ -84,7 +84,7 @@ describe('surfaces', () => {
   });
 
   it('keeps the instrument voice — where the byline lives — above 3:1', () => {
-    // `--paper-dim` and `--paper-faint` both resolve to `inkDim` on a themed
+    // `--omr-text-muted` and `--omr-text-subtle` both resolve to `inkDim` on a themed
     // surface, and the attribution line is `.instrument`. This is therefore the
     // assertion that stands directly behind the byline claim.
     for (const key of THEMED) {

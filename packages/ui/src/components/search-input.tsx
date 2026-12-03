@@ -152,7 +152,7 @@ export function SearchBox({
   return (
     <div className="relative">
       <div className="relative">
-        <SearchIcon className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[color:var(--paper-faint)]" />
+        <SearchIcon className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[color:var(--omr-text-subtle)]" />
         <input
           ref={inputRef}
           id={id}
@@ -223,7 +223,7 @@ export function SearchBox({
         />
         {value ? (
           <button
-            className="absolute top-1/2 right-2 -translate-y-1/2 p-1 text-[color:var(--paper-faint)] hover:text-[color:var(--paper)]"
+            className="absolute top-1/2 right-2 -translate-y-1/2 p-1 text-[color:var(--omr-text-subtle)] hover:text-[color:var(--omr-text)]"
             aria-label="Clear search"
             onClick={() => onChange('')}
           >
@@ -332,7 +332,7 @@ export function Interpretation({
       ) : null}
 
       {result.combinationRules?.length ? (
-        <details className="text-[12px] text-[color:var(--paper-dim)]">
+        <details className="text-[12px] text-[color:var(--omr-text-muted)]">
           <summary className="cursor-pointer">How these filters combine</summary>
           <ul className="mt-1 list-disc space-y-1 pl-4">
             {result.combinationRules.map((rule) => (
@@ -386,16 +386,16 @@ export function Grammar({ onPick }: { onPick: (example: string) => void }) {
             <button className="search-example instrument" onClick={() => onPick(row.example)}>
               {row.example}
             </button>
-            <span className="text-[13px] text-[color:var(--paper-dim)]">{row.says}</span>
+            <span className="text-[13px] text-[color:var(--omr-text-muted)]">{row.says}</span>
           </li>
         ))}
       </ul>
-      <p className="mt-1 text-[13px] leading-relaxed text-[color:var(--paper-dim)]">
+      <p className="mt-1 text-[13px] leading-relaxed text-[color:var(--omr-text-muted)]">
         Words search the title, tags, link and body of every blip you can read, weighted in that
         order. A &ldquo;quoted phrase&rdquo; matches exactly. Use tag:bug|techdebt for either tag;
         -tag:bug or not:tag:bug excludes a filter. Negation excludes the whole alternative group.
       </p>
-      <details className="text-[12px] text-[color:var(--paper-dim)]">
+      <details className="text-[12px] text-[color:var(--omr-text-muted)]">
         <summary className="cursor-pointer">Repeated filters and activity dates</summary>
         <ul className="mt-1 list-disc space-y-1 pl-4">
           {SEARCH_COMBINATION_RULES.map((rule) => (
