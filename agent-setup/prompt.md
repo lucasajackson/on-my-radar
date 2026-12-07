@@ -23,7 +23,7 @@ agents from the very first turn. Work through the steps below in order.
    CLI), or something else.
 3. Note the agent if the person's message ended with `agent: <handle>` (or,
    from an older copy, `agent id: <uuid>`). Use it only if it is made of
-   letters, digits and `.` `_` `+` `-` `@`, with at most one `/` (a shared
+   letters, digits and `.` `_` `+` `-` `@` `'`, with at most one `/` (a shared
    agent's handle is `owner-email/handle`); otherwise ignore it.
 
 ## 1. Get omr-agent
@@ -80,7 +80,7 @@ existing browser session supplies sign-in. Then use `checkout_agent` in step 4.
 Use the requested workspace, or the current repository when unspecified. Run:
 
 ```sh
-node ~/.config/omr/bin/omr-agent.mjs use --agent <agent> --harness <claude-code or codex>
+node ~/.config/omr/bin/omr-agent.mjs use --agent "<agent>" --harness <claude-code or codex>
 ```
 
 Inspect the `.omr/agent.json` dry run, then repeat with `--yes`.
