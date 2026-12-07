@@ -296,7 +296,7 @@ export function UseInDialog({
                   {harness !== 'claude-ai' ? (
                     <>
                       <p className="note">Automatic setup: paste this prompt into {def.short}.</p>
-                      <OnboardPill agentId={agent.id} harness={harness} />
+                      <OnboardPill agentRef={agent.ref} harness={harness} />
                     </>
                   ) : (
                     <p className="note">

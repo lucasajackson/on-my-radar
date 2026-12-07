@@ -474,7 +474,7 @@ repo` when the mirrored file was changed there. Read the code before trusting
 | `unenroll_helpdesk_radar`                    | disconnect a Helpdesk from a portal, for good (`radars:write`)                                                                                                                                |
 | `pause_integration_delivery`                 | stop pushing a portal's events; nothing is lost, the owner resumes (`radars:write`)                                                                                                           |
 | `delete_array`                               | remove the grouping, preserving its radars                                                                                                                                                    |
-| `remove_radar_member`, `remove_array_member` | remove direct grants (`userId`) without touching independent grants, or with `email` cancel an unaccepted invitation                                                                          |
+| `remove_radar_member`, `remove_array_member` | by `email`: remove that person's direct grant and cancel any unaccepted invitation to it, without touching independent grants; an email that is neither is refused                            |
 | `update_webhook`, `rotate_webhook_secret`    | edit/pause a webhook or replace its one-time secret URL                                                                                                                                       |
 | `get_notification_settings`                  | inspect delivery preferences without changing them                                                                                                                                            |
 

@@ -43,7 +43,7 @@ The single authorization function and what feeds it: radar and topic membership,
 ## 3. Interface
 
 - **Routes:** `/api/topics`, also mounted as `/api/arrays` (list, create, get, patch, delete, `PUT /:id/cascade`, members, invites); `GET /api/invites/:token` (one 404 for every failure). Radar membership routes live in `routes/radars.ts` (M4).
-- **MCP tools:** `list_arrays`, `read_array`, `create_array`, `update_array`, `delete_array`, `set_radar_array`, `share_array`, `list_array_members`, `remove_array_member`, `share_radar`, `list_radar_members`, `remove_radar_member` (with `email`, cancels a pending invite), `whoami`. The cascade switch is not a tool.
+- **MCP tools:** `list_arrays`, `read_array`, `create_array`, `update_array`, `delete_array`, `set_radar_array`, `share_array`, `list_array_members`, `remove_array_member`, `share_radar`, `list_radar_members`, `remove_radar_member` (by email: removes the member's direct grant and cancels a pending invite), `whoami`. The cascade switch is not a tool.
 - **Configuration:** none of its own.
 
 ## 4. Failure and degradation

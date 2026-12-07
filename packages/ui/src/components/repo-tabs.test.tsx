@@ -787,7 +787,7 @@ it('keeps copying and old, browser, other-account and other-tool sessions separa
   );
   expect(text()).toContain('Automatic setup');
   await act(async () => button('Copy setup prompt').click());
-  expect(copy).toHaveBeenCalledWith(expect.stringContaining(`for Codex — agent id: ${ID}`));
+  expect(copy).toHaveBeenCalledWith(expect.stringContaining('for Codex — agent: architect'));
   expect(text()).toContain('Copied — paste into your tool');
   expect(text()).not.toContain('Connection verified:');
   for (const invalid of [

@@ -1034,6 +1034,60 @@ export async function removeTopicMember(
   await recordAudit(actor, 'topic.unshare', 'topic', access.topic.id, { userId });
 }
 
+/**
+ * Remove whoever this email names on this array: their grant, their unaccepted
+ * invitation, or both. Resolved only among this array's own members and
+ * invitations, so an email outside it is refused the same whether or not it
+ * has an account (STANDARDS §8: people are named by email, never by id).
+ */
+export async function removeTopicMemberByEmail(
+  actor: Actor,
+  topicId: string,
+  email: string,
+): Promise<{ removed: boolean; revoked: boolean }> {
+  const access = await requireTopic(topicId, actor, 'manage');
+  const normalized = normalizeEmail(email);
+  const owner = await ownerSummary(access.topic.ownerId);
+  if (owner && normalizeEmail(owner.email) === normalized) {
+    throw conflict('The owner cannot be removed');
+  }
+  const db = getDb();
+  const members = await db
+    .select({ userId: schema.topicMembers.userId })
+    .from(schema.topicMembers)
+    .innerJoin(schema.users, eq(schema.users.id, schema.topicMembers.userId))
+    .where(
+      and(eq(schema.topicMembers.topicId, access.topic.id), eq(schema.users.email, normalized)),
+    )
+    .limit(2);
+  if (members.length > 1) {
+    throw conflict(
+      'More than one member of this array matches that email, so nobody was removed. ' +
+        'Ask the user to remove the right person from the array’s member list.',
+    );
+  }
+  const [invite] = await db
+    .select({ id: schema.topicInvites.id })
+    .from(schema.topicInvites)
+    .where(
+      and(
+        eq(schema.topicInvites.topicId, access.topic.id),
+        eq(schema.topicInvites.email, normalized),
+        isNull(schema.topicInvites.acceptedAt),
+      ),
+    )
+    .limit(1);
+  const [member] = members;
+  if (!member && !invite) {
+    throw notFound(
+      'Nobody with that email has this array shared with them or a pending invitation to it.',
+    );
+  }
+  if (member) await removeTopicMember(actor, topicId, member.userId);
+  if (invite) await revokeTopicInvite(actor, topicId, normalized);
+  return { removed: Boolean(member), revoked: Boolean(invite) };
+}
+
 export async function revokeTopicInvite(
   actor: Actor,
   topicId: string,

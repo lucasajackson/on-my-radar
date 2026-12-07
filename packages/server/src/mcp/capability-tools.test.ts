@@ -519,24 +519,56 @@ describe.skipIf(!process.env['DATABASE_URL'])('application capability tools over
     await setRadarTopic(owner, radar.id, topic.id);
     await shareTopic(owner, topic.id, other.user.email, 'viewer');
     await shareRadar(owner, radar.id, other.user.email, 'viewer');
+    const email = other.user.email;
+    expect((await call(writer, 'remove_radar_member', { radarId: radar.id, email })).error).toBe(
+      true,
+    );
+    // People are named by email; the internal id is not an input any more.
+    const byId = await call(manager, 'remove_radar_member', {
+      radarId: radar.id,
+      userId: other.user.id,
+    });
+    expect(byId.error).toBe(true);
     expect(
-      (await call(writer, 'remove_radar_member', { radarId: radar.id, userId: other.user.id }))
-        .error,
-    ).toBe(true);
-    await data(manager, 'remove_radar_member', { radarId: radar.id, userId: other.user.id });
+      await data(manager, 'remove_radar_member', { radarId: radar.id, email: email.toUpperCase() }),
+    ).toEqual({ email: email.toUpperCase(), removed: true, revoked: false });
     expect((await call(outsider, 'read_radar', { radarId: radar.id })).error).toBe(true);
-    await data(manager, 'remove_array_member', { arrayId: topic.id, userId: other.user.id });
+    expect(await data(manager, 'remove_array_member', { arrayId: topic.id, email })).toEqual({
+      email,
+      removed: true,
+      revoked: false,
+    });
     expect((await call(outsider, 'read_array', { arrayId: topic.id })).error).toBe(true);
+    // A real account that is no longer a member and no account at all read the same refusal,
+    // so the tool cannot be used to learn who has an account.
+    const refusals = await Promise.all(
+      [email, 'nobody-at-all@capabilities.test'].map(async (who) => [
+        (await call(manager, 'remove_radar_member', { radarId: radar.id, email: who })).text,
+        (await call(manager, 'remove_array_member', { arrayId: topic.id, email: who })).text,
+      ]),
+    );
+    const [removedAlready, noAccount] = refusals;
+    expect(removedAlready?.[0]).toMatch(/Nobody with that email/);
+    expect(removedAlready?.[1]).toMatch(/Nobody with that email/);
+    expect(noAccount).toEqual(removedAlready);
+    expect(
+      (await call(manager, 'remove_radar_member', { radarId: radar.id, email: owner.user.email }))
+        .text,
+    ).toMatch(/owner cannot be removed/);
     await shareRadar(owner, radar.id, 'pending@capabilities.test', 'viewer');
     await shareTopic(owner, topic.id, 'pending@capabilities.test', 'viewer');
-    await data(manager, 'remove_radar_member', {
-      radarId: radar.id,
-      email: 'pending@capabilities.test',
-    });
-    await data(manager, 'remove_array_member', {
-      arrayId: topic.id,
-      email: 'pending@capabilities.test',
-    });
+    expect(
+      await data(manager, 'remove_radar_member', {
+        radarId: radar.id,
+        email: 'pending@capabilities.test',
+      }),
+    ).toMatchObject({ removed: false, revoked: true });
+    expect(
+      await data(manager, 'remove_array_member', {
+        arrayId: topic.id,
+        email: 'pending@capabilities.test',
+      }),
+    ).toMatchObject({ removed: false, revoked: true });
     expect(
       await getDb()
         .select()

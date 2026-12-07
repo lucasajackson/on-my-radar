@@ -1862,6 +1862,64 @@ export async function removeMember(actor: Actor, radarId: string, userId: string
   await recordAudit(actor, 'radar.unshare', 'radar', access.radar.id, { userId });
 }
 
+/**
+ * Remove whoever this email names on this radar: their direct grant, their
+ * unaccepted invitation, or both. People name people by email (STANDARDS §8);
+ * the internal id never reaches them.
+ *
+ * The email is resolved only among this radar's own direct members and
+ * invitations, never against the whole user table, so the refusal for an
+ * account that exists elsewhere reads exactly as it does for one that does not.
+ */
+export async function removeMemberByEmail(
+  actor: Actor,
+  radarId: string,
+  email: string,
+): Promise<{ removed: boolean; revoked: boolean }> {
+  const access = await requireRadar(radarId, actor, 'manage');
+  const normalized = normalizeEmail(email);
+  const owner = await ownerSummary(access.radar.ownerId);
+  if (owner && normalizeEmail(owner.email) === normalized) {
+    throw conflict('The owner cannot be removed');
+  }
+  const db = getDb();
+  const members = await db
+    .select({ userId: schema.radarMembers.userId })
+    .from(schema.radarMembers)
+    .innerJoin(schema.users, eq(schema.users.id, schema.radarMembers.userId))
+    .where(
+      and(eq(schema.radarMembers.radarId, access.radar.id), eq(schema.users.email, normalized)),
+    )
+    .limit(2);
+  if (members.length > 1) {
+    throw conflict(
+      'More than one member of this radar matches that email, so nobody was removed. ' +
+        'Ask the user to remove the right person from the radar’s member list.',
+    );
+  }
+  const [invite] = await db
+    .select({ id: schema.radarInvites.id })
+    .from(schema.radarInvites)
+    .where(
+      and(
+        eq(schema.radarInvites.radarId, access.radar.id),
+        eq(schema.radarInvites.email, normalized),
+        isNull(schema.radarInvites.acceptedAt),
+      ),
+    )
+    .limit(1);
+  const [member] = members;
+  if (!member && !invite) {
+    throw notFound(
+      'Nobody with that email has this radar shared with them directly or a pending ' +
+        'invitation to it. Access that comes through an array is removed with remove_array_member.',
+    );
+  }
+  if (member) await removeMember(actor, radarId, member.userId);
+  if (invite) await revokeInvite(actor, radarId, normalized);
+  return { removed: Boolean(member), revoked: Boolean(invite) };
+}
+
 export async function revokeInvite(actor: Actor, radarId: string, email: string): Promise<void> {
   const access = await requireRadar(radarId, actor, 'manage');
   // An invitation to co-own was a person's decision to hand the radar over;

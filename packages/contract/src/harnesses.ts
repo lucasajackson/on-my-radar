@@ -842,7 +842,7 @@ export function profileSummary(
 /* ------------------------------- connecting -------------------------------- */
 
 /** The `omr-agent` release this contract expects; a test pins it to `agent-setup/omr-agent.mjs`. */
-export const OMR_AGENT_VERSION = '0.4.0';
+export const OMR_AGENT_VERSION = '0.4.1';
 
 /** `omr-agent/0.3.2` from a User-Agent, or null when it is not an omr-agent's. */
 export function omrAgentVersion(userAgent: string | null | undefined): string | null {

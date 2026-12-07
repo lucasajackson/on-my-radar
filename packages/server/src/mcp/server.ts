@@ -136,8 +136,7 @@ import {
   createRadar,
   createSmartRadar,
   deleteRadar,
-  removeMember,
-  revokeInvite,
+  removeMemberByEmail,
   ensureDropBox,
   findDropBox,
   getRadarDto,
@@ -151,8 +150,7 @@ import {
 import {
   createTopic,
   deleteTopic,
-  removeTopicMember,
-  revokeTopicInvite,
+  removeTopicMemberByEmail,
   getTopicDto,
   listTopicMembers,
   listTopics,
@@ -220,9 +218,6 @@ function radarFields<T extends { topicId: z.ZodTypeAny; theme: z.ZodTypeAny }>({
     theme: movedTo('set_radar_theme'),
   };
 }
-
-const MEMBER_OR_INVITE =
-  'Send userId to remove a member, or email to cancel a pending invitation, not both.';
 
 const SERVER_INFO = {
   name: 'onmyradar',
@@ -2653,24 +2648,21 @@ export function buildMcpServer(principal: Actor): McpServer {
     {
       title: 'Remove a radar member',
       description:
-        'Remove one direct radar grant (userId). Independent access through an array survives. The owner cannot be removed. ' +
-        'Or pass email instead (exactly one) to cancel one unaccepted invitation; that never touches an accepted membership. Requires radars:manage.',
+        'Remove a person from a radar by the email they were shared with: their direct grant, ' +
+        'and any unaccepted invitation to that email. Independent access through an array ' +
+        'survives (remove that with remove_array_member). The owner cannot be removed. ' +
+        'Refused, removing nobody, when the email is not a direct member or pending invitation ' +
+        'of this radar. Requires radars:manage.',
       inputSchema: {
         radarId: idSchema,
-        userId: idSchema.optional(),
-        email: z.string().email().optional(),
+        email: z.string().email().describe('The member’s or invitee’s email.'),
       },
       annotations: { destructiveHint: true, idempotentHint: true },
     },
-    async ({ radarId, userId, email }) =>
+    async ({ radarId, email }) =>
       guard('remove_radar_member', async () => {
-        if (userId && !email) {
-          await removeMember(actor, radarId, userId);
-          return { removed: userId };
-        }
-        if (!email || userId) throw badRequest(MEMBER_OR_INVITE);
-        await revokeInvite(actor, radarId, email);
-        return { revoked: true };
+        const { removed, revoked } = await removeMemberByEmail(actor, radarId, email);
+        return { email, removed, revoked };
       }),
   );
   server.registerTool(
@@ -2678,24 +2670,21 @@ export function buildMcpServer(principal: Actor): McpServer {
     {
       title: 'Remove an array member',
       description:
-        'Remove one array grant (userId), including access derived from its cascade. Independent radar grants survive. The owner cannot be removed. ' +
-        'Or pass email instead (exactly one) to cancel one unaccepted invitation without removing accepted members. Requires radars:manage.',
+        'Remove a person from an array by the email they were shared with: their array grant, ' +
+        'including access derived from its cascade, and any unaccepted invitation to that ' +
+        'email. Independent radar grants survive. The owner cannot be removed. Refused, ' +
+        'removing nobody, when the email is not a member or pending invitation of this array. ' +
+        'Requires radars:manage.',
       inputSchema: {
         arrayId: ARRAY_ID,
-        userId: idSchema.optional(),
-        email: z.string().email().optional(),
+        email: z.string().email().describe('The member’s or invitee’s email.'),
       },
       annotations: { destructiveHint: true, idempotentHint: true },
     },
-    async ({ arrayId, userId, email }) =>
+    async ({ arrayId, email }) =>
       guard('remove_array_member', async () => {
-        if (userId && !email) {
-          await removeTopicMember(actor, arrayId, userId);
-          return { removed: userId };
-        }
-        if (!email || userId) throw badRequest(MEMBER_OR_INVITE);
-        await revokeTopicInvite(actor, arrayId, email);
-        return { revoked: true };
+        const { removed, revoked } = await removeTopicMemberByEmail(actor, arrayId, email);
+        return { email, removed, revoked };
       }),
   );
   server.registerTool(

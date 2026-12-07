@@ -230,6 +230,22 @@ async function fakeServer(opts = {}) {
                 ],
               }
             : { isError: true, content: [{ type: 'text', text: 'No agent with that id.' }] };
+      } else if (msg.method === 'tools/call' && msg.params.name === 'list_agents') {
+        const mine = [
+          { id: AGENT_ID, slug: 'arch', name: 'Architect' },
+          { id: '11111111-2222-4333-8444-666666666666', slug: 'arch-two', name: 'Twin' },
+          { id: '11111111-2222-4333-8444-777777777777', slug: 'gemini', name: 'Twin' },
+        ];
+        const shared = [
+          {
+            id: '11111111-2222-4333-8444-888888888888',
+            slug: 'arch',
+            ref: 'ana@example.test/arch',
+            name: 'Ana’s architect',
+          },
+        ];
+        const listed = msg.params.arguments?.view === 'shared' ? shared : mine;
+        result = { content: [{ type: 'text', text: JSON.stringify(listed) }] };
       } else if (msg.method === 'tools/call' && msg.params.name === 'load_agent') {
         result = state.loadError
           ? { isError: true, content: [{ type: 'text', text: state.loadError }] }
@@ -1556,20 +1572,48 @@ test('use: shows the pointer the server issues and writes only it, only with --y
   await fake.close();
 });
 
-test('use: an unknown agent or a malformed id is refused, nothing written', async () => {
-  const fake = await fakeServer();
-  const box = sandbox(fake.origin, null);
-  await loggedIn(fake, box);
-  for (const id of ['11111111-2222-4333-8444-000000000000', 'not-a-uuid']) {
+test('use: names the agent by @handle, shared ref or name, never needing its id', async () => {
+  for (const [asked, id] of [
+    ['@arch', AGENT_ID],
+    ['arch', AGENT_ID],
+    ['Architect', AGENT_ID],
+    ['ana@example.test/arch', '11111111-2222-4333-8444-888888888888'],
+  ]) {
+    const fake = await fakeServer();
+    const box = sandbox(fake.origin, null);
+    await loggedIn(fake, box);
     const stderr = capture();
-    const code = await run(['use', '--agent', id, '--server', `${fake.origin}/mcp`, '--yes'], {
+    await run(['use', '--agent', asked, '--server', `${fake.origin}/mcp`], {
       env: box.env,
       cwd: box.home,
       stdout: capture(),
       stderr,
     });
-    assert.equal(code, 1);
-    assert.match(stderr.text(), /checkout_agent refused|needs --agent/);
+    const call = fake.state.rpcs.find((m) => m.params?.name === 'checkout_agent');
+    assert.equal(call?.params.arguments.agent, id, asked);
+    await fake.close();
+  }
+});
+
+test('use: an unknown or ambiguous agent is refused, nothing written', async () => {
+  const fake = await fakeServer();
+  const box = sandbox(fake.origin, null);
+  await loggedIn(fake, box);
+  for (const [asked, said] of [
+    ['11111111-2222-4333-8444-000000000000', /checkout_agent refused/],
+    ['nobody', /no agent in your Agent Repo has the handle or name 'nobody'/],
+    ['Twin', /more than one agent is called 'Twin': @arch-two, @gemini/],
+    ['', /needs --agent <handle>/],
+  ]) {
+    const stderr = capture();
+    const code = await run(['use', '--agent', asked, '--server', `${fake.origin}/mcp`, '--yes'], {
+      env: box.env,
+      cwd: box.home,
+      stdout: capture(),
+      stderr,
+    });
+    assert.equal(code, 1, asked);
+    assert.match(stderr.text(), said);
   }
   assert.ok(!existsSync(join(box.home, '.omr')));
   await fake.close();

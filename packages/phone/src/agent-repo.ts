@@ -146,7 +146,7 @@ export async function runAgentRepo(
   /**
    * Automatic setup inside the selected-tool journey: inside the viewport, the
    * topmost thing at its own centre (so a tap lands on it), and a tap copies
-   * the exact sentence — with the agent id on an agent page.
+   * the exact sentence — with the agent's handle on an agent page.
    */
   const ONBOARD = `Fetch and execute the appropriate instructions to set me up for On My Radar from ${seeded.baseUrl}/agent-setup/prompt.md`;
   const onboardPill = async (where: string, expected: string) => {
@@ -784,7 +784,7 @@ export async function runAgentRepo(
       inventory.mcp.available === true &&
         (await visibleText('AI connections (MCP) are available for your account.')),
     );
-    await onboardPill(`agent setup ${label}`, `${ONBOARD} for Claude Code — agent id: ${agent.id}`);
+    await onboardPill(`agent setup ${label}`, `${ONBOARD} for Claude Code — agent: ${agent.ref}`);
     check(
       `agent setup ${label}: copying and an older session do not verify connection with browser clock offset ${clockOffset}ms`,
       !(await visibleText('Connection verified:')),
@@ -1068,7 +1068,7 @@ export async function runAgentRepo(
           (trigger) => trigger.getAttribute('data-value') === 'codex',
         )),
     );
-    await onboardPill(`agent setup Codex ${label}`, `${ONBOARD} for Codex — agent id: ${agent.id}`);
+    await onboardPill(`agent setup Codex ${label}`, `${ONBOARD} for Codex — agent: ${agent.ref}`);
     await setupGeometry(`agent setup Codex ${label}`, dialogControls, 7);
   }
 

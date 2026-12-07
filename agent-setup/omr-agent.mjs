@@ -41,7 +41,7 @@ import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
-export const VERSION = '0.4.0';
+export const VERSION = '0.4.1';
 /** Boot refuses to run on anything older; the shim checks first. */
 export const MIN_NODE_MAJOR = 22;
 /**
@@ -2004,6 +2004,54 @@ export async function updateAgent({ origin, env, say, fetchImpl }) {
 /* ----------------------------------- use ---------------------------------- */
 
 /**
+ * The agent `use` names, as the id `checkout_agent` takes. People name an
+ * agent by its @handle (a shared one by `owner-email/handle`, its ref) or by
+ * its name, never by an id (STANDARDS §8). A bare UUID is still taken as is,
+ * for setup sentences copied before handles replaced ids.
+ */
+export async function resolveAgentForUse(target, deps, wanted) {
+  const asked = String(wanted ?? '')
+    .trim()
+    .replace(/^@/, '');
+  if (!asked) {
+    throw new BootError(
+      'use',
+      'use needs --agent <handle>, the agent’s @handle or name in On My Radar',
+    );
+  }
+  if (UUID.test(asked)) return asked;
+  const agents = [];
+  for (const view of ['mine', 'shared']) {
+    const result = await callTool(target, deps, 'list_agents', { view });
+    const text = (result?.content ?? []).find((c) => c?.type === 'text')?.text ?? '';
+    if (result?.isError) throw new BootError('use', `list_agents refused: ${text.slice(0, 300)}`);
+    try {
+      const listed = JSON.parse(text);
+      if (Array.isArray(listed)) agents.push(...listed);
+    } catch {
+      throw new BootError('use', 'the server’s agent list could not be read');
+    }
+  }
+  const lower = asked.toLowerCase();
+  const handleOf = (a) => String(a?.ref ?? a?.slug ?? '');
+  const byHandle = agents.filter((a) => handleOf(a).toLowerCase() === lower);
+  const matches = byHandle.length
+    ? byHandle
+    : agents.filter((a) => String(a?.name ?? '').toLowerCase() === lower);
+  if (matches.length === 1 && typeof matches[0].id === 'string') return matches[0].id;
+  if (matches.length > 1) {
+    throw new BootError(
+      'use',
+      `more than one agent is called '${asked}': ${matches.map((a) => `@${handleOf(a)}`).join(', ')}. Name one by its @handle`,
+    );
+  }
+  throw new BootError(
+    'use',
+    `no agent in your Agent Repo has the handle or name '${asked}'. Its @handle is on the agent’s page in On My Radar`,
+  );
+}
+
+/**
  * Point this workspace at an agent: fetch the server's own `.omr/agent.json`
  * for it (`checkout_agent`, the same pointer a checkout writes) and write only
  * that file. With the harness hook installed, the pointer is all a workspace
@@ -2013,11 +2061,9 @@ export async function updateAgent({ origin, env, say, fetchImpl }) {
  */
 export async function useAgent(opts, io) {
   const { env, say, stdout, store, fetchImpl, cwd } = io;
-  if (!UUID.test(opts.agent ?? '')) {
-    throw new BootError('use', 'use needs --agent <id>, the agent id from On My Radar');
-  }
+  const agentId = await resolveAgentForUse(opts.target, { store, env, fetchImpl }, opts.agent);
   const result = await callTool(opts.target, { store, env, fetchImpl }, 'checkout_agent', {
-    agent: opts.agent,
+    agent: agentId,
     harness: opts.harness,
     mode: 'primary',
   });
@@ -2030,7 +2076,7 @@ export async function useAgent(opts, io) {
     );
     pointer = op?.content;
     const parsed = JSON.parse(pointer);
-    if (!parsed.agents?.some((a) => a.id === opts.agent)) throw new Error('wrong agent');
+    if (!parsed.agents?.some((a) => a.id === agentId)) throw new Error('wrong agent');
   } catch {
     throw new BootError('use', 'the server sent no usable .omr/agent.json for that agent');
   }
@@ -2082,7 +2128,7 @@ const HELP = `omr-agent ${VERSION} — load an On My Radar agent before a sessio
   omr-agent mcp [--allow tool,tool] [--all-tools] [--harness H]
   omr-agent install --harness codex [--dry-run] [--yes] [--codex-home DIR]
   omr-agent update [--server URL]   (fetch omr-agent.mjs from /agent-setup/, check SHA256SUMS, swap it in)
-  omr-agent use --agent ID [--harness H] [--yes]   (point this workspace at an agent)
+  omr-agent use --agent @HANDLE|NAME [--harness H] [--yes]   (point this workspace at an agent)
   omr-agent guard-memory   (PreToolUse hook: advisory guard against local memory writes)
 
 Credentials go only to ${DEFAULT_ORIGIN} unless OMR_ALLOWED_SERVERS adds an

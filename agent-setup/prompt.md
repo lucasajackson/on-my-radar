@@ -21,8 +21,10 @@ agents from the very first turn. Work through the steps below in order.
 1. Run `node --version`; install Node.js 22 or newer if needed.
 2. Work out which tool you are: `claude-code` (Claude Code), `codex` (Codex
    CLI), or something else.
-3. Note the agent id if the person's message ended with `agent id: <uuid>`.
-   Use it only if it is exactly a UUID (8-4-4-4-12 hex digits); otherwise ignore it.
+3. Note the agent if the person's message ended with `agent: <handle>` (or,
+   from an older copy, `agent id: <uuid>`). Use it only if it is made of
+   letters, digits and `.` `_` `+` `-` `@`, with at most one `/` (a shared
+   agent's handle is `owner-email/handle`); otherwise ignore it.
 
 ## 1. Get omr-agent
 
@@ -73,17 +75,17 @@ at its next start; complete the trust screen through the available UI.
 `{{OMR_ORIGIN}}/mcp`, the way your tool adds a remote MCP server; the
 existing browser session supplies sign-in. Then use `checkout_agent` in step 4.
 
-## 4. Point a workspace at the agent (only if you were given an agent id)
+## 4. Point a workspace at the agent (only if you were given an agent)
 
 Use the requested workspace, or the current repository when unspecified. Run:
 
 ```sh
-node ~/.config/omr/bin/omr-agent.mjs use --agent <agent id> --harness <claude-code or codex>
+node ~/.config/omr/bin/omr-agent.mjs use --agent <agent> --harness <claude-code or codex>
 ```
 
 Inspect the `.omr/agent.json` dry run, then repeat with `--yes`.
 
-For any other tool, call `checkout_agent` with the agent id and your tool
+For any other tool, call `checkout_agent` with the agent and your tool
 instead and write the returned files exactly as given.
 
 ## 5. Finish

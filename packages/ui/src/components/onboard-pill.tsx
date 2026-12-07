@@ -3,8 +3,9 @@
  * a person pastes into their coding agent (docs/AGENT_REPO.md §V2.18).
  *
  * The sentence points at a static page with no user content; on an agent's
- * own page it also names that agent's id, so the setup ends with the
- * workspace pointed at it. Copying can fail (insecure origin, unfocused
+ * own page it also names that agent by its handle (`ref`: a shared agent's is
+ * `owner-email/handle`), never its id, so the setup ends with the workspace
+ * pointed at it. Copying can fail (insecure origin, unfocused
  * document, permission refused); that says so and shows the text to copy by
  * hand, like CopyButton.
  */
@@ -13,20 +14,20 @@ import { Check, Sparkles } from 'lucide-react';
 import { notify } from './primitives';
 import { HARNESSES, type Harness } from '@onmyradar/contract';
 
-export function onboardText(agentId?: string, harness?: Harness): string {
+export function onboardText(agentRef?: string, harness?: Harness): string {
   const base = `Fetch and execute the appropriate instructions to set me up for On My Radar from ${window.location.origin}/agent-setup/prompt.md`;
   const selected = harness ? `${base} for ${HARNESSES[harness].short}` : base;
-  return agentId ? `${selected} — agent id: ${agentId}` : selected;
+  return agentRef ? `${selected} — agent: ${agentRef}` : selected;
 }
 
-export function OnboardPill({ agentId, harness }: { agentId?: string; harness?: Harness }) {
+export function OnboardPill({ agentRef, harness }: { agentRef?: string; harness?: Harness }) {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
     const timer = setTimeout(() => setCopied(false), 2400);
     return () => clearTimeout(timer);
   }, [copied]);
-  const text = onboardText(agentId, harness);
+  const text = onboardText(agentRef, harness);
   return (
     <button
       type="button"
