@@ -11,7 +11,7 @@
   "pnpm": {
     "overrides": {
       "miniflare@5.20260918.0-alpha>sharp": "0.35.5",
-      "dompurify": "3.4.17",
+      "dompurify": "3.5.1",
       "body-parser": "2.4.0",
       "seroval": "1.6.11",
       "seroval-plugins": "1.6.11",
