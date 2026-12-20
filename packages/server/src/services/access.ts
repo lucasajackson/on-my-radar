@@ -93,6 +93,7 @@ import { and, eq, inArray, isNull, or, sql, type Column, type SQL } from 'drizzl
 import {
   commentsAllowed,
   CASCADE_GRANTS,
+  CLIENT_FACING_TEMPLATE_IDS,
   isClientFacingTemplate,
   RADAR_ROLES,
   parseSharedAgentRef,
@@ -618,7 +619,7 @@ export async function getRadarAccess(
     this the union below would hand it everything the owner holds; with it,
     every service written now or later refuses the portal by default, because
     `requireRadar` — "the only way any code reaches a radar" — comes through
-    here. Its one door is `requireHelpdeskRadar`, which narrows instead.
+    here. Its one door is `requireEnrolledRadar`, which narrows instead.
   */
   if (actor?.kind === 'integration' || actor?.kind === 'guest') return null;
   return computeRadarAccess(idOrPublicSlug, actor, db);
@@ -757,7 +758,7 @@ export async function requireNativeSupport(
         sql`omr_account_open(${schema.radars.ownerId})`,
         eq(schema.users.isAdmin, true),
         eq(schema.radars.visibility, 'private'),
-        eq(schema.radars.template, 'helpdesk'),
+        inArray(schema.radars.template, [...CLIENT_FACING_TEMPLATE_IDS]),
         eq(schema.radars.kind, 'standard'),
         // The queue is the operator's. Capture-only and deliberately open to people outside
         // any organization, but not once its owner has left the organization it lives in.
@@ -787,7 +788,7 @@ export async function requireNativeSupport(
 }
 
 /**
- * A radar an integration may reach, and why. Only `requireHelpdeskRadar`
+ * A radar an integration may reach, and why. Only `requireEnrolledRadar`
  * builds one, so a service that takes it (`createBlip`'s `helpdesk` option) is
  * handed proof rather than a radar id it would have to re-check.
  */
@@ -818,7 +819,7 @@ export interface HelpdeskAccess {
  * Topics play no part: the enrolment is the scope, so filing the radar,
  * moving it between topics or turning a cascade on changes nothing here.
  */
-export async function requireHelpdeskRadar(
+export async function requireEnrolledRadar(
   radarId: string,
   actor: Actor | null,
   db: AccessDb = getDb(),
@@ -1907,7 +1908,7 @@ export async function requireGuestSupportQueue(
         sql`omr_account_open(${schema.radars.ownerId})`,
         eq(schema.users.isAdmin, true),
         eq(schema.radars.visibility, 'private'),
-        eq(schema.radars.template, 'helpdesk'),
+        inArray(schema.radars.template, [...CLIENT_FACING_TEMPLATE_IDS]),
         eq(schema.radars.kind, 'standard'),
         // The queue is the operator's. Capture-only and deliberately open to people outside
         // any organization, but not once its owner has left the organization it lives in.

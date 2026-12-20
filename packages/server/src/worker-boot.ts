@@ -3,6 +3,7 @@
  * entrypoint (`worker.ts`) starts it with no extensions; another build passes its own.
  */
 import { createServer } from 'node:http';
+import { sealRadarTemplates } from '@onmyradar/contract';
 import { sweepAuthRetention } from './auth/retention.js';
 import { closeDb, pingDb, poolStatus } from './db/client.js';
 import { runMigrations } from './db/migrate.js';
@@ -41,6 +42,7 @@ export async function startWorker(extensions: readonly ServerExtension[]): Promi
   const config = loadEnv();
   reportTokenErrors(config, logger);
   installExtensions(extensions);
+  sealRadarTemplates();
   // The same boot checks as the server's; imported only then, so the core worker never loads the app.
   if (extensions.length > 0) await (await import('./extensions/verify.js')).verifyExtensions();
   if (config.MIGRATE_ON_BOOT)

@@ -38,6 +38,15 @@ describe('registering', () => {
     ],
     ['a core layout', [{ name: 'a', views: { board: { view: Page } } }]],
     [
+      'a core radar settings tab',
+      [
+        {
+          name: 'a',
+          radarSettingsTabs: [{ key: 'people', label: 'P', when: () => true, component: Page }],
+        },
+      ],
+    ],
+    [
       'a second frame shell',
       [
         { name: 'a', frame: { shell: Shell } },
@@ -127,6 +136,22 @@ describe('what an extension adds', () => {
     const firsts = new Set(Object.values(router.routesById).map((r) => r.fullPath.split('/')[1]));
     firsts.delete('');
     expect([...firsts].sort()).toEqual([...SPA_ROOT_SEGMENTS].sort());
+  });
+
+  it('adds a radar settings tab, shown where its `when` says', async () => {
+    const { registerUiExtensions, uiSlots } = await fresh();
+    registerUiExtensions([
+      {
+        name: 'a',
+        radarSettingsTabs: [
+          { key: 'extra-x', label: 'Extra X', when: (r) => r.template === 'x', component: Page },
+        ],
+      },
+    ]);
+    const [tab] = uiSlots('radarSettingsTabs').flat();
+    expect(tab?.key).toBe('extra-x');
+    expect(tab?.when({ template: 'x' } as never)).toBe(true);
+    expect(tab?.when({ template: 'stream' } as never)).toBe(false);
   });
 
   it('draws a layout the core does not, and anything else unknown as the stream', async () => {

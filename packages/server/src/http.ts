@@ -56,7 +56,7 @@ export interface Actor {
    * An `integration` actor exists only on the helpdesk routes (`attachActor`
    * resolves the token nowhere else), and even there `requireRadar`,
    * `requireScope`, `requireActor` and `liveActor` refuse it:
-   * `requireHelpdeskRadar` is its only door (`docs/HELPDESK.md` §3.3).
+   * `requireEnrolledRadar` is its only door (`docs/HELPDESK.md` §3.3).
    */
   kind: 'user' | 'agent' | 'webhook' | 'integration' | 'guest';
   invocation?: 'mcp';

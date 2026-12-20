@@ -91,7 +91,7 @@ import {
 } from './cursor.js';
 import { commentCounts, lastActivityFor } from './comments.js';
 import { enqueueNotificationEvent, isExternalDelivery } from './notifications.js';
-import { requestMarkings, threadClocks } from './helpdesk-projection.js';
+import { requestMarkings, threadClocks } from './client-facing.js';
 import { mentionsFor, reconcileMentions } from './mentions.js';
 import { reactionsFor } from './reactions.js';
 import { isPublicOnly, narrowBlip } from './redaction.js';
@@ -1373,7 +1373,7 @@ export interface CaptureOptions {
   /** Called when an `idempotencyKey` made this call a replay of an earlier one. */
   onReplay?: () => void;
   /**
-   * The proof an integration may write here, from `requireHelpdeskRadar` — the
+   * The proof an integration may write here, from `requireEnrolledRadar` — the
    * only way a portal request reaches this function, since `requireRadar`
    * refuses an integration outright. Taken instead of authorizing again, never
    * beside it.

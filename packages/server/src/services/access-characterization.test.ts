@@ -31,7 +31,7 @@ import {
   readableRadarIds,
   readableTopicQuery,
   reachableAgentQuery,
-  requireHelpdeskRadar,
+  requireEnrolledRadar,
   requireRadar,
   requireTopic,
   type AccessNeed,
@@ -263,7 +263,7 @@ describe.skipIf(!hasDatabase)('access matrix, characterized (real postgres)', ()
     // The helpdesk door, as the integration, on every radar.
     for (const [radarLabel, radarId] of radars) {
       out[`helpdesk-door/${radarLabel}`] = await status(() =>
-        requireHelpdeskRadar(radarId, integrationActor),
+        requireEnrolledRadar(radarId, integrationActor),
       );
       out[`integration-lookup/${radarLabel}`] = String(
         (await getRadarAccess(radarId, integrationActor)) !== null,

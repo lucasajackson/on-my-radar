@@ -9,9 +9,10 @@
  * replaces a core page, section or view, and sign-in buttons come from the server
  * (`/api/auth/config`), which is the side that decides what a person may sign in with.
  */
-import { RADAR_TEMPLATES } from '@onmyradar/contract';
+import { RADAR_TEMPLATES, sealRadarTemplates, type RadarDto } from '@onmyradar/contract';
 import type { LucideIcon } from 'lucide-react';
 import { createElement, type ComponentType, type ReactElement, type ReactNode } from 'react';
+import { RADAR_SETTINGS_SECTIONS } from './lib/radar-settings';
 import { SETTINGS_SECTIONS } from './lib/settings-sections';
 import { THEME_API, type UiTheme } from './theme/contract';
 import type { Pane, TemplateViewProps } from './templates';
@@ -35,6 +36,16 @@ export interface UiExtension {
     hint: string;
     icon: LucideIcon;
     component: () => ReactElement;
+  }[];
+  /**
+   * Tabs on a radar's settings page, after the core's, each at `?section=<key>`. `when` says
+   * whether this radar shows the tab. The core's tabs are never replaced.
+   */
+  radarSettingsTabs?: readonly {
+    key: string;
+    label: string;
+    when: (radar: RadarDto) => boolean;
+    component: ComponentType<{ radar: RadarDto }>;
   }[];
   /** Views for layouts the core does not draw. A layout nobody draws renders as the stream. */
   views?: Readonly<
@@ -64,6 +75,7 @@ export function registerUiExtensions(list: readonly UiExtension[]): void {
   const taken = {
     name: new Set<string>(),
     section: new Set<string>(SETTINGS_SECTIONS.map((s) => s.key)),
+    radarTab: new Set<string>(RADAR_SETTINGS_SECTIONS),
     layout: new Set(CORE_LAYOUTS),
     shell: new Set<string>(),
     theme: new Set<string>(),
@@ -76,6 +88,7 @@ export function registerUiExtensions(list: readonly UiExtension[]): void {
     };
     claim('name', ext.name);
     for (const section of ext.settingsSections ?? []) claim('section', section.key);
+    for (const tab of ext.radarSettingsTabs ?? []) claim('radarTab', tab.key);
     for (const layout of Object.keys(ext.views ?? {})) claim('layout', layout);
     if (ext.frame?.shell) claim('shell', 'frame');
     if (ext.theme) {
@@ -120,6 +133,7 @@ export function uiTheme(): UiTheme | undefined {
 /** The router's read: after it, the route table is built and registering is refused. */
 export function sealUiExtensions(): void {
   sealed = true;
+  sealRadarTemplates();
 }
 
 /** For tests only. */

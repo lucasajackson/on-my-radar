@@ -4,7 +4,7 @@ import { Plus } from 'lucide-react';
 import {
   DEFAULT_RADAR_ACCENT,
   DEFAULT_RADAR_GLYPH,
-  RADAR_TEMPLATES,
+  templateFor,
   RADAR_TEMPLATE_IDS,
   type RadarDto,
 } from '@onmyradar/contract';
@@ -102,12 +102,10 @@ export function NewRadarDialog({
             onValueChange={(value) => setTemplate(value)}
             options={RADAR_TEMPLATE_IDS.map((key) => ({
               value: key,
-              label: RADAR_TEMPLATES[key].label,
+              label: templateFor(key).label,
             }))}
           />
-          <span className="note">
-            {RADAR_TEMPLATES[template as keyof typeof RADAR_TEMPLATES].blurb}
-          </span>
+          <span className="note">{templateFor(template).blurb}</span>
           <span className="note">You can change the layout later in radar settings.</span>
         </label>
 

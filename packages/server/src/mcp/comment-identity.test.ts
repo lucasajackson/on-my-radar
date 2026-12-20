@@ -15,7 +15,7 @@ import { loadEnv, setEnvForTesting } from '../env.js';
 import { must } from '../errors.js';
 import type { Actor } from '../http.js';
 import { createBlip } from '../services/blips.js';
-import { fenceClientField, fenceClientText } from '../services/helpdesk-projection.js';
+import { fenceClientField, fenceClientText } from '../services/client-facing.js';
 import { createRadar, shareRadar } from '../services/radars.js';
 import {
   acceptShare,

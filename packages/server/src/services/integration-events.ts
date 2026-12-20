@@ -41,7 +41,7 @@
  * delivered: a request event whose request has since left that integration's
  * reach is shown as `request.removed`, with no reply id. The exits are reported
  * by their own `request.removed` events too, so this is a second fence, read
- * through `requireHelpdeskRadar` like every other portal read rather than a
+ * through `requireEnrolledRadar` like every other portal read rather than a
  * second copy of the rule.
  */
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -57,7 +57,7 @@ import {
 import { getDb, schema, type Db } from '../db/client.js';
 import { ApiError, badRequest, conflict, notFound, type Actor } from '../http.js';
 import { logger } from '../logger.js';
-import { assertHumanDecision, requireHelpdeskRadar, requireScope } from './access.js';
+import { assertHumanDecision, requireEnrolledRadar, requireScope } from './access.js';
 import { recordAudit } from './audit.js';
 import { decodeCursor, encodeCursor } from './cursor.js';
 import {
@@ -145,7 +145,7 @@ const REQUEST_EVENTS_IN_SCOPE: ReadonlySet<HelpdeskEventKind> = new Set([
 
 /**
  * Which of these events' requests the integration still reaches: the radar
- * passes `requireHelpdeskRadar` for it now, the request is still on that
+ * passes `requireEnrolledRadar` for it now, the request is still on that
  * radar, and it was filed through this integration (§3.5).
  */
 async function requestsInScope(actor: IntegrationActor, rows: EventRow[]): Promise<Set<string>> {
@@ -161,7 +161,7 @@ async function requestsInScope(actor: IntegrationActor, rows: EventRow[]): Promi
   const reachable = new Set<string>();
   for (const radarId of new Set(asked.map((row) => row.radar_id ?? ''))) {
     try {
-      await requireHelpdeskRadar(radarId, actor);
+      await requireEnrolledRadar(radarId, actor);
       reachable.add(radarId);
     } catch (err) {
       if (!(err instanceof ApiError && err.status === 404)) throw err;

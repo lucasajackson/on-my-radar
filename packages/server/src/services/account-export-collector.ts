@@ -3,7 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg, { type PoolClient, type QueryResultRow } from 'pg';
-import { clientStatusOf } from './helpdesk-projection.js';
+import { CLIENT_FACING_TEMPLATE_IDS } from '@onmyradar/contract';
+import { clientStatusOf } from './client-facing.js';
 import { getPool, schema } from '../db/client.js';
 import { imageMigrationTables } from '../db/migrate.js';
 import { logger } from '../logger.js';
@@ -508,8 +509,13 @@ export async function openAccountExport(actor: Actor): Promise<AccountExportSnap
          FROM helpdesk_requests h JOIN blips b ON b.id=h.blip_id JOIN radars r ON r.id=b.radar_id
          JOIN users u ON u.id=r.owner_id WHERE h.origin='support' AND h.native_requester_user_id=$1
          AND r.id=$2 AND r.owner_id=$3 AND u.state='active' AND u.is_admin
-         AND r.visibility='private' AND r.template='helpdesk'`,
-        [owner, env().SUPPORT_RADAR_ID ?? null, env().SUPPORT_OWNER_ID ?? null],
+         AND r.visibility='private' AND r.template=ANY($4::text[])`,
+        [
+          owner,
+          env().SUPPORT_RADAR_ID ?? null,
+          env().SUPPORT_OWNER_ID ?? null,
+          [...CLIENT_FACING_TEMPLATE_IDS],
+        ],
         check,
       );
       for await (const request of requests) {

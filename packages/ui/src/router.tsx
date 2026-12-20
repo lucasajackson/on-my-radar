@@ -348,7 +348,10 @@ const radarSettingsRoute = createRoute({
   path: '/radar/$radarId/settings',
   validateSearch: (search: Record<string, unknown>): { section?: string } =>
     typeof search['section'] === 'string' &&
-    (RADAR_SETTINGS_SECTIONS as readonly string[]).includes(search['section'])
+    [
+      ...RADAR_SETTINGS_SECTIONS,
+      ...uiSlots('radarSettingsTabs').flatMap((tabs) => tabs.map((tab) => tab.key)),
+    ].includes(search['section'])
       ? { section: search['section'] }
       : {},
   component: RadarSettingsRoute,

@@ -2,7 +2,7 @@
  * The portal's view of a helpdesk: the client projection (`docs/HELPDESK.md` §5).
  *
  * Every function here takes an `integration` actor and reaches a radar only
- * through `requireHelpdeskRadar`. Nothing here is on MCP: the only caller class
+ * through `requireEnrolledRadar`. Nothing here is on MCP: the only caller class
  * is refused there (§3.3).
  *
  * ## Isolation is by integration and client account, on every call (T1)
@@ -29,7 +29,7 @@
  * ## Writes
  *
  * A request is a blip created through `createBlip` with the proof from
- * `requireHelpdeskRadar`, so it gets the lane, notifications, the owner's own
+ * `requireEnrolledRadar`, so it gets the lane, notifications, the owner's own
  * subscriptions and the audit row exactly as any capture does. A client's
  * reply is a `client` comment with no OMR author and the requester in
  * `external_author`. Both are idempotent per `Idempotency-Key` and limited per
@@ -53,11 +53,11 @@ import {
 } from '@onmyradar/contract';
 import { getDb, schema, type Db } from '../db/client.js';
 import { ApiError, badRequest, conflict, notFound, type Actor } from '../http.js';
-import { requireHelpdeskRadar, type HelpdeskAccess } from './access.js';
+import { requireEnrolledRadar, type HelpdeskAccess } from './access.js';
 import { recordAudit } from './audit.js';
 import { createBlip } from './blips.js';
 import { decodeCursor, encodeCursor, isCursorTimestamp, isCursorUuid } from './cursor.js';
-import { clientHtml, clientStatusOf, shownAtSql, threadClocks } from './helpdesk-projection.js';
+import { clientHtml, clientStatusOf, shownAtSql, threadClocks } from './client-facing.js';
 import { enqueueNotificationEvent } from './notifications.js';
 import { drainOne } from './outbox.js';
 import { enqueueSubscriptionEvent, kickSubscriptionDeliveries } from './subscriptions.js';
@@ -287,7 +287,7 @@ async function requestInScope(
   if (row.request.requesterAccountRef !== scope) throw notFound(REQUEST_NOT_FOUND);
   let helpdesk: HelpdeskAccess;
   try {
-    helpdesk = await requireHelpdeskRadar(row.blip.radarId, actor, db as Db);
+    helpdesk = await requireEnrolledRadar(row.blip.radarId, actor, db as Db);
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) throw notFound(REQUEST_NOT_FOUND);
     throw err;
@@ -299,7 +299,7 @@ async function requestInScope(
 
 /**
  * The radars this integration reaches right now, for the portal admin's
- * picker. Each passes `requireHelpdeskRadar` today, not merely has a row.
+ * picker. Each passes `requireEnrolledRadar` today, not merely has a row.
  */
 export async function listHelpdeskRadars(
   actor: IntegrationActor,
@@ -322,7 +322,7 @@ export async function listHelpdeskRadars(
   const radars: HelpdeskRadarDto[] = [];
   for (const enrolment of enrolments) {
     try {
-      const { access } = await requireHelpdeskRadar(enrolment.radarId, actor);
+      const { access } = await requireEnrolledRadar(enrolment.radarId, actor);
       radars.push({
         id: access.radar.id,
         name: access.radar.name,
@@ -356,7 +356,7 @@ export async function listHelpdeskRequests(
   scope: string,
   query: ListHelpdeskRequestsQuery,
 ): Promise<{ items: HelpdeskRequestSummaryDto[]; nextCursor: string | null }> {
-  const helpdesk = await requireHelpdeskRadar(radarId, actor);
+  const helpdesk = await requireEnrolledRadar(radarId, actor);
   const radar = helpdesk.access.radar;
   const limit = query.limit ?? HELPDESK_LIMITS.listPage;
   const clauses: SQL[] = [
@@ -476,7 +476,7 @@ export async function createHelpdeskRequest(
   input: CreateHelpdeskRequestInput,
   idempotencyKey: string | null,
 ): Promise<HelpdeskRequestDto> {
-  const helpdesk = await requireHelpdeskRadar(radarId, actor);
+  const helpdesk = await requireEnrolledRadar(radarId, actor);
   assertRequesterInScope(input.requester, scope);
   const hash = requestHash(`POST /radars/${radarId}/requests`, input);
   if (idempotencyKey) {
@@ -499,7 +499,7 @@ export async function createHelpdeskRequest(
           // key-share locked the radar: a template switch or an unenrolment
           // that committed since the first check refuses this write, and this
           // is still before COMMIT, so nothing is left behind.
-          await requireHelpdeskRadar(radarId, actor, tx);
+          await requireEnrolledRadar(radarId, actor, tx);
           await tx.insert(schema.helpdeskRequests).values({
             blipId: id,
             integrationId: actor.integrationId,
@@ -581,7 +581,7 @@ export async function createHelpdeskReply(
       // Moved or deleted since the read: refuse rather than reply into a
       // radar the decision was not made against.
       if (!blip || blip.radarId !== found.blip.radarId) throw notFound(REQUEST_NOT_FOUND);
-      const helpdesk = await requireHelpdeskRadar(blip.radarId, actor, tx);
+      const helpdesk = await requireEnrolledRadar(blip.radarId, actor, tx);
       const [comment] = await tx
         .insert(schema.blipComments)
         .values({

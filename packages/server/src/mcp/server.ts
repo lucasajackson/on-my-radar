@@ -103,7 +103,7 @@ import {
 import { writeAsAgent } from '../services/agents.js';
 import { linkCharter } from '../services/charter-links.js';
 import { diffCharter, listCharterVersions, restoreCharter } from '../services/charter-versions.js';
-import { clientFacingRadarIds } from '../services/helpdesk-projection.js';
+import { clientFacingRadarIds } from '../services/client-facing.js';
 import { getIntegration, listIntegrations, unenrolRadar } from '../services/integrations.js';
 import {
   listIntegrationDeliveries,
@@ -381,7 +381,7 @@ export function buildMcpServer(principal: Actor): McpServer {
       inputSchema: {
         includeArchived: z.boolean().optional().describe('Include archived radars (default false)'),
         template: z
-          .enum(RADAR_TEMPLATE_IDS as [string, ...string[]])
+          .enum([...RADAR_TEMPLATE_IDS] as [string, ...string[]])
           .optional()
           .describe(
             'Only radars on this template, across every array — e.g. "helpdesk" lists every client helpdesk',

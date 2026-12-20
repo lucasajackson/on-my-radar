@@ -16,7 +16,7 @@ import { createRadar, setVisibility } from './radars.js';
 import { getBlip, updateBlip, createBlip } from './blips.js';
 import { bodySha256, createComment, releaseComment } from './comments.js';
 import { requireGuestSupportQueue, requireRadar, requireScope } from './access.js';
-import { fenceClientSupplied } from './helpdesk-projection.js';
+import { fenceClientSupplied } from './client-facing.js';
 import {
   guestSecretHash,
   startGuestSupport,

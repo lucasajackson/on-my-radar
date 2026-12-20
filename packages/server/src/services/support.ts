@@ -14,7 +14,7 @@ import { getDb, schema, type Db } from '../db/client.js';
 import { ApiError, conflict, forbidden, notFound, type Actor } from '../http.js';
 import { requireNativeSupport } from './access.js';
 import { createBlip } from './blips.js';
-import { clientStatusOf, shownAtSql } from './helpdesk-projection.js';
+import { clientStatusOf, shownAtSql } from './client-facing.js';
 import { recordAudit } from './audit.js';
 import { enqueueNotificationEvent } from './notifications.js';
 import { enqueueSubscriptionEvent, kickSubscriptionDeliveries } from './subscriptions.js';

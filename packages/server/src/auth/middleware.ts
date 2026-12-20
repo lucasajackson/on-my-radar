@@ -41,7 +41,7 @@ import {
   readSessionCookie,
   revokeSession,
 } from './session.js';
-import { hasHook, hookRefusal } from '../extensions/registry.js';
+import { hasHook, hookRefusal, slots } from '../extensions/registry.js';
 import { logger } from '../logger.js';
 import { admitOnOpenSignup } from './accounts.js';
 import { resolveBearerToken } from './bearer.js';
@@ -59,7 +59,27 @@ import { resolveIntegrationToken } from './integration.js';
  */
 export const HELPDESK_PREFIX = `${API_V1}/helpdesk`;
 export function isHelpdeskPath(path: string): boolean {
-  return path === HELPDESK_PREFIX || path.startsWith(`${HELPDESK_PREFIX}/`);
+  return underPrefix(path, HELPDESK_PREFIX);
+}
+
+const underPrefix = (path: string, prefix: string) =>
+  path === prefix || path.startsWith(`${prefix}/`);
+
+/**
+ * Whether an `omr_int_` credential resolves here: the core's helpdesk routes, and any extension
+ * route that declares `credential: 'integration'` (`ExtensionRoute`), at the paths it mounts.
+ */
+function integrationCredentialAccepted(path: string): boolean {
+  if (isHelpdeskPath(path)) return true;
+  return slots('routes').some(({ value }) =>
+    value.some(
+      (route) =>
+        route.credential === 'integration' &&
+        (route.root ? [route.path] : [`/api${route.path}`, `${API_V1}${route.path}`]).some(
+          (prefix) => underPrefix(path, prefix),
+        ),
+    ),
+  );
 }
 
 /** The origins whose pages are allowed to authenticate with the session cookie. */
@@ -148,7 +168,7 @@ export const attachActor = (): MiddlewareHandler<AppEnv> => async (c, next) => {
       }
 
       if (token.startsWith(INTEGRATION_TOKEN_PREFIX)) {
-        if (isHelpdeskPath(c.req.path)) {
+        if (integrationCredentialAccepted(c.req.path)) {
           const integration = await resolveIntegrationToken(token);
           if (integration) {
             c.set('authVia', 'bearer');
@@ -157,7 +177,7 @@ export const attachActor = (): MiddlewareHandler<AppEnv> => async (c, next) => {
               kind: 'integration',
               integrationId: integration.integrationId,
               // Never the owner's full reach: the client side of a radar is
-              // reading and replying, and `requireHelpdeskRadar` asks for no more.
+              // reading and replying, and `requireEnrolledRadar` asks for no more.
               ceiling: 'editor',
             });
           }

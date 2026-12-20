@@ -1,7 +1,7 @@
 /**
  * The client portal's REST surface, `/api/v1/helpdesk` (`docs/HELPDESK.md` §5).
  *
- * Thin: every rule is in `services/helpdesk.ts` and `requireHelpdeskRadar`.
+ * Thin: every rule is in `services/helpdesk.ts` and `requireEnrolledRadar`.
  * Mounted under `/api/v1` only, and the only routes an `omr_int_` credential
  * resolves on (`auth/middleware.ts`). Not on MCP: its one caller class is
  * refused there, so this is the one deliberate single-transport surface.

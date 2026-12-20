@@ -10,7 +10,6 @@ import {
   dropBoxTemplateLabels,
   isDropBoxTemplate,
   isClientFacingTemplate,
-  RADAR_TEMPLATES,
   CASCADE_GRANTS,
   isRadarAccent,
   isRadarGlyph,
@@ -24,6 +23,7 @@ import {
   normalizeEmail,
   normalizeTags,
   statusesFor,
+  templateFor,
   validateLanes,
   type CreateRadarInput,
   type AccessSource,
@@ -655,7 +655,7 @@ async function resolveTemplateConfigInput(
  */
 function assertClientFacingFits(radar: RadarRow, template: string, config: TemplateConfig): void {
   if (!isClientFacingTemplate(template)) return;
-  const label = RADAR_TEMPLATES[template as keyof typeof RADAR_TEMPLATES].label;
+  const label = templateFor(template).label;
   if (radar.kind === 'smart') throw badRequest(smartIsNeverClientFacing(label));
   if (radar.visibility === 'public') {
     throw badRequest(
@@ -899,11 +899,7 @@ export async function createSmartRadar(
 ): Promise<RadarDto> {
   await requireScope(actor, 'write', 'create a smart radar');
   if (input.template && isClientFacingTemplate(input.template)) {
-    throw badRequest(
-      smartIsNeverClientFacing(
-        RADAR_TEMPLATES[input.template as keyof typeof RADAR_TEMPLATES].label,
-      ),
-    );
+    throw badRequest(smartIsNeverClientFacing(templateFor(input.template).label));
   }
   const filter = normalizeFilter(input.filter);
   // A smart radar is never in a topic — see `assertRadarMayJoinTopic`. Refused
@@ -1146,7 +1142,16 @@ async function assertTemplateUnlocked(
   radar: RadarRow,
   next: string | undefined,
 ): Promise<void> {
-  if (radar.template !== 'architecture' || next === undefined || next === radar.template) return;
+  if (next === undefined || next === radar.template) return;
+  // A template this build does not register (its extension is gone) cannot be shown, so what the
+  // radar holds cannot be judged either: refuse rather than quietly turn it into something else.
+  if (!isRadarTemplate(radar.template))
+    throw new ApiError(
+      409,
+      'template_unregistered',
+      `This radar's "${radar.template}" template is not available in this build, so its template cannot be changed.`,
+    );
+  if (radar.template !== 'architecture') return;
   const { rows } = await db.execute<{ locked: boolean }>(
     sql`SELECT EXISTS (SELECT 1 FROM blip_elements WHERE radar_id = ${radar.id})
         OR EXISTS (SELECT 1 FROM blip_relations WHERE radar_id = ${radar.id})

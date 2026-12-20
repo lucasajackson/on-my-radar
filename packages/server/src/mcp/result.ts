@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { ErrorCode, McpError, type CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { ApiError } from '../http.js';
-import { fenceClientSupplied } from '../services/helpdesk-projection.js';
+import { fenceClientSupplied } from '../services/client-facing.js';
 import { errorMessage, isDatabaseBusy, isMalformedId } from '../errors.js';
 import { logger } from '../logger.js';
 import { observeMcpTool } from '../metrics.js';
@@ -49,7 +49,7 @@ export function fail(message: string) {
  */
 export async function guard<T>(tool: string, fn: () => T | Promise<T>) {
   // Every tool's result, so the T3 fence on a client's words is a property of
-  // the transport, not something each tool must remember (helpdesk-projection).
+  // the transport, not something each tool must remember (client-facing).
   return guardResult(tool, async () => ok(fenceClientSupplied(await fn())));
 }
 

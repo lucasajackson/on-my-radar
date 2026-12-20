@@ -19,7 +19,7 @@ The single authorization function and what feeds it: radar and topic membership,
 - `assertHumanDecision` passes only for `actor.kind === 'user'` and is called from about 65 sites across the services; the rule is on the shared service path, not the tool router (`services/agent-boundary.test.ts`).
 - An invite token carries navigation only: `base64url(JSON).HMAC` in its own HMAC domain. The waitlist bypass is derived live from a currently active admin inviter at the moment an initial state is decided; an agent cannot invite an address with no account (`services/invites.ts`, `invites.test.ts`).
 - `recordAudit` never fails the caller: a failure is logged and the record lost, and inside a transaction it uses a savepoint (`services/audit.ts`).
-- `Actor.kind` is one of `user`, `agent`, `webhook`, `integration` or `guest`; integration and guest actors are refused by `getRadarAccess` and reach only their own doors (`requireHelpdeskRadar` for integrations and `requireGuestSupportQueue` for guests; native support, `requireNativeSupport`, is for signed-in `user` actors).
+- `Actor.kind` is one of `user`, `agent`, `webhook`, `integration` or `guest`; integration and guest actors are refused by `getRadarAccess` and reach only their own doors (`requireEnrolledRadar` for integrations and `requireGuestSupportQueue` for guests; native support, `requireNativeSupport`, is for signed-in `user` actors).
 
 ## 2. Owned data
 

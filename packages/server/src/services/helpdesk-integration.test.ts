@@ -51,10 +51,10 @@ import { attachActor } from '../auth/middleware.js';
 import { ApiError, liveActor, requireActor, type Actor, type AppEnv } from '../http.js';
 import { mcpRoutes } from '../routes/mcp.js';
 import { buildMcpServer } from '../mcp/server.js';
-import { requireHelpdeskRadar, requireRadar } from './access.js';
+import { requireEnrolledRadar, requireRadar } from './access.js';
 import { createBlip, getBlip, updateBlip } from './blips.js';
 import { bodySha256, createComment, listComments, releaseComment } from './comments.js';
-import { clientHtml, fenceClientField, fenceClientText } from './helpdesk-projection.js';
+import { clientHtml, fenceClientField, fenceClientText } from './client-facing.js';
 import { requesterScope, validIdempotencyKey } from './helpdesk.js';
 import {
   createIntegration,
@@ -1320,7 +1320,7 @@ describe.skipIf(!hasDatabase)('the helpdesk integration (real postgres)', () => 
       integrationId: integration.id,
       ceiling: 'editor',
     };
-    expect((await requireHelpdeskRadar(radar, actor)).enrolment.externalRef).toBe('site-e2e');
+    expect((await requireEnrolledRadar(radar, actor)).enrolment.externalRef).toBe('site-e2e');
   });
   /* ------------------ the fences behind the first fence ---------------------- */
   // Each of these is defence in depth: unreachable while the fence in front of
@@ -1390,18 +1390,18 @@ describe.skipIf(!hasDatabase)('the helpdesk integration (real postgres)', () => 
     expect(mcpRes.status).toBe(401);
   });
 
-  it('requireHelpdeskRadar refuses a forged actor, a narrower ceiling and a revoked integration on its own', async () => {
+  it('requireEnrolledRadar refuses a forged actor, a narrower ceiling and a revoked integration on its own', async () => {
     // Andrea can write to this helpdesk, so only "the actor is the
     // integration's owner" stands between her and Lucas's credential.
     const shared = await newHelpdesk('Helpdesk · Forged');
     await enrol(shared);
     await shareRadar(lucas, shared, andrea.user.email, 'editor');
     const forged: Actor = { ...integrationActor(), user: andrea.user };
-    expect((await refusal(requireHelpdeskRadar(shared, forged))).status).toBe(404);
+    expect((await refusal(requireEnrolledRadar(shared, forged))).status).toBe(404);
     // A credential with less than write on the radar reaches nothing.
     const narrow: Actor = { ...integrationActor(), ceiling: 'viewer' };
-    expect((await refusal(requireHelpdeskRadar(shared, narrow))).status).toBe(404);
-    await requireHelpdeskRadar(shared, integrationActor());
+    expect((await refusal(requireEnrolledRadar(shared, narrow))).status).toBe(404);
+    await requireEnrolledRadar(shared, integrationActor());
     const minted = await createIntegration(lucas, { name: 'revoked door' });
     const radar = await newHelpdesk('Helpdesk · Revoked door');
     await enrolRadar(lucas, minted.id, { radarId: radar });
@@ -1410,10 +1410,10 @@ describe.skipIf(!hasDatabase)('the helpdesk integration (real postgres)', () => 
       sql`UPDATE integrations SET revoked_at = now() WHERE id = ${minted.id}::uuid`,
     );
     const actor: Actor = { ...integrationActor(), integrationId: minted.id };
-    expect((await refusal(requireHelpdeskRadar(radar, actor))).status).toBe(404);
+    expect((await refusal(requireEnrolledRadar(radar, actor))).status).toBe(404);
   });
 
-  it('requireHelpdeskRadar refuses a smart radar even with a helpdesk template and a live row', async () => {
+  it('requireEnrolledRadar refuses a smart radar even with a helpdesk template and a live row', async () => {
     const smart = await createSmartRadar(lucas, { name: 'Smart · Raw', filter: { tags: ['x'] } });
     await getDb().execute(
       sql`UPDATE radars SET template = 'helpdesk' WHERE id = ${smart.id}::uuid`,
@@ -1421,11 +1421,11 @@ describe.skipIf(!hasDatabase)('the helpdesk integration (real postgres)', () => 
     await getDb()
       .insert(schema.integrationRadars)
       .values({ integrationId: integration.id, radarId: smart.id });
-    expect((await refusal(requireHelpdeskRadar(smart.id, integrationActor()))).status).toBe(404);
+    expect((await refusal(requireEnrolledRadar(smart.id, integrationActor()))).status).toBe(404);
   });
 
   it('createBlip refuses helpdesk proof for a different radar', async () => {
-    const proof = await requireHelpdeskRadar(helpdeskId, integrationActor());
+    const proof = await requireEnrolledRadar(helpdeskId, integrationActor());
     const other = await newHelpdesk('Helpdesk · Mismatch');
     const refused = await refusal(
       createBlip(integrationActor(), other, { body: 'x' }, { helpdesk: proof }),

@@ -13,7 +13,7 @@
  */
 import { PAGE_02, PAGE_03 } from '../../server/src/__fixtures__/acme-architecture.js';
 import {
-  RADAR_TEMPLATE_IDS,
+  RADAR_TEMPLATES,
   type RadarAccent,
   type RadarGlyph,
   type RadarTemplate,
@@ -335,7 +335,7 @@ export async function seed(base: string): Promise<Seeded> {
 
   /* -- one radar per template, plus its blips ----------------------------- */
 
-  for (const template of RADAR_TEMPLATE_IDS) {
+  for (const template of Object.keys(RADAR_TEMPLATES) as RadarTemplate[]) {
     const spec = RADARS[template];
     const { radar } = await owner.post<{ radar: RadarRow }>('/api/radars', {
       name: spec.name,

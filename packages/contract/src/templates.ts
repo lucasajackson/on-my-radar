@@ -832,20 +832,82 @@ export const RADAR_TEMPLATES = {
 } as const satisfies Record<string, RadarTemplateDef>;
 
 export type RadarTemplate = keyof typeof RADAR_TEMPLATES;
-export const RADAR_TEMPLATE_IDS = Object.keys(RADAR_TEMPLATES) as RadarTemplate[];
 
+/* ------------------- templates a build registers at boot ------------------ */
+
+/**
+ * Templates a build that is not the open core adds (`ServerExtension.templates`, and the UI
+ * entry of the same build). Add-only: a core id can never be replaced. Registered once, before
+ * anything is served or rendered, then sealed — so every reader sees one set for the life of
+ * the process. With nothing registered the registry below is the core's own, exactly.
+ */
+let registered: Readonly<Record<string, RadarTemplateDef>> = {};
+let sealed = false;
+
+/** The definition behind an id, core or registered; undefined for any other id. */
+function definitionOf(id: unknown): RadarTemplateDef | undefined {
+  if (isOwnKey(RADAR_TEMPLATES, id)) return RADAR_TEMPLATES[id];
+  return isOwnKey(registered, id) ? registered[id] : undefined;
+}
+
+/**
+ * The id lists below are derived from the registry, and stay *live*: `refreshTemplateIds` refills
+ * them in place when the registered set changes, so a list a module imported earlier is never
+ * stale. Typed `readonly string[]` because a registered id is not a key of `RADAR_TEMPLATES`.
+ */
+const idLists = {
+  all: [] as string[],
+  archiving: [] as string[],
+  dropBox: [] as string[],
+  clientFacing: [] as string[],
+};
+export const RADAR_TEMPLATE_IDS: readonly string[] = idLists.all;
 /**
  * The templates whose blips age out, derived rather than listed — the server
  * builds its SQL predicate straight from this, so the registry stays the one
  * place the question is answered. Same argument as `DROP_BOX_TEMPLATE_IDS`.
  */
-export const ARCHIVING_TEMPLATE_IDS: readonly RadarTemplate[] = (
-  Object.keys(RADAR_TEMPLATES) as RadarTemplate[]
-).filter((id) => archivesFor(id));
+export const ARCHIVING_TEMPLATE_IDS: readonly string[] = idLists.archiving;
 export const DEFAULT_RADAR_TEMPLATE: RadarTemplate = 'stream';
 
-export function isRadarTemplate(value: unknown): value is RadarTemplate {
-  return isOwnKey(RADAR_TEMPLATES, value);
+function refreshTemplateIds(): void {
+  const ids = [...Object.keys(RADAR_TEMPLATES), ...Object.keys(registered)];
+  const pick = (keep: (def: RadarTemplateDef) => boolean) =>
+    ids.filter((id) => keep(definitionOf(id) as RadarTemplateDef));
+  idLists.all.splice(0, Infinity, ...ids);
+  idLists.archiving.splice(0, Infinity, ...pick((def) => def.archives === true));
+  idLists.dropBox.splice(0, Infinity, ...pick((def) => def.inbox));
+  idLists.clientFacing.splice(0, Infinity, ...pick((def) => def.clientFacing === true));
+}
+
+/**
+ * Set the templates a build adds. Refuses once sealed, and refuses a core id. Calling it again
+ * (before sealing) replaces the set rather than adding to it, so `installExtensions` can be
+ * re-run by tests.
+ */
+export function registerRadarTemplates(defs: Readonly<Record<string, RadarTemplateDef>>): void {
+  if (sealed) throw new Error('Radar templates must be registered before the app starts');
+  for (const id of Object.keys(defs))
+    if (isOwnKey(RADAR_TEMPLATES, id))
+      throw new Error(`Cannot register radar template "${id}": it is a core template`);
+  registered = Object.freeze({ ...defs });
+  refreshTemplateIds();
+}
+
+/** Called once at boot, after registering: no template can be added afterwards. */
+export function sealRadarTemplates(): void {
+  sealed = true;
+}
+
+/** For tests only. */
+export function resetRadarTemplatesForTesting(): void {
+  registered = {};
+  sealed = false;
+  refreshTemplateIds();
+}
+
+export function isRadarTemplate(value: unknown): boolean {
+  return definitionOf(value) !== undefined;
 }
 
 /* ------------------------------- the drop box ----------------------------- */
@@ -858,9 +920,7 @@ export function isRadarTemplate(value: unknown): value is RadarTemplate {
  * template. Adding an inbox-capable template changes both surfaces and touches
  * neither.
  */
-export const DROP_BOX_TEMPLATE_IDS: readonly RadarTemplate[] = RADAR_TEMPLATE_IDS.filter(
-  (id) => RADAR_TEMPLATES[id].inbox,
-);
+export const DROP_BOX_TEMPLATE_IDS: readonly string[] = idLists.dropBox;
 
 /**
  * What a freshly provisioned drop box is.
@@ -884,12 +944,12 @@ export const DEFAULT_DROP_BOX_TEMPLATE: RadarTemplate = 'stream';
  * refuse it.
  */
 export function isDropBoxTemplate(id: string | null | undefined): boolean {
-  return isRadarTemplate(id) && RADAR_TEMPLATES[id].inbox;
+  return definitionOf(id)?.inbox === true;
 }
 
 /** "Stream or Kanban" — for the sentence a refusal hands back. Registry-derived. */
 export function dropBoxTemplateLabels(): string {
-  const labels = DROP_BOX_TEMPLATE_IDS.map((id) => RADAR_TEMPLATES[id].label);
+  const labels = DROP_BOX_TEMPLATE_IDS.map((id) => templateFor(id).label);
   return listWithOr(labels);
 }
 
@@ -913,7 +973,7 @@ export function templateFor(
   id: string | null | undefined,
   config?: TemplateConfig | null,
 ): RadarTemplateDef {
-  const base = isRadarTemplate(id) ? RADAR_TEMPLATES[id] : RADAR_TEMPLATES[DEFAULT_RADAR_TEMPLATE];
+  const base = definitionOf(id) ?? RADAR_TEMPLATES[DEFAULT_RADAR_TEMPLATE];
   const lanes = config?.lanes;
   if (
     !lanes?.length ||
@@ -1029,13 +1089,13 @@ export function archivesFor(templateId: string | null | undefined): boolean {
  * all, and degrades to the stream for rendering.
  */
 export function isClientFacingTemplate(id: string | null | undefined): boolean {
-  return isRadarTemplate(id) && (RADAR_TEMPLATES[id] as RadarTemplateDef).clientFacing === true;
+  return definitionOf(id)?.clientFacing === true;
 }
 
 /** The client-facing templates, derived rather than listed. */
-export const CLIENT_FACING_TEMPLATE_IDS: readonly RadarTemplate[] = RADAR_TEMPLATE_IDS.filter(
-  (id) => isClientFacingTemplate(id),
-);
+export const CLIENT_FACING_TEMPLATE_IDS: readonly string[] = idLists.clientFacing;
+
+refreshTemplateIds();
 
 /** Whether a card on this template can be assigned and claimed. Unknown ids read as the stream. */
 export function assignableFor(templateId: string | null | undefined): boolean {

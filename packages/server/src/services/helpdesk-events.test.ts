@@ -43,7 +43,7 @@ import { ApiError, type Actor } from '../http.js';
 import { buildMcpServer } from '../mcp/server.js';
 import { updateBlip, deleteBlip } from './blips.js';
 import { bodySha256, createComment, deleteComment, releaseComment } from './comments.js';
-import { clientStatusOf } from './helpdesk-projection.js';
+import { clientStatusOf } from './client-facing.js';
 import {
   drainIntegrationDeliveries,
   listIntegrationDeliveries,

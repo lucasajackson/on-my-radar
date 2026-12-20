@@ -39,13 +39,11 @@
 import { BLIP_STATES, type BlipState } from './domain.js';
 import {
   CLIENT_FACING_TEMPLATE_IDS,
-  RADAR_TEMPLATES,
   RADAR_TEMPLATE_IDS,
   isClientFacingTemplate,
   statusesFor,
   templateFor,
   type BlipStatusDef,
-  type RadarTemplate,
 } from './templates.js';
 import { listWithOr } from './prose.js';
 import { CLIENT_STATUSES, isClientStatus } from './helpdesk.js';
@@ -118,7 +116,7 @@ export function acceptsCustomLanes(templateId: string | null | undefined): boole
 }
 
 /** The templates a custom lane set may be written against. Registry-derived. */
-export const LANE_CUSTOMISABLE_TEMPLATE_IDS: readonly RadarTemplate[] =
+export const laneCustomisableTemplateIds = (): string[] =>
   RADAR_TEMPLATE_IDS.filter(acceptsCustomLanes);
 
 /**
@@ -272,7 +270,7 @@ export function validateLanes(
 
 /** "Kanban, Reading list, Decision log or Discussion" — for a refusal sentence. */
 export function laneCustomisableLabels(): string {
-  const labels = LANE_CUSTOMISABLE_TEMPLATE_IDS.map((id) => templateFor(id).label);
+  const labels = laneCustomisableTemplateIds().map((id) => templateFor(id).label);
   return listWithOr(labels);
 }
 
@@ -345,5 +343,5 @@ export function laneGuide(): {
 
 /** "Helpdesk" — for a refusal sentence. Registry-derived. */
 export function clientFacingLabels(): string {
-  return listWithOr(CLIENT_FACING_TEMPLATE_IDS.map((id) => RADAR_TEMPLATES[id].label));
+  return listWithOr(CLIENT_FACING_TEMPLATE_IDS.map((id) => templateFor(id).label));
 }

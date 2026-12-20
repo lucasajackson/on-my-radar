@@ -4,6 +4,7 @@
  * (`index.ts`) starts it with no extensions; another build passes its own.
  */
 import { serve } from '@hono/node-server';
+import { sealRadarTemplates } from '@onmyradar/contract';
 import { createApp } from './app.js';
 import { closeDb, pingDb, poolStatus } from './db/client.js';
 import { runMigrations } from './db/migrate.js';
@@ -29,6 +30,8 @@ export async function startServer(extensions: readonly ServerExtension[]): Promi
   const config = loadEnv();
   reportTokenErrors(config, logger);
   installExtensions(extensions);
+  // The templates an extension added are final from here: nothing registers one later.
+  sealRadarTemplates();
   // A route or tool that clashes with the core stops the boot here, before anything is served.
   if (extensions.length > 0) await verifyExtensions();
 

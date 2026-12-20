@@ -451,7 +451,7 @@ export function parseSearchQuery(input: string, now: Date = new Date()): ParsedS
           // topics (every helpdesk, say), which is what a cross-project view
           // needs and what a hand-kept radar list would drift from.
           const lowered = value.toLowerCase();
-          if (!(RADAR_TEMPLATE_IDS as readonly string[]).includes(lowered)) {
+          if (!RADAR_TEMPLATE_IDS.includes(lowered)) {
             problems.push({
               raw: token.raw,
               message: `template:${value} is not a radar template. Try ${listWithOr(RADAR_TEMPLATE_IDS)}.`,

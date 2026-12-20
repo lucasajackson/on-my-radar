@@ -32,7 +32,7 @@ import {
 describe('the registry', () => {
   it('declares every template with a usable default lane', () => {
     for (const id of RADAR_TEMPLATE_IDS) {
-      const template = RADAR_TEMPLATES[id];
+      const template = templateFor(id);
       if (template.statuses.length === 0) {
         expect(template.defaultStatus).toBeNull();
       } else {
@@ -81,7 +81,7 @@ describe('the axes a template is differentiated by', () => {
 
   it('only offers a lane filter to a template that has lanes to filter by', () => {
     for (const id of RADAR_TEMPLATE_IDS) {
-      if (RADAR_TEMPLATES[id].laneFilter) {
+      if (templateFor(id).laneFilter) {
         expect(statusesFor(id).length).toBeGreaterThan(0);
       }
     }
@@ -91,8 +91,8 @@ describe('the axes a template is differentiated by', () => {
     // Two controls for one axis is the "says it twice" failure the title rule
     // exists to avoid, one layer out.
     for (const id of RADAR_TEMPLATE_IDS) {
-      if (RADAR_TEMPLATES[id].layout === 'board') {
-        expect(RADAR_TEMPLATES[id].laneFilter).toBe(false);
+      if (templateFor(id).layout === 'board') {
+        expect(templateFor(id).laneFilter).toBe(false);
       }
     }
   });
@@ -240,7 +240,7 @@ describe('the axes a template is differentiated by', () => {
     expect(photosFor('helpdesk')).toBe('thumb');
     // Everything else attaches a picture to a thought, and leaves it inline.
     for (const id of RADAR_TEMPLATE_IDS) {
-      if (id === 'microblog' || RADAR_TEMPLATES[id].layout === 'board') continue;
+      if (id === 'microblog' || templateFor(id).layout === 'board') continue;
       expect(photosFor(id)).toBe('inline');
     }
   });

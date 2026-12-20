@@ -14,8 +14,8 @@ import type { Actor } from '../http.js';
 import { createRadar, shareRadar, setVisibility } from './radars.js';
 import { createBlip, updateBlip } from './blips.js';
 import { bodySha256, createComment, releaseComment } from './comments.js';
-import { requireHelpdeskRadar, requireRadar } from './access.js';
-import { fenceClientSupplied, requestMarkings } from './helpdesk-projection.js';
+import { requireEnrolledRadar, requireRadar } from './access.js';
+import { fenceClientSupplied, requestMarkings } from './client-facing.js';
 import { createSupport, getSupport, listSupport, replySupport } from './support.js';
 import type * as Outbox from './outbox.js';
 vi.mock('./outbox.js', async (original) => ({
@@ -144,7 +144,7 @@ describe.skipIf(!process.env['DATABASE_URL'])('native support (isolated PostgreS
     expect((await wire(pending, '', undefined, '/api/radars')).status).toBe(403);
     expect((await wire(pending, '/session', undefined, '/api/auth')).status).toBe(200);
     await expect(requireRadar(radarId, pending)).rejects.toMatchObject({ status: 404 });
-    await expect(requireHelpdeskRadar(radarId, pending)).rejects.toMatchObject({ status: 404 });
+    await expect(requireEnrolledRadar(radarId, pending)).rejects.toMatchObject({ status: 404 });
   });
   it('refuses bearers, suspended/deleted/expired sessions, and stale admin queue configuration', async () => {
     await expect(listSupport({ ...customer, kind: 'agent' })).rejects.toMatchObject({

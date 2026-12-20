@@ -35,8 +35,8 @@ import {
   DEFAULT_DROP_BOX_TEMPLATE,
   DROP_BOX_TEMPLATE_IDS,
   isDropBoxTemplate,
-  RADAR_TEMPLATES,
   RADAR_TEMPLATE_IDS,
+  templateFor,
 } from '@onmyradar/contract';
 import { closeDb, getDb, schema } from '../db/client.js';
 import { runMigrations } from '../db/migrate.js';
@@ -189,8 +189,8 @@ describe.skipIf(!hasDatabase)('the drop box is a stream or a board (real postgre
 
   // Generated from the registry so a template added later lands in the right
   // half of this suite without anybody editing it.
-  const allowed = RADAR_TEMPLATE_IDS.filter((id) => RADAR_TEMPLATES[id].inbox);
-  const refused = RADAR_TEMPLATE_IDS.filter((id) => !RADAR_TEMPLATES[id].inbox);
+  const allowed = RADAR_TEMPLATE_IDS.filter((id) => templateFor(id).inbox);
+  const refused = RADAR_TEMPLATE_IDS.filter((id) => !templateFor(id).inbox);
 
   it('the registry splits the templates into two non-empty halves', () => {
     // A guard on the generated cases below: if either half emptied, the loops
@@ -257,7 +257,7 @@ describe.skipIf(!hasDatabase)('the drop box is a stream or a board (real postgre
 
 describe('the registry decides, not a pair of ids', () => {
   it('every allowed template declares itself an inbox', () => {
-    for (const id of DROP_BOX_TEMPLATE_IDS) expect(RADAR_TEMPLATES[id].inbox).toBe(true);
+    for (const id of DROP_BOX_TEMPLATE_IDS) expect(templateFor(id).inbox).toBe(true);
   });
 
   it('an unknown template id is refused, where rendering would degrade it', () => {

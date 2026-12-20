@@ -33,7 +33,7 @@ import {
   readableTopicQuery,
   reachableAgentQuery,
   requireGuestSupportQueue,
-  requireHelpdeskRadar,
+  requireEnrolledRadar,
   requireRadar,
   requireTopic,
   topicReaders,
@@ -465,14 +465,14 @@ describe.skipIf(!hasDatabase)('the organization term (real postgres)', () => {
       integrationId: integration.id,
       ceiling: 'editor',
     };
-    expect(await refusal(() => requireHelpdeskRadar(radar, actor))).toBe('ok');
+    expect(await refusal(() => requireEnrolledRadar(radar, actor))).toBe('ok');
     await db()
       .update(schema.memberships)
       .set({ deactivatedAt: new Date() })
       .where(
         and(eq(schema.memberships.orgId, team), eq(schema.memberships.userId, operator.user.id)),
       );
-    expect(await refusal(() => requireHelpdeskRadar(radar, actor))).toBe(404);
+    expect(await refusal(() => requireEnrolledRadar(radar, actor))).toBe(404);
   });
 
   it('the support queue stops taking captures once its owner has left the org it lives in', async () => {

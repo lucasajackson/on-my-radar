@@ -4536,7 +4536,7 @@ The W&W portal reaches a helpdesk through its own credential family, `omr_int_`
   small ceiling. Behind that, `getRadarAccess` (so `requireRadar`),
   `requireScope`, `requireActor`, `liveActor` and the `/mcp` route each refuse
   `kind: 'integration'`. A service written later refuses the portal by default.
-- **One door, an intersection.** `requireHelpdeskRadar` takes the owner's own
+- **One door, an intersection.** `requireEnrolledRadar` takes the owner's own
   access clamped to `editor`, then requires a live enrolment, an unrevoked
   integration, the actor being its owner, the radar still theirs, a
   client-facing standard private radar, and write access. Every miss is a 404.
@@ -4561,7 +4561,7 @@ The W&W portal reaches a helpdesk through its own credential family, `omr_int_`
   `clientStatus` from the closed map, and `client` comments only, staff replies
   signed with the integration's display name and timed by their release. The
   ball-in-court clock and last reply are computed from the thread
-  (`helpdesk-projection.ts`), for the portal and for the card alike.
+  (`client-facing.ts`), for the portal and for the card alike.
 - **"Arrived from outside" is one predicate.** `isExternalDelivery(actor)` is
   true for webhooks and integrations and is the only test of the actor's kind in
   `notifications.ts` (a test counts), so a new request and a client's reply

@@ -4,7 +4,7 @@
  * that need the assembled core (route paths, MCP tool names) are made where those are built,
  * `createApp` and `buildMcpServer`, both of which run at boot.
  */
-import { RADAR_TEMPLATE_IDS } from '@onmyradar/contract';
+import { RADAR_TEMPLATES, registerRadarTemplates } from '@onmyradar/contract';
 import { CORE_ENV_KEYS, env } from '../env.js';
 import { CORE_EXPORT_TABLES } from '../services/account-export-schema.js';
 import { registerOutboxHandler } from '../services/outbox.js';
@@ -43,7 +43,7 @@ export function installExtensions(
     name: new Set<string>(),
     setting: new Set<string>(CORE_ENV_KEYS),
     tool: new Set<string>(),
-    template: new Set<string>(RADAR_TEMPLATE_IDS),
+    template: new Set<string>(Object.keys(RADAR_TEMPLATES)),
     loginMethod: new Set<string>(),
     exportTable: new Set<string>(CORE_EXPORT_TABLES),
   };
@@ -105,6 +105,9 @@ export function installExtensions(
 
   // Only once every extension is accepted does any of it take effect.
   setInstalled(list, parsed);
+  registerRadarTemplates(
+    Object.fromEntries(list.flatMap((ext) => Object.entries(ext.templates ?? {}))),
+  );
   for (const ext of list)
     for (const [kind, handler] of Object.entries(ext.outbox ?? {}))
       registerOutboxHandler(kind as `${string}:${string}`, handler);

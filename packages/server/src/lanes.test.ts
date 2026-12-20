@@ -16,7 +16,7 @@ import { describe, expect, it } from 'vitest';
 import {
   acceptsCustomLanes,
   findStatus,
-  LANE_CUSTOMISABLE_TEMPLATE_IDS,
+  laneCustomisableTemplateIds,
   LANE_LIMITS,
   laneForState,
   laneGuide,
@@ -60,8 +60,8 @@ describe('what a lane set must satisfy', () => {
   });
 
   it('names every template that can take one, from the registry', () => {
-    expect(LANE_CUSTOMISABLE_TEMPLATE_IDS.length).toBeGreaterThan(0);
-    for (const id of LANE_CUSTOMISABLE_TEMPLATE_IDS) {
+    expect(laneCustomisableTemplateIds().length).toBeGreaterThan(0);
+    for (const id of laneCustomisableTemplateIds()) {
       expect(statusesFor(id).length).toBeGreaterThan(0);
     }
   });
@@ -253,6 +253,6 @@ describe('a template whose lanes are its meaning', () => {
       statusesFor('architecture').map((l) => l.id),
     );
     expect(templateFor('architecture', config).defaultStatus).toBe('proposed');
-    expect(LANE_CUSTOMISABLE_TEMPLATE_IDS).not.toContain('architecture');
+    expect(laneCustomisableTemplateIds()).not.toContain('architecture');
   });
 });

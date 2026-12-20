@@ -17,7 +17,7 @@ The helpdesk template is the first radar a customer's request lives in. An agent
 ## Evidence
 
 - `ef935b3` and `db52b3f` (2026-10-02, merged `2c569cf`); integration credentials and the portal API followed in the same series (merged `39508f1`, `461b0f4`).
-- `packages/server/src/services/comments.ts` (`decideVisibility`, `releaseComment`), `packages/server/src/services/helpdesk-projection.ts`, `packages/server/src/services/comment-visibility.test.ts`, `packages/server/src/services/helpdesk-integration.test.ts`.
+- `packages/server/src/services/comments.ts` (`decideVisibility`, `releaseComment`), `packages/server/src/services/client-facing.ts`, `packages/server/src/services/comment-visibility.test.ts`, `packages/server/src/services/helpdesk-integration.test.ts`.
 - `docs/HELPDESK.md` is the engineer reference. It states the portal side is not built.
 
 ## Consequences

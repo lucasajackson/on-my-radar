@@ -13,7 +13,7 @@ import { getDb, schema, type Db } from '../db/client.js';
 import { conflict, notFound, tooManyRequests, type Actor } from '../http.js';
 import { requireGuestSupportQueue, assertHumanDecision } from './access.js';
 import { createBlip } from './blips.js';
-import { clientStatusOf, shownAtSql } from './helpdesk-projection.js';
+import { clientStatusOf, shownAtSql } from './client-facing.js';
 import { enqueueNotificationEvent } from './notifications.js';
 import { enqueueSubscriptionEvent, kickSubscriptionDeliveries } from './subscriptions.js';
 import { recordAudit } from './audit.js';

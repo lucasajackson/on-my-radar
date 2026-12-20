@@ -29,7 +29,7 @@ import {
   type BlipState,
 } from './domain.js';
 import { AMEND_LIMITS, CHARTER_LIMITS, withProblem } from './amend.js';
-import { RADAR_TEMPLATE_IDS } from './templates.js';
+import { isRadarTemplate } from './templates.js';
 import { MAX_ARCHIVE_AFTER_DAYS } from './archive.js';
 import { LANE_ID_PATTERN, LANE_LIMITS } from './lanes.js';
 import {
@@ -192,7 +192,9 @@ export const updateProfileSchema = z.object({
 
 /* ------------------------------ radars --------------------------------- */
 
-const templateIdSchema = z.enum(RADAR_TEMPLATE_IDS as [string, ...string[]]);
+// A refine, not an enum: the set a build registers at boot is read when a request is parsed, not
+// when this module is imported.
+const templateIdSchema = z.string().refine(isRadarTemplate, 'Unknown radar template');
 
 /**
  * `GET /api/radars`: archived ones on request, and optionally only one template.

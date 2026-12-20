@@ -11,7 +11,6 @@
 import {
   conversationFor,
   DROP_BOX_TEMPLATE_IDS,
-  RADAR_TEMPLATES,
   RADAR_TEMPLATE_IDS,
   templateFor,
 } from '@onmyradar/contract';
@@ -1603,7 +1602,7 @@ export async function runSweep(page: Page, outDir: string, seeded: Seeded): Prom
       .filter((el) => el.getClientRects().length > 0)
       .map((el) => (el.querySelector('.template-card-name')?.textContent ?? '').trim()),
   );
-  const expectedCards = DROP_BOX_TEMPLATE_IDS.map((id) => RADAR_TEMPLATES[id].label);
+  const expectedCards = DROP_BOX_TEMPLATE_IDS.map((id) => templateFor(id).label);
   notes.push({ what: 'drop box template cards', offered: templateCards, expected: expectedCards });
 
   check(

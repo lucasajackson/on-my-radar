@@ -57,7 +57,6 @@ import {
   acceptsCustomLanes,
   DEFAULT_ARCHIVE_AFTER_DAYS,
   DROP_BOX_TEMPLATE_IDS,
-  RADAR_TEMPLATES,
   RADAR_TEMPLATE_IDS,
   THEME_AXES,
   archiveWindowLabel,
@@ -90,6 +89,7 @@ import {
  * looks like, who reaches it, what feeds it.
  */
 import { RADAR_SETTINGS_SECTIONS, type RadarSettingsSection } from '../lib/radar-settings';
+import { uiSlots } from '../extensions';
 import { entry } from '../lib/registry';
 import { LaneEditor } from '../components/lane-editor';
 import { RadarAttachments } from '../components/radar-attachments';
@@ -170,7 +170,10 @@ export function RadarSettingsRoute() {
   const canWebhook = !isSmart;
   // A client portal reaches a Helpdesk only (HELPDESK §3.2), so the tab is
   // there exactly where connecting one is possible.
-  const sections = RADAR_SETTINGS_SECTIONS.filter((key) =>
+  const extensionTabs = uiSlots('radarSettingsTabs')
+    .flat()
+    .filter((tab) => tab.when(radar));
+  const coreSections = RADAR_SETTINGS_SECTIONS.filter((key) =>
     key === 'webhooks'
       ? canWebhook
       : key === 'sources'
@@ -179,9 +182,9 @@ export function RadarSettingsRoute() {
           ? !isSmart && isClientFacingTemplate(radar.template)
           : true,
   );
-  const active: RadarSettingsSection = sections.includes(section as RadarSettingsSection)
-    ? (section as RadarSettingsSection)
-    : 'identity';
+  const sections: string[] = [...coreSections, ...extensionTabs.map((tab) => tab.key)];
+  const active = section !== undefined && sections.includes(section) ? section : 'identity';
+  const ExtensionTab = extensionTabs.find((tab) => tab.key === active)?.component;
 
   const refetch = async () => {
     await Promise.all([
@@ -249,8 +252,10 @@ export function RadarSettingsRoute() {
                 : undefined
             }
           >
-            <span className="hidden sm:inline">{SECTION_LABELS[key]}</span>
-            <span className="sm:hidden">{SECTION_SHORT[key]}</span>
+            <span className="hidden sm:inline">{tabLabel(key, extensionTabs)}</span>
+            <span className="sm:hidden">
+              {entry(SECTION_SHORT, key) ?? tabLabel(key, extensionTabs)}
+            </span>
           </Link>
         ))}
       </nav>
@@ -281,10 +286,15 @@ export function RadarSettingsRoute() {
           {!radar.isDropBox && <WebhooksPanel radar={radar} />}
           <RadarSubscriptions key={radar.id} radarId={radar.id} />
         </div>
+      ) : ExtensionTab ? (
+        <ExtensionTab radar={radar} />
       ) : null}
     </div>
   );
 }
+
+const tabLabel = (key: string, extensionTabs: readonly { key: string; label: string }[]) =>
+  entry(SECTION_LABELS, key) ?? extensionTabs.find((tab) => tab.key === key)?.label ?? key;
 
 /* --------------------------- identity & appearance ------------------------ */
 
@@ -427,7 +437,7 @@ function RadarForm({
   };
 
   const offered = radar.isDropBox ? DROP_BOX_TEMPLATE_IDS : RADAR_TEMPLATE_IDS;
-  const current = entry(RADAR_TEMPLATES, template);
+  const current = templateFor(template);
   /*
     The lanes this radar actually draws: its own vocabulary where it has been
     given one, its template's otherwise.
@@ -491,7 +501,7 @@ function RadarForm({
               <>
                 <div className="template-grid">
                   {offered.map((key) => {
-                    const def = RADAR_TEMPLATES[key];
+                    const def = templateFor(key);
                     const active = template === key;
                     return (
                       <button
@@ -518,14 +528,14 @@ function RadarForm({
                     setChangingTemplate(false);
                   }}
                 >
-                  Keep {entry(RADAR_TEMPLATES, radar.template)?.label}
+                  Keep {templateFor(radar.template).label}
                 </button>
               </>
             ) : (
               <div className="template-summary">
                 <div className="min-w-0 flex-1">
-                  <div className="text-[14px] font-medium">{current?.label ?? template}</div>
-                  <div className="note mt-0.5">{current?.blurb}</div>
+                  <div className="text-[14px] font-medium">{current.label}</div>
+                  <div className="note mt-0.5">{current.blurb}</div>
                   {lanes.length > 0 ? (
                     <div className="instrument template-card-lanes mt-1">
                       {lanes.map((lane) => lane.label).join(' · ')}
@@ -548,7 +558,7 @@ function RadarForm({
                   ) : null}
                   {hasCustomLanes ? (
                     <button className="btn btn-ghost" onClick={() => void restoreTemplateLanes()}>
-                      Use {current?.label}'s lanes
+                      Use {current.label}'s lanes
                     </button>
                   ) : null}
                 </div>
@@ -576,7 +586,7 @@ function RadarForm({
               is exactly the special-casing bb602ab removed everywhere else. */}
           {hasGrouping(template) ||
           archivesFor(template) ||
-          entry(RADAR_TEMPLATES, template)?.layout === 'board' ? (
+          templateFor(template).layout === 'board' ? (
             <Section title="Behaviour">
               {hasGrouping(template) ? (
                 <label className="flex flex-col gap-1.5">
@@ -592,7 +602,7 @@ function RadarForm({
                   />
                 </label>
               ) : null}
-              {entry(RADAR_TEMPLATES, template)?.layout === 'board' ? (
+              {templateFor(template).layout === 'board' ? (
                 <Toggle
                   label="Start with finished lanes furled"
                   hint="Done and Abandoned open as a narrow rail, giving the working lanes the width. They stay drop targets, and one click unfurls them."
@@ -692,7 +702,7 @@ function RadarForm({
             </Section>
           ) : (
             <p className="note">
-              {current?.label} draws its own chrome — its lanes, its rails, its cards — so a paper
+              {current.label} draws its own chrome — its lanes, its rails, its cards — so a paper
               and an ink would fight it rather than dress it. Switch to a reading template to style
               this radar.
             </p>

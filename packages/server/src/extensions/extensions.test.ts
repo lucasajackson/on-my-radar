@@ -7,8 +7,20 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
+import {
+  RADAR_TEMPLATES,
+  RADAR_TEMPLATE_IDS,
+  isRadarTemplate,
+  laneGuide,
+  listRadarsQuerySchema,
+  registerRadarTemplates,
+  resetRadarTemplatesForTesting,
+  sealRadarTemplates,
+  templateFor,
+} from '@onmyradar/contract';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../app.js';
+import { CLIENT_FACING_TEMPLATE_IDS } from '@onmyradar/contract';
 import { accessPolicyFor, findOrCreateUser, signupMode } from '../auth/accounts.js';
 import { createSession } from '../auth/session.js';
 import { getDb, schema } from '../db/client.js';
@@ -18,9 +30,10 @@ import type { Actor, AppEnv, Ctx } from '../http.js';
 import { buildMcpServer } from '../mcp/server.js';
 import { accountExportPolicies } from '../services/account-export-schema.js';
 import { requireRadar } from '../services/access.js';
-import { createRadar, shareRadar } from '../services/radars.js';
+import { createRadar, shareRadar, updateRadar } from '../services/radars.js';
 import { installExtensions } from './install.js';
 import { verifyExtensions } from './verify.js';
+import { resolveIntegrationToken } from '../auth/integration.js';
 import { signInWithIdentity } from '../routes/auth.js';
 import {
   extensionMigrationDirs,
@@ -31,6 +44,17 @@ import {
   type ServerExtension,
 } from './registry.js';
 
+// The integration credential's own lookup is the thing under test only as far as "is it asked":
+// a stub actor says whether a route resolved it.
+vi.mock('../auth/integration.js', async (original) => ({
+  ...(await original<Record<string, unknown>>()),
+  resolveIntegrationToken: vi.fn(async () => ({
+    user: { id: 'owner' },
+    integrationId: 'integration',
+    presented: 'current',
+  })),
+}));
+
 process.env['SESSION_SECRET'] ??= 'test-only-session-secret-not-used-anywhere-else';
 
 const hello = () => new Hono<AppEnv>().get('/', (c) => c.json({ hello: 'extension' }));
@@ -39,7 +63,14 @@ const install = (...list: ServerExtension[]) => installExtensions(list, {});
 const ownOrigin = () => new URL(env().PUBLIC_URL).origin;
 const agent = { kind: 'agent', user: { id: 'u' }, scopes: null } as unknown as Actor;
 
-afterEach(() => installExtensions([]));
+afterEach(() => {
+  vi.mocked(resolveIntegrationToken).mockClear();
+  resetRadarTemplatesForTesting();
+  installExtensions([]);
+});
+
+/** A template an extension adds: the stream's behaviour under its own id. */
+const notes = { ...RADAR_TEMPLATES.stream, id: 'notes', label: 'Notes', clientFacing: true };
 
 describe('installing', () => {
   it('starts empty', () => {
@@ -108,6 +139,36 @@ describe('installing', () => {
     expect(extensionSettings('a')).toEqual({ HOSTED_KEY: 'k' });
   });
 
+  it('adds a template to every reader, and with none the core set is unchanged', () => {
+    const ids = [...RADAR_TEMPLATE_IDS];
+    const guide = JSON.stringify(laneGuide());
+    expect(ids).toEqual(Object.keys(RADAR_TEMPLATES));
+    install({ name: 'a', templates: { notes } });
+
+    expect(RADAR_TEMPLATE_IDS).toEqual([...ids, 'notes']);
+    expect(isRadarTemplate('notes')).toBe(true);
+    expect(templateFor('notes').label).toBe('Notes');
+    expect(listRadarsQuerySchema.safeParse({ template: 'notes' }).success).toBe(true);
+    expect(listRadarsQuerySchema.safeParse({ template: 'nope' }).success).toBe(false);
+    expect(laneGuide().templates.map((t) => t.id)).toEqual([...ids, 'notes']);
+    expect(CLIENT_FACING_TEMPLATE_IDS).toContain('notes');
+
+    installExtensions([]);
+    expect(RADAR_TEMPLATE_IDS).toEqual(ids);
+    expect(isRadarTemplate('notes')).toBe(false);
+    expect(templateFor('notes').id).toBe('stream');
+    expect(JSON.stringify(laneGuide())).toBe(guide);
+  });
+
+  it('refuses a template once the boot has sealed the set', () => {
+    expect(() => registerRadarTemplates({ notes })).not.toThrow();
+    sealRadarTemplates();
+    expect(() => registerRadarTemplates({ more: { ...notes, id: 'more' } })).toThrow(
+      /before the app starts/,
+    );
+    expect(() => install({ name: 'a', templates: { notes } })).toThrow(/before the app starts/);
+  });
+
   it('adds export tables and a migration track', () => {
     const table = { table: 'hosted_things', include: ['id'], exclude: [], reason: 'Yours' };
     install({ name: 'a', exportTables: [table], migrations: '/ext/drizzle' });
@@ -138,6 +199,43 @@ describe('routes and sign-in methods', () => {
     expect(createApp().routes.map((r) => `${r.method} ${r.path}`)).toEqual(before);
     const config = (await (await createApp().request('/api/auth/config')).json()) as object;
     expect(config).not.toHaveProperty('methods');
+  });
+
+  it('resolves an integration token only under a route that declares the credential', async () => {
+    const whoami = () =>
+      new Hono<AppEnv>().get('/', (c) => {
+        const actor = c.get('actor');
+        return actor ? c.json({ kind: actor.kind }) : c.json({ error: 'signed out' }, 401);
+      });
+    install({
+      name: 'a',
+      routes: [
+        { path: '/plain', router: whoami(), coverage: { reason: 'test' } },
+        {
+          path: '/partner',
+          router: whoami(),
+          credential: 'integration',
+          coverage: { reason: 'test' },
+        },
+      ],
+    });
+    const app = createApp();
+    const get = (path: string) =>
+      app.request(path, { headers: { authorization: 'Bearer omr_int_test-token' } });
+
+    for (const path of ['/api/plain', '/api/v1/plain', '/api/v1/radars']) {
+      expect((await get(path)).status, path).toBe(401);
+    }
+    // An exact segment match: a sibling path that merely starts the same way is outside.
+    await get('/api/v1/partner-not');
+    expect(vi.mocked(resolveIntegrationToken)).not.toHaveBeenCalled();
+
+    for (const path of ['/api/partner', '/api/v1/partner'])
+      expect(await (await get(path)).json(), path).toEqual({ kind: 'integration' });
+    // The core's own client-portal surface keeps it, without any extension.
+    installExtensions([]);
+    await get('/api/v1/helpdesk/radars');
+    expect(vi.mocked(resolveIntegrationToken)).toHaveBeenCalledTimes(3);
   });
 
   it('mounts routes under /api, /api/v1 and the root, after the core', async () => {
@@ -366,6 +464,26 @@ describe.skipIf(!process.env['DATABASE_URL'])('refusals never widen access (real
     await expect(requireRadar(radar.id, viewer, 'write')).rejects.toMatchObject({ status: 403 });
     await expect(requireRadar(radar.id, stranger, 'write')).rejects.toMatchObject({ status: 404 });
     expect(hook).not.toHaveBeenCalled();
+  });
+
+  it('refuses to change the template of a radar whose template is not registered', async () => {
+    const owner = await person('owner');
+    const radar = await createRadar(owner, { name: `Ext ${rnd()}` });
+    await getDb()
+      .update(schema.radars)
+      .set({ template: 'notes' })
+      .where(eq(schema.radars.id, radar.id));
+
+    await expect(updateRadar(owner, radar.id, { template: 'stream' })).rejects.toMatchObject({
+      status: 409,
+      code: 'template_unregistered',
+    });
+    // Everything else about it is still the owner's to change, and so is the same template.
+    await expect(updateRadar(owner, radar.id, { name: 'Renamed' })).resolves.toBeTruthy();
+    await expect(updateRadar(owner, radar.id, { template: 'notes' })).resolves.toBeTruthy();
+
+    install({ name: 'a', templates: { notes } });
+    await expect(updateRadar(owner, radar.id, { template: 'stream' })).resolves.toBeTruthy();
   });
 
   it('holds sign-ups on the waitlist while SIGNUP_MODE is open, and never opens a waitlist', async () => {
