@@ -887,9 +887,12 @@ function refreshTemplateIds(): void {
  */
 export function registerRadarTemplates(defs: Readonly<Record<string, RadarTemplateDef>>): void {
   if (sealed) throw new Error('Radar templates must be registered before the app starts');
-  for (const id of Object.keys(defs))
+  for (const [id, def] of Object.entries(defs)) {
     if (isOwnKey(RADAR_TEMPLATES, id))
       throw new Error(`Cannot register radar template "${id}": it is a core template`);
+    if (def.id !== id)
+      throw new Error(`Cannot register radar template "${id}": its definition says "${def.id}"`);
+  }
   registered = Object.freeze({ ...defs });
   refreshTemplateIds();
 }

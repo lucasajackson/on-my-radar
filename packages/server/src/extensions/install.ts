@@ -104,10 +104,11 @@ export function installExtensions(
   }
 
   // Only once every extension is accepted does any of it take effect.
-  setInstalled(list, parsed);
+  // Templates first: it is the one step that can still refuse (once boot has sealed them).
   registerRadarTemplates(
     Object.fromEntries(list.flatMap((ext) => Object.entries(ext.templates ?? {}))),
   );
+  setInstalled(list, parsed);
   for (const ext of list)
     for (const [kind, handler] of Object.entries(ext.outbox ?? {}))
       registerOutboxHandler(kind as `${string}:${string}`, handler);

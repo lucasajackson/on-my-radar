@@ -5,6 +5,7 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { eq } from 'drizzle-orm';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import {
@@ -20,6 +21,7 @@ import {
 } from '@onmyradar/contract';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../app.js';
+import { archivedExpr } from '../services/blips.js';
 import { CLIENT_FACING_TEMPLATE_IDS } from '@onmyradar/contract';
 import { accessPolicyFor, findOrCreateUser, signupMode } from '../auth/accounts.js';
 import { createSession } from '../auth/session.js';
@@ -166,7 +168,23 @@ describe('installing', () => {
     expect(() => registerRadarTemplates({ more: { ...notes, id: 'more' } })).toThrow(
       /before the app starts/,
     );
-    expect(() => install({ name: 'a', templates: { notes } })).toThrow(/before the app starts/);
+    expect(() => install({ name: 'b', templates: { notes } })).toThrow(/before the app starts/);
+    // Refused whole: nothing of the late extension took effect.
+    expect(installedExtensions().map((ext) => ext.name)).not.toContain('b');
+  });
+
+  it('refuses a template whose definition names another id', () => {
+    expect(() => install({ name: 'a', templates: { notes: { ...notes, id: 'stream' } } })).toThrow(
+      /its definition says "stream"/,
+    );
+    expect(isRadarTemplate('notes')).toBe(false);
+  });
+
+  it('ages out the blips of a registered template that archives', () => {
+    const render = () => new PgDialect().sqlToQuery(archivedExpr).params;
+    expect(render()).not.toContain('logbook');
+    install({ name: 'a', templates: { logbook: { ...notes, id: 'logbook', archives: true } } });
+    expect(render()).toContain('logbook');
   });
 
   it('adds export tables and a migration track', () => {

@@ -16,6 +16,7 @@ import {
   or,
   sql,
   type SQL,
+  type SQLWrapper,
 } from 'drizzle-orm';
 import {
   archiveMoment,
@@ -908,6 +909,16 @@ const lastActivityExpr = sql`COALESCE((
 
 /* -------------------------------- the archive ---------------------------- */
 
+// Read when a query is built, not when this module loads: extension templates are registered at
+// boot after this file is imported, and one that archives must age out like a core one.
+const archivingTemplateIds: SQLWrapper = {
+  getSQL: () =>
+    sql.join(
+      ARCHIVING_TEMPLATE_IDS.map((id) => sql`${id}`),
+      sql`, `,
+    ),
+  shouldOmitSQLParens: () => true,
+};
 /**
  * "This blip has aged out of its radar", as one SQL expression.
  *
@@ -952,10 +963,7 @@ export const archivedExpr: SQL = sql`(
   AND EXISTS (
     SELECT 1 FROM ${schema.radars} ar
     WHERE ar.id = ${schema.blips.radarId}
-      AND ar.template IN (${sql.join(
-        ARCHIVING_TEMPLATE_IDS.map((id) => sql`${id}`),
-        sql`, `,
-      )})
+      AND ar.template IN (${archivingTemplateIds})
       AND COALESCE(ar.archive_after_days, ${sql.raw(String(DEFAULT_ARCHIVE_AFTER_DAYS))}) > 0
       AND GREATEST(${schema.blips.updatedAt}, ${lastActivityExpr})
           + make_interval(days => COALESCE(ar.archive_after_days, ${sql.raw(
