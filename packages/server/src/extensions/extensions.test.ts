@@ -474,12 +474,19 @@ describe.skipIf(!process.env['DATABASE_URL'])('refusals never widen access (real
       .set({ template: 'notes' })
       .where(eq(schema.radars.id, radar.id));
 
-    await expect(updateRadar(owner, radar.id, { template: 'stream' })).rejects.toMatchObject({
+    await expect(updateRadar(owner, radar.id, { template: 'kanban' })).rejects.toMatchObject({
       status: 409,
       code: 'template_unregistered',
     });
     // Everything else about it is still the owner's to change, and so is the same template.
     await expect(updateRadar(owner, radar.id, { name: 'Renamed' })).resolves.toBeTruthy();
+    // The settings form echoes the stream it was shown: a save goes through and keeps the template.
+    await updateRadar(owner, radar.id, { name: 'Again', template: 'stream' });
+    const [stored] = await getDb()
+      .select({ template: schema.radars.template })
+      .from(schema.radars)
+      .where(eq(schema.radars.id, radar.id));
+    expect(stored?.template).toBe('notes');
     await expect(updateRadar(owner, radar.id, { template: 'notes' })).resolves.toBeTruthy();
 
     install({ name: 'a', templates: { notes } });

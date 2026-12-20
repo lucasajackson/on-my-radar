@@ -1190,6 +1190,11 @@ export async function updateRadar(
     input.theme !== undefined;
   const need = needsOwner ? 'manage' : 'write';
   const first = await requireRadar(radarId, actor, need);
+  // A template this build does not register is shown as the stream, and a settings save sends that
+  // back. It is what the owner was shown, not a change, so the stored template stays as it is.
+  if (input.template === DEFAULT_RADAR_TEMPLATE && !isRadarTemplate(first.radar.template)) {
+    input = { ...input, template: undefined };
+  }
   if (input.template !== undefined) assertDropBoxTemplate(first.radar, input.template);
 
   /*
