@@ -162,6 +162,26 @@ describe('installing', () => {
     expect(JSON.stringify(laneGuide())).toBe(guide);
   });
 
+  it('lists a registered template where it says, or after the core set', () => {
+    const core = Object.keys(RADAR_TEMPLATES);
+    install({
+      name: 'a',
+      templates: {
+        notes: { ...notes, after: 'kanban' },
+        logbook: { ...notes, id: 'logbook' },
+        lost: { ...notes, id: 'lost', after: 'nowhere' },
+      },
+    });
+    const kanban = core.indexOf('kanban');
+    expect(RADAR_TEMPLATE_IDS).toEqual([
+      ...core.slice(0, kanban + 1),
+      'notes',
+      ...core.slice(kanban + 1),
+      'logbook',
+      'lost',
+    ]);
+  });
+
   it('refuses a template once the boot has sealed the set', () => {
     expect(() => registerRadarTemplates({ notes })).not.toThrow();
     sealRadarTemplates();

@@ -369,6 +369,12 @@ export interface RadarTemplateDef {
    */
   readonly clientFacing?: boolean;
   /**
+   * A template a build registers (`registerRadarTemplates`) is listed after the core's own, unless
+   * it names the core template it follows: then every list (the template picker among them) shows
+   * it right there. Lets a template moved out of the core keep its place. Ignored on a core template.
+   */
+  readonly after?: string;
+  /**
    * What answering a decision request does here. A request is universal (any card can ask a person
    * to decide, like a comment); this only declares that, for a card in lane `from`, the options
    * are the `outcomes` lanes and the answer moves the card into one through the template's own
@@ -769,7 +775,12 @@ export const ARCHIVING_TEMPLATE_IDS: readonly string[] = idLists.archiving;
 export const DEFAULT_RADAR_TEMPLATE: RadarTemplate = 'stream';
 
 function refreshTemplateIds(): void {
-  const ids = [...Object.keys(RADAR_TEMPLATES), ...Object.keys(registered)];
+  const ids = Object.keys(RADAR_TEMPLATES);
+  for (const [id, def] of Object.entries(registered)) {
+    const at = def.after === undefined ? -1 : ids.indexOf(def.after);
+    if (at === -1) ids.push(id);
+    else ids.splice(at + 1, 0, id);
+  }
   const pick = (keep: (def: RadarTemplateDef) => boolean) =>
     ids.filter((id) => keep(definitionOf(id) as RadarTemplateDef));
   idLists.all.splice(0, Infinity, ...ids);
