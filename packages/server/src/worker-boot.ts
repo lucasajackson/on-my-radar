@@ -26,14 +26,9 @@ import './services/blips.js';
 import './services/mail.js';
 import './services/notifications.js';
 import { purgeOldNotifications } from './services/notifications.js';
-import { purgeExpiredIdempotencyKeys } from './services/helpdesk.js';
 import { purgeExpiredRequestKeys } from './services/idempotency.js';
 import { purgeExpiredRelayNonces } from './services/relay-nonces.js';
 import { purgeIdleBuckets } from './services/token-bucket.js';
-import {
-  drainIntegrationDeliveries,
-  purgeExpiredIntegrationEvents,
-} from './services/integration-events.js';
 import { purgeForgottenMemories, purgeIdleSessions } from './services/agent-memory.js';
 
 const SWEEP_INTERVAL_MS = 5 * 60 * 1000;
@@ -75,13 +70,6 @@ export async function startWorker(extensions: readonly ServerExtension[]): Promi
       stop.signal,
       (err) => logger.error({ err }, 'outbound subscription drain failed'),
     ),
-    // Client-portal events (HELPDESK §5.4): their own lane, so a slow portal
-    // never holds up a radar's subscriptions, and vice versa.
-    runWorkerLoop(
-      () => drainIntegrationDeliveries().then((n) => n > 0),
-      stop.signal,
-      (err) => logger.error({ err }, 'integration delivery drain failed'),
-    ),
     runWorkerLoop(
       async () => {
         if (Date.now() - lastSweep > SWEEP_INTERVAL_MS) {
@@ -99,11 +87,9 @@ export async function startWorker(extensions: readonly ServerExtension[]): Promi
               ['agentSessions', purgeIdleSessions],
               ['outbox', sweepOutbox],
               ['removedFeeds', purgeRemovedFeeds],
-              ['helpdeskIdempotency', purgeExpiredIdempotencyKeys],
               ['requestKeys', purgeExpiredRequestKeys],
               ['relayNonces', purgeExpiredRelayNonces],
               ['rateLimitBuckets', purgeIdleBuckets],
-              ['helpdeskEvents', purgeExpiredIntegrationEvents],
               ...slots('retentionSweeps').flatMap(({ extension, value }) =>
                 Object.entries(value).map(
                   ([name, task]) => [`${extension}:${name}`, task] as const,

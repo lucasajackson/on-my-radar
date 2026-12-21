@@ -2,7 +2,6 @@
 import { Select } from '../components/select';
 import { AccountExport } from '../components/account-export';
 import { EmailCaptureSettings } from '../components/email-capture';
-import { IntegrationsSection, useIntegrations } from '../components/integrations';
 import { QueryError } from '../components/query-error';
 import { useState } from 'react';
 import { Link, Outlet, useRouterState } from '@tanstack/react-router';
@@ -386,7 +385,6 @@ export function DataSettings() {
  * writes as one of your agents, cosigned by you, or writes as you.
  */
 export function ConnectionsSettings() {
-  const { user } = useSession();
   const client = useQueryClient();
   const [creating, setCreating] = useState(false);
   const [issued, setIssued] = useState<string | null>(null);
@@ -399,7 +397,6 @@ export function ConnectionsSettings() {
   const [revoking, setRevoking] = useState<ApiTokenDto | null>(null);
   const tokensQuery = useQuery({ queryKey: queryKeys.tokens, queryFn: () => api.tokens.list() });
   const grantsQuery = useQuery({ queryKey: queryKeys.grants, queryFn: () => api.tokens.grants() });
-  const integrations = useIntegrations();
   const mcpUrl = tokensQuery.data?.mcp.url ?? `${window.location.origin}/mcp`;
 
   /*
@@ -500,11 +497,6 @@ export function ConnectionsSettings() {
           </pre>
         </details>
       </Section>
-
-      {/* Client portals are an admin tool; anyone who already has one keeps it. */}
-      {user?.isAdmin || (integrations.data?.integrations.length ?? 0) > 0 ? (
-        <IntegrationsSection />
-      ) : null}
 
       {creating ? (
         <NewTokenDialog

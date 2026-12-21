@@ -11,6 +11,9 @@ import { ToastHost } from './primitives';
 import { BoardView } from '../templates/board';
 import { LinkedBlip } from './linked-blip';
 import { BlipRouteContext, type BlipRoute } from '../lib/blip-route';
+import { registerFixtureTemplates } from '../__fixtures__/extension-templates';
+
+registerFixtureTemplates();
 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,

@@ -63,6 +63,9 @@ import {
   updateRadar,
 } from './radars.js';
 import { createSubscription } from './subscriptions.js';
+import { registerFixtureTemplates } from '../__fixtures__/extension-templates.js';
+
+registerFixtureTemplates();
 
 const hasDatabase = Boolean(process.env['DATABASE_URL']);
 process.env['SESSION_SECRET'] ??= 'test-only-session-secret-not-used-anywhere-else';

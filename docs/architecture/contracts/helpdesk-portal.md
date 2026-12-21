@@ -1,6 +1,6 @@
 # Contract: Workshop & Web portal (helpdesk API and signed events)
 
-Status: Draft · Version 1.0 · Owner (OMR side): M18 Helpdesk and integrations · Owner (other side): Workshop & Web portal (the client-facing side; not built according to `docs/HELPDESK.md`) · Provider ref verified against: `routes/helpdesk.ts`, `services/integration-events.ts`, `docs/HELPDESK.md` at `2c4905d`
+Status: Draft · Version 1.0 · Owner (OMR side): M18 Helpdesk and integrations · Owner (other side): Workshop & Web portal (the client-facing side; not built according to `docs/HELPDESK.md`) · Provider: the hosted build's `helpdesk` extension (`hosted/server/src/helpdesk`), which moved here from the core's `routes/helpdesk.ts` and `services/integration-events.ts` unchanged (B6)
 
 ## 1. Scope
 

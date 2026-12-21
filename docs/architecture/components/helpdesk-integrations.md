@@ -1,6 +1,6 @@
 # Component: M18 Helpdesk and integrations
 
-Status: Draft · Version 0.1 · As built at `origin/main` 2c4905d
+Status: Draft · Version 0.2 · The routes, services, MCP tools and settings screen moved to the hosted build's `helpdesk` extension (B6); the tables, triggers, `requireEnrolledRadar`, the `omr_int_` credential check and the client-facing rules stay in the core
 
 ## 1. Responsibility
 
@@ -22,28 +22,23 @@ The client side of a client-facing radar. An integration is a credential held by
 
 ## 2. Owned data
 
-| Owned                                                | Kind  | Notes                                              |
-| ---------------------------------------------------- | ----- | -------------------------------------------------- |
-| `integrations`                                       | table |                                                    |
-| `integration_radars`                                 | table |                                                    |
-| `integration_events`                                 | table |                                                    |
-| `integration_deliveries`                             | table |                                                    |
-| `integration_delivery_attempts`                      | table |                                                    |
-| `integration_idempotency`                            | table |                                                    |
-| `integration_scope_windows`                          | table |                                                    |
-| `helpdesk_requests`                                  | table |                                                    |
-| `packages/server/src/services/helpdesk.ts`           | file  | Requests and replies                               |
-| `packages/server/src/services/client-facing.ts`      | file  | Whitelisted projection and the MCP fence           |
-| `packages/server/src/services/integrations.ts`       | file  | Credential lifecycle, enrolment, delivery settings |
-| `packages/server/src/services/integration-events.ts` | file  | Events and push delivery                           |
-| `packages/server/src/routes/helpdesk.ts`             | file  | Mounted at `/api/v1/helpdesk` only                 |
-| `packages/server/src/routes/integrations.ts`         | file  | Mounted at `/api/integrations`                     |
-| `packages/contract/src/helpdesk.ts`                  | file  | Helpdesk DTOs, event kinds and limits              |
+| Owned                                           | Kind  | Notes                                             |
+| ----------------------------------------------- | ----- | ------------------------------------------------- |
+| `integrations`                                  | table |                                                   |
+| `integration_radars`                            | table |                                                   |
+| `integration_events`                            | table |                                                   |
+| `integration_deliveries`                        | table |                                                   |
+| `integration_delivery_attempts`                 | table |                                                   |
+| `integration_idempotency`                       | table |                                                   |
+| `integration_scope_windows`                     | table |                                                   |
+| `helpdesk_requests`                             | table |                                                   |
+| `packages/server/src/services/client-facing.ts` | file  | Thread clocks, request markings and the MCP fence |
+| `packages/contract/src/client-facing.ts`        | file  | Client statuses, comment visibilities, markings   |
 
 ## 3. Interface
 
-- **Routes:** `/api/v1/helpdesk`: `GET /radars`, `GET|POST /radars/:radarId/requests`, `GET /requests/:id`, `POST /requests/:id/replies`, `GET /events`. `/api/integrations`: list, create, rotate, revoke-previous, revoke, radars, delivery, pause, resume, test, deliveries.
-- **MCP tools:** `list_integrations` (with `integrationId`, its deliveries), `unenroll_helpdesk_radar`, `pause_integration_delivery`. Helpdesk reads and replies are not exposed over MCP.
+- **Routes (in the hosted build's `helpdesk` extension, not here):** `/api/v1/helpdesk`: `GET /radars`, `GET|POST /radars/:radarId/requests`, `GET /requests/:id`, `POST /requests/:id/replies`, `GET /events`. `/api/integrations`: list, create, rotate, revoke-previous, revoke, radars, delivery, pause, resume, test, deliveries.
+- **MCP tools (hosted extension):** `list_integrations` (with `integrationId`, its deliveries), `unenroll_helpdesk_radar`, `pause_integration_delivery`. Helpdesk reads and replies are not exposed over MCP.
 - **Event kinds:** `request.status_changed`, `request.reply`, `request.reply_retracted`, `request.removed`, `integration.test`.
 - **Configuration:** none; there is no flag for helpdesk.
 
@@ -54,4 +49,4 @@ The client side of a client-facing radar. An integration is a credential held by
 ## 5. Known gaps and unverified facts
 
 - The portal side is recorded as not built in `docs/HELPDESK.md`; no code in this repository references Roving Express.
-- `HELPDESK_LIMITS` values live in `packages/contract/src/helpdesk.ts` and were not restated here.
+- `HELPDESK_LIMITS` values live in the hosted extension's contract and were not restated here.

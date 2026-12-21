@@ -5,7 +5,7 @@ export * from './search.js';
 export * from './schemas.js';
 export * from './dto.js';
 export * from './templates.js';
-export * from './helpdesk.js';
+export * from './client-facing.js';
 export * from './archive.js';
 export * from './lanes.js';
 export * from './amend.js';

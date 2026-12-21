@@ -3,13 +3,6 @@ import { z } from 'zod';
 import { boundary } from './result.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 
-const INTEGRATION_HUMAN_ONLY =
-  'Minting, rotating and revoking an integration credential, and connecting a Helpdesk to it, are human-only (HELPDESK §3.4).';
-const DELIVERY_HUMAN_ONLY =
-  'Setting where a client portal receives events, its signing secret, resuming and test pings are human-only; an agent may pause (HELPDESK §5.4).';
-const PORTAL_ONLY =
-  'The client portal surface takes only an integration credential, which is refused on /mcp (HELPDESK §5).';
-
 export const endpointCoverage: Array<{ route: string; tool?: string; reason?: string }> = [
   {
     route: 'account-export:accountExportRoutes.get /export',
@@ -57,59 +50,22 @@ export const endpointCoverage: Array<{ route: string; tool?: string; reason?: st
   {
     route: 'support:supportRoutes.get /',
     reason:
-      'Native support requires the requester’s human browser session; staff use the shared helpdesk blip/comment services.',
+      'Native support requires the requester’s human browser session; staff use the shared client-facing blip/comment services.',
   },
   {
     route: 'support:supportRoutes.post /',
     reason:
-      'Native support requires the requester’s human browser session; staff use the shared helpdesk blip/comment services.',
+      'Native support requires the requester’s human browser session; staff use the shared client-facing blip/comment services.',
   },
   {
     route: 'support:supportRoutes.get /:id',
     reason:
-      'Native support requires the requester’s human browser session; staff use the shared helpdesk blip/comment services.',
+      'Native support requires the requester’s human browser session; staff use the shared client-facing blip/comment services.',
   },
   {
     route: 'support:supportRoutes.post /:id/replies',
     reason:
-      'Native support requires the requester’s human browser session; staff use the shared helpdesk blip/comment services.',
-  },
-  { route: 'integrations:integrationRoutes.get /', tool: 'list_integrations' },
-  { route: 'integrations:integrationRoutes.post /', reason: INTEGRATION_HUMAN_ONLY },
-  { route: 'integrations:integrationRoutes.post /:id/rotate', reason: INTEGRATION_HUMAN_ONLY },
-  {
-    route: 'integrations:integrationRoutes.post /:id/revoke-previous',
-    reason: INTEGRATION_HUMAN_ONLY,
-  },
-  { route: 'integrations:integrationRoutes.post /:id/revoke', reason: INTEGRATION_HUMAN_ONLY },
-  { route: 'integrations:integrationRoutes.post /:id/radars', reason: INTEGRATION_HUMAN_ONLY },
-  {
-    route: 'integrations:integrationRoutes.delete /:id/radars/:radarId',
-    tool: 'unenroll_helpdesk_radar',
-  },
-  { route: 'helpdesk:helpdeskRoutes.get /radars', reason: PORTAL_ONLY },
-  { route: 'helpdesk:helpdeskRoutes.get /radars/:radarId/requests', reason: PORTAL_ONLY },
-  { route: 'helpdesk:helpdeskRoutes.post /radars/:radarId/requests', reason: PORTAL_ONLY },
-  { route: 'helpdesk:helpdeskRoutes.get /requests/:id', reason: PORTAL_ONLY },
-  { route: 'helpdesk:helpdeskRoutes.post /requests/:id/replies', reason: PORTAL_ONLY },
-  { route: 'helpdesk:helpdeskRoutes.get /events', reason: PORTAL_ONLY },
-  { route: 'integrations:integrationRoutes.put /:id/delivery', reason: DELIVERY_HUMAN_ONLY },
-  {
-    route: 'integrations:integrationRoutes.post /:id/delivery/rotate-secret',
-    reason: DELIVERY_HUMAN_ONLY,
-  },
-  {
-    route: 'integrations:integrationRoutes.post /:id/delivery/pause',
-    tool: 'pause_integration_delivery',
-  },
-  {
-    route: 'integrations:integrationRoutes.post /:id/delivery/resume',
-    reason: DELIVERY_HUMAN_ONLY,
-  },
-  { route: 'integrations:integrationRoutes.post /:id/delivery/test', reason: DELIVERY_HUMAN_ONLY },
-  {
-    route: 'integrations:integrationRoutes.get /:id/deliveries',
-    tool: 'list_integrations',
+      'Native support requires the requester’s human browser session; staff use the shared client-facing blip/comment services.',
   },
   { route: 'subscriptions:subscriptionRoutes.get /:id/subscriptions', tool: 'list_subscriptions' },
   {

@@ -2,7 +2,7 @@
 import { chooseSelect } from './select.js';
 import type { HTTPRequest, Page } from 'puppeteer-core';
 import { IOS_UA, PHONE, shot, must } from './harness.js';
-import type { Seeded } from './seed.js';
+import { hasTemplate, type Seeded } from './seed.js';
 import type { Check, SweepResult } from './sweep.js';
 
 export async function runAuditFlows(
@@ -94,7 +94,9 @@ export async function runAuditFlows(
     draft,
   );
   check('inline topic creation stays on the directory', new URL(page.url()).pathname === '/radars');
-  await chooseSelect(page, '.modal-panel', 'microblog');
+  // A Microblog where the build has one: its post actions are what the checks below drive.
+  const journal = hasTemplate('microblog');
+  await chooseSelect(page, '.modal-panel', journal ? 'microblog' : 'stream');
   await button('Create radar', '.modal-panel');
   await page.waitForFunction(
     () => document.querySelector('h1')?.textContent === 'Workflow journal',
@@ -137,24 +139,26 @@ export async function runAuditFlows(
   );
   await shot(page, outDir, 'audit-inline-topic-microblog');
   const radarPath = new URL(page.url()).pathname;
-  check(
-    'microblog keeps triage controls out of the reading surface',
-    await page.$$eval('.blip-card [role="combobox"]', (selects) =>
-      selects.every((select) => select.getClientRects().length === 0),
-    ),
-  );
-  await button('Post actions', 'main');
-  await page.waitForSelector('.post-actions-popover:popover-open [role="combobox"]', {
-    visible: true,
-  });
-  await chooseSelect(page, '.post-actions-popover:popover-open', 'later');
-  await page.waitForFunction(
-    () =>
-      document
-        .querySelector('.post-actions-popover [role="combobox"]')
-        ?.getAttribute('data-value') === 'later',
-  );
-  await page.keyboard.press('Escape');
+  if (journal) {
+    check(
+      'microblog keeps triage controls out of the reading surface',
+      await page.$$eval('.blip-card [role="combobox"]', (selects) =>
+        selects.every((select) => select.getClientRects().length === 0),
+      ),
+    );
+    await button('Post actions', 'main');
+    await page.waitForSelector('.post-actions-popover:popover-open [role="combobox"]', {
+      visible: true,
+    });
+    await chooseSelect(page, '.post-actions-popover:popover-open', 'later');
+    await page.waitForFunction(
+      () =>
+        document
+          .querySelector('.post-actions-popover [role="combobox"]')
+          ?.getAttribute('data-value') === 'later',
+    );
+    await page.keyboard.press('Escape');
+  }
   await page.goto(`${seeded.baseUrl}${radarPath}/settings`, { waitUntil: 'networkidle2' });
   const taglineInput = await page.$('input[placeholder="What is this radar for?"]');
   if (!taglineInput) throw new Error('Radar tagline input missing');
@@ -187,15 +191,17 @@ export async function runAuditFlows(
   );
   await page.goto(`${seeded.baseUrl}${radarPath}`, { waitUntil: 'networkidle2' });
   await page.waitForSelector('.blip-card');
-  await button('Post actions', 'main');
-  check(
-    'secondary post actions persist triage without a swipe',
-    await page.$eval(
-      '.post-actions-popover [role="combobox"]',
-      (select) => select.getAttribute('data-value') === 'later',
-    ),
-  );
-  await page.keyboard.press('Escape');
+  if (journal) {
+    await button('Post actions', 'main');
+    check(
+      'secondary post actions persist triage without a swipe',
+      await page.$eval(
+        '.post-actions-popover [role="combobox"]',
+        (select) => select.getAttribute('data-value') === 'later',
+      ),
+    );
+    await page.keyboard.press('Escape');
+  }
   /*
    * Leaving the phone's `isMobile`/`hasTouch` makes puppeteer RELOAD the page
    * inside `setViewport` (EmulationManager.emulateViewport). Done here, before

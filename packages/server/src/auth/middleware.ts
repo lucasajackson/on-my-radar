@@ -48,36 +48,25 @@ import { resolveBearerToken } from './bearer.js';
 import { resolveIntegrationToken } from './integration.js';
 
 /**
- * Where an integration credential is somebody (`docs/HELPDESK.md` §3.3).
+ * Where an `omr_int_` integration credential is somebody. Only on a route an extension declared
+ * `credential: 'integration'` (`ExtensionRoute`), at its versioned mount (`/api/v1<path>`, or its
+ * exact path for a root route): the credential belongs to a separately deployed client, which is
+ * what `/api/v1` exists for. The open core has no such route.
  *
- * Everywhere else, `/mcp` and every other `/api` route included, an `omr_int_`
- * token resolves to nothing and the request is anonymous. This is "state first,
- * then scope" applied to place: outside its routes the token is not an actor
- * with a small ceiling, it is not an actor. Exact segment match, so
- * `/api/v1/helpdesk-anything` is not inside, and versioned only: the portal is
- * a separately-deployed client, which is what `/api/v1` exists for.
+ * Everywhere else, `/mcp` and every other `/api` route included, the token resolves to nothing and
+ * the request is anonymous. This is "state first, then scope" applied to place: outside its routes
+ * the token is not an actor with a small ceiling, it is not an actor. Exact segment match, so
+ * `/api/v1/helpdesk-anything` is not inside `/api/v1/helpdesk`.
  */
-export const HELPDESK_PREFIX = `${API_V1}/helpdesk`;
-export function isHelpdeskPath(path: string): boolean {
-  return underPrefix(path, HELPDESK_PREFIX);
-}
-
 const underPrefix = (path: string, prefix: string) =>
   path === prefix || path.startsWith(`${prefix}/`);
 
-/**
- * Whether an `omr_int_` credential resolves here: the core's helpdesk routes, and any extension
- * route that declares `credential: 'integration'` (`ExtensionRoute`), at the paths it mounts.
- */
 function integrationCredentialAccepted(path: string): boolean {
-  if (isHelpdeskPath(path)) return true;
   return slots('routes').some(({ value }) =>
     value.some(
       (route) =>
         route.credential === 'integration' &&
-        (route.root ? [route.path] : [`/api${route.path}`, `${API_V1}${route.path}`]).some(
-          (prefix) => underPrefix(path, prefix),
-        ),
+        underPrefix(path, route.root ? route.path : `${API_V1}${route.path}`),
     ),
   );
 }

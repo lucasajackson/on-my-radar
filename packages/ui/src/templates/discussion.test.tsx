@@ -176,10 +176,12 @@ it('a template declares its own pane; an unknown layout is read as a stream', ()
     rail: false,
   });
   expect(paneFor('from-a-newer-server')).toEqual(paneFor('stream'));
+  // A bare core: the Microblog's layout is nobody's, so its radars read as the stream.
+  expect(paneFor('timeline')).toEqual(paneFor('stream'));
 });
 
 it('every layout fills up to --radar-max; only reading-list-shaped ones rail, only the popup-bearing ones are not contained', () => {
-  const layouts = ['stream', 'timeline', 'log', 'board', 'architecture', 'discussion'] as const;
+  const layouts = ['stream', 'log', 'board', 'architecture', 'discussion'] as const;
   for (const layout of layouts) expect(paneFor(layout).measure).toBe('max-w-[var(--radar-max)]');
   expect(layouts.filter((layout) => paneFor(layout).rail)).toEqual(['stream']);
   expect(layouts.filter((layout) => !paneFor(layout).contained)).toEqual(['board', 'architecture']);

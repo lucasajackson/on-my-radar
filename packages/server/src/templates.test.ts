@@ -28,6 +28,9 @@ import {
   templateFor,
   BLIP_STATES,
 } from '@onmyradar/contract';
+import { registerFixtureTemplates } from './__fixtures__/extension-templates.js';
+
+registerFixtureTemplates();
 
 describe('the registry', () => {
   it('declares every template with a usable default lane', () => {
@@ -101,7 +104,7 @@ describe('the axes a template is differentiated by', () => {
     const declared = Object.values(RADAR_TEMPLATES).filter((t) =>
       (t.facets as readonly string[]).includes('moved'),
     );
-    expect(declared.map((t) => t.id).sort()).toEqual(['helpdesk', 'kanban', 'reading']);
+    expect(declared.map((t) => t.id).sort()).toEqual(['kanban', 'reading']);
     for (const t of declared) expect(t.statuses.length, t.id).toBeGreaterThan(0);
     // A decision log and the architecture radar already show who ratified.
     for (const id of ['decisions', 'architecture'] as const)

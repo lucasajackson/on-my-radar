@@ -18,10 +18,10 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { open } from './harness.js';
-import { OWNER_EMAIL, seed } from './seed.js';
+import { hasTemplate, OWNER_EMAIL, seed } from './seed.js';
 import { scratchDatabase } from './database.js';
 import { runIdiomSweep } from './idiom.js';
-import { runSweep } from './sweep.js';
+import { runSweep, type SweepResult } from './sweep.js';
 import { DESKTOP_WIDTHS, runDesktopSweep } from './desktop.js';
 import { runDashboardWidgets } from './dashboard-widgets.js';
 import { runMissionControl } from './mission-control.js';
@@ -245,6 +245,9 @@ async function waitForReady(port: number, { child, log }: Server): Promise<void>
   throw new Error(`server never became ready:\n${log.join('').slice(-2000)}`);
 }
 
+/** A flow that needs a template this build does not have: nothing to check, nothing failed. */
+const SKIPPED: SweepResult = { checks: [], failures: [], notes: [] };
+
 async function main(): Promise<number> {
   rmSync(OUT_DIR, { recursive: true, force: true });
   mkdirSync(OUT_DIR, { recursive: true });
@@ -272,14 +275,17 @@ async function main(): Promise<number> {
     console.log('[phone] seeding through the real API');
     const seeded = await seed(baseUrl);
     // Ordinary owner API seed/readback first; only intended nonsecret queue config changes.
-    const support = await supportQueue(seeded);
-    const stopped = new Promise<void>((resolve) => server.child.once('exit', () => resolve()));
-    server.worker.kill('SIGTERM');
-    server.child.kill('SIGTERM');
-    await stopped;
-    server = await startServer(port, databaseUrl, support);
-    liveServer = server;
-    await waitForReady(port, server);
+    // Native and guest support need a client-facing queue: only a build with the Helpdesk has one.
+    if (hasTemplate('helpdesk')) {
+      const support = await supportQueue(seeded);
+      const stopped = new Promise<void>((resolve) => server.child.once('exit', () => resolve()));
+      server.worker.kill('SIGTERM');
+      server.child.kill('SIGTERM');
+      await stopped;
+      server = await startServer(port, databaseUrl, support);
+      liveServer = server;
+      await waitForReady(port, server);
+    }
 
     console.log('[phone] sweeping 390x844');
     const { browser, page } = await open(OUT_DIR, baseUrl, seeded.ownerCookie);
@@ -375,7 +381,9 @@ async function main(): Promise<number> {
         console.log(
           '[phone] checking native Helpdesk popup editing, comments and drag coexistence',
         );
-        const helpdeskPopup = await runKanbanPopup(page, OUT_DIR, seeded, 'helpdesk');
+        const helpdeskPopup = hasTemplate('helpdesk')
+          ? await runKanbanPopup(page, OUT_DIR, seeded, 'helpdesk')
+          : SKIPPED;
         console.log('[phone] checking stale browser saves against newer agent edits');
         const editConflict = await runEditConflictFlows(page, seeded);
         console.log('[phone] checking card assignment from the browser');
@@ -387,7 +395,9 @@ async function main(): Promise<number> {
         console.log('[phone] checking the Briefs tab at 390');
         const briefs = await runAgentBriefs(page, OUT_DIR, seeded);
         console.log('[phone] checking the helpdesk conversation');
-        const helpdesk = await runHelpdeskFlows(page, OUT_DIR, seeded);
+        const helpdesk = hasTemplate('helpdesk')
+          ? await runHelpdeskFlows(page, OUT_DIR, seeded)
+          : SKIPPED;
         console.log('[phone] checking served notification identity at phone and desktop widths');
         const identity = await runNotificationIdentity(page, OUT_DIR, seeded, databaseUrl);
         console.log(
@@ -395,7 +405,9 @@ async function main(): Promise<number> {
         );
         const missionControl = await runMissionControl(page, OUT_DIR, seeded);
         console.log('[phone] checking signed-out guest support at phone and desktop widths');
-        const guestSupport = await runGuestSupportFlows(page, OUT_DIR, seeded);
+        const guestSupport = hasTemplate('helpdesk')
+          ? await runGuestSupportFlows(page, OUT_DIR, seeded)
+          : SKIPPED;
         console.log('[phone] checking card links at phone and desktop widths');
         const blipLinks = await runBlipLinkFlows(page, seeded);
         console.log('[phone] checking that a jump inside a radar scrolls only its pane');
@@ -403,7 +415,9 @@ async function main(): Promise<number> {
         console.log('[phone] checking the reading list as a reader at phone and desktop widths');
         const reader = await runReaderFlows(page, seeded);
         console.log('[phone] checking native human staff review and guest-link revocation');
-        const staffSupport = await runStaffSupportFlows(page, OUT_DIR, seeded);
+        const staffSupport = hasTemplate('helpdesk')
+          ? await runStaffSupportFlows(page, OUT_DIR, seeded)
+          : SKIPPED;
         console.log(
           '[phone] checking all owned radars beyond twenty in desktop sidebar and phone directory',
         );

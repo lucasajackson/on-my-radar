@@ -48,8 +48,6 @@ test('3. deferring is a gradient: Later, then Dropped; settled reopens', () => {
 });
 
 test('4. no gesture where a template has no triage to show', () => {
-  assert.equal(allowsTriageGesture({ template: 'microblog' }), false);
-  assert.equal(advanceTarget({ template: 'microblog' }, { state: 'inbox' }), null);
   assert.equal(allowsTriageGesture(stream), true);
   assert.equal(allowsTriageGesture(reading), true);
   // A board and a decision log keep their refusals.

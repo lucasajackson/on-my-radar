@@ -29,6 +29,12 @@ You need a Postgres it can reach and a Chrome it can drive.
 | `OMR_CHROME`             | found automatically                                 | Path to a Chrome or Chromium executable.                |
 | `OMR_PHONE_OUT`          | `packages/phone/.out`                               | Where screenshots and `report.json` are written.        |
 | `OMR_PHONE_EXTENSIONS`   | none                                                | Modules of a build's own checks (below).                |
+| `OMR_PHONE_TEMPLATES`    | none                                                | Templates the build adds (`helpdesk`, `microblog`).     |
+
+The open core ships neither the Helpdesk nor the Microblog template. With `OMR_PHONE_TEMPLATES`
+unset the suite seeds and sweeps the core's own templates and the flows that need those two
+(native and guest support, the Helpdesk conversation, the Microblog's days rail) report nothing and
+fail nothing; a build that registers them names them there, and they run as before.
 
 **It always uses a scratch database of its own**, and refuses outright to touch
 one named `on-my-radar`, `onmyradar`, `postgres` or `template1`. Two earlier runs

@@ -34,6 +34,9 @@ import { createRadar, createSmartRadar, shareRadar } from '../services/radars.js
 import { createTopic, setRadarTopic, shareTopic } from '../services/topics.js';
 import { resetStorageClientForTesting } from '../services/storage.js';
 import { must } from '../errors.js';
+import { registerFixtureTemplates } from '../__fixtures__/extension-templates.js';
+
+registerFixtureTemplates();
 
 async function call(client: Client, name: string, args: Record<string, unknown> = {}) {
   const result = await client.callTool({ name, arguments: args });

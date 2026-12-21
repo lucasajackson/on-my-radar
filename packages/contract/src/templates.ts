@@ -26,7 +26,7 @@
 import type { BlipState } from './domain.js';
 import { isOwnKey } from './own.js';
 import { listWithOr } from './prose.js';
-import type { ClientStatus } from './helpdesk.js';
+import type { ClientStatus } from './client-facing.js';
 
 /** One lane of a template's own status axis. */
 export interface BlipStatusDef {
@@ -44,7 +44,7 @@ export interface BlipStatusDef {
    * On a client-facing template only: which of the six fixed client statuses a
    * request in this lane shows its client. The lane's own label never leaves On
    * My Radar. `validateLanes` requires it on every lane of such a template, and
-   * refuses it anywhere else. See `helpdesk.ts`.
+   * refuses it anywhere else. See `client-facing.ts`.
    */
   readonly clientStatus?: ClientStatus;
 }
@@ -437,38 +437,6 @@ export const RADAR_TEMPLATES = {
   },
 
   /**
-   * Post-shaped, and the one template routinely read by somebody with no
-   * account. That is what earns it the two properties the others do not have.
-   *
-   * `photos: 'feature'` because here the picture *is* the post. The default
-   * treatment left-aligns a picture inside the card's text column, which is
-   * right for a photo attached to a thought and wrong for a photo that is one.
-   *
-   * `grouping` because a microblog is the only shape where "where did one day
-   * end and the next begin" is a question worth answering — it is what turns the
-   * same surface into a diary. Declared here rather than checked as
-   * `template === 'microblog'` in the settings dialog, which is what it was.
-   */
-  microblog: {
-    id: 'microblog',
-    label: 'Microblog',
-    blurb: 'Post-shaped. No triage chrome — good public, good as a diary.',
-    layout: 'timeline',
-    inbox: false,
-    assignable: false,
-    statuses: [],
-    defaultStatus: null,
-    capturePlaceholder: "What's happening?",
-    showTriage: false,
-    order: 'captured',
-    laneFilter: false,
-    facets: [],
-    photos: 'feature',
-    grouping: true,
-    capture: {},
-  },
-
-  /**
    * Things from elsewhere you intend to consume.
    *
    * What makes it a reading list and not a stream with different words in a
@@ -758,76 +726,6 @@ export const RADAR_TEMPLATES = {
     facets: [],
     capture: {},
     conversation: { expanded: true, threaded: true, replyNoun: 'reply' },
-  },
-
-  /**
-   * Client requests for one site: a board whose cards are requests and whose
-   * lanes each say what the client is shown.
-   *
-   * What it lets you do that a kanban does not — the test every template has to
-   * pass (`docs/TEMPLATES.md`, "Adding one"):
-   *
-   * - **Be worked from outside, safely.** It is the only template with a client
-   *   side, so it is the only one that can never be published (`clientFacing`).
-   *   Comment visibility (internal notes, drafts held for the owner's review,
-   *   released replies) reads exactly this flag; later slices add the portal
-   *   projection and the waiting-on-client clock on top of it.
-   * - **Say one fixed thing to the client per lane.** Each lane maps to one of
-   *   six client statuses whose words live in the contract, so renaming a lane
-   *   can never change what a client reads.
-   *
-   * The lane ids are the ones the first eight helpdesk radars were given as a
-   * custom Kanban vocabulary on 2026-10-02, so moving them here strands nothing.
-   * `inbox: false` because a drop box is the one radar nobody else may ever
-   * write into, and this is the radar that exists to be written into from
-   * outside.
-   */
-  helpdesk: {
-    id: 'helpdesk',
-    label: 'Helpdesk',
-    blurb:
-      'Client requests for one site. Never public; each lane says one fixed thing to the client.',
-    layout: 'board',
-    inbox: false,
-    assignable: true,
-    statuses: [
-      { id: 'new', label: 'New', state: 'inbox', clientStatus: 'received' },
-      { id: 'scheduled', label: 'Scheduled', state: 'later', clientStatus: 'scheduled' },
-      { id: 'in-progress', label: 'In progress', state: 'active', clientStatus: 'in_progress' },
-      {
-        id: 'waiting-on-client',
-        label: 'Waiting on client',
-        state: 'active',
-        clientStatus: 'waiting_on_you',
-      },
-      {
-        id: 'resolved',
-        label: 'Resolved',
-        state: 'done',
-        terminal: true,
-        clientStatus: 'resolved',
-      },
-      {
-        id: 'declined',
-        label: 'Declined',
-        state: 'dropped',
-        terminal: true,
-        clientStatus: 'declined',
-      },
-    ],
-    defaultStatus: 'new',
-    capturePlaceholder: 'Add a request…  it lands in New',
-    showTriage: false,
-    order: 'captured',
-    laneFilter: false,
-    facets: ['assignee', 'moved'],
-    photos: 'thumb',
-    // A board, for the reason kanban gives: its columns are functional chrome.
-    themeable: false,
-    // Resolved requests would otherwise pile up in the board forever.
-    archives: true,
-    capture: {},
-    clientFacing: true,
   },
 } as const satisfies Record<string, RadarTemplateDef>;
 

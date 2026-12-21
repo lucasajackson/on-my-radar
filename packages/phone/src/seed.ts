@@ -20,6 +20,23 @@ import {
 } from '@onmyradar/contract';
 
 export const OWNER_EMAIL = 'owner@example.test';
+
+/**
+ * The templates a build adds to the core's, which this suite exercises only when the server it
+ * drives has them: `OMR_PHONE_TEMPLATES=helpdesk,microblog` (the hosted build's
+ * `scripts/phone-hosted.sh` sets it). The open core ships neither, so against it the suite seeds
+ * and sweeps what the core has, and every flow that needs one of them reports itself skipped.
+ */
+export type BuildTemplate = 'helpdesk' | 'microblog';
+const BUILD_TEMPLATES = new Set(
+  (process.env['OMR_PHONE_TEMPLATES'] ?? '')
+    .split(',')
+    .map((id) => id.trim())
+    .filter(Boolean),
+);
+export const hasTemplate = (id: string): boolean =>
+  Object.hasOwn(RADAR_TEMPLATES, id) || BUILD_TEMPLATES.has(id);
+
 const MATE_EMAIL = 'mate@example.test';
 /** The request the client portal files in the seed (helpdesk slice 3). */
 export const PORTAL_REQUEST = 'Gallery shows old photos';
@@ -52,7 +69,7 @@ interface RadarSpec {
  * the whole reason this suite imports from @onmyradar/contract instead of
  * hard-coding a list of names.
  */
-const RADARS: Record<RadarTemplate, RadarSpec> = {
+const RADARS: Record<RadarTemplate | BuildTemplate, RadarSpec> = {
   stream: {
     name: 'House',
     accent: 'orchid',
@@ -335,7 +352,8 @@ export async function seed(base: string): Promise<Seeded> {
 
   /* -- one radar per template, plus its blips ----------------------------- */
 
-  for (const template of Object.keys(RADAR_TEMPLATES) as RadarTemplate[]) {
+  for (const template of Object.keys(RADARS) as Array<keyof typeof RADARS>) {
+    if (!hasTemplate(template)) continue;
     const spec = RADARS[template];
     const { radar } = await owner.post<{ radar: RadarRow }>('/api/radars', {
       name: spec.name,
@@ -553,77 +571,79 @@ export async function seed(base: string): Promise<Seeded> {
     }
   }
 
-  /* -- helpdesk: one thread in all three visibilities ---------------------- */
+  if (hasTemplate('helpdesk')) {
+    /* -- helpdesk: one thread in all three visibilities ---------------------- */
 
-  /*
-   * An internal note, a released reply and a collaborator's draft waiting for
-   * the owner's review (docs/HELPDESK.md §7). The collaborator is an editor,
-   * like Andrea on a real helpdesk, so her "reply to client" lands pending and
-   * the owner's screen carries the release bar the flow drives.
-   */
-  const helpdesk = byName(RADARS.helpdesk.name);
-  await owner.post(`/api/radars/${helpdesk.id}/members`, { email: MATE_EMAIL, role: 'editor' });
-  const requests = (
-    await owner.call<{ items: BlipRow[] }>(`/api/radars/${helpdesk.id}/blips?limit=50`)
-  ).items;
-  const request = requests.find((b) => (b.title ?? '').startsWith('Contact form sends twice'));
-  if (!request) throw new Error('seed did not create the helpdesk request');
-  await owner.post(`/api/blips/${request.id}/comments`, {
-    body: 'Their form plugin double-submits on slow connections. Internal only.',
-  });
-  await owner.post(`/api/blips/${request.id}/comments`, {
-    body: 'Thanks — we can see the duplicates and are on it.',
-    visibility: 'client',
-  });
-  await mate.post(`/api/blips/${request.id}/comments`, {
-    body: 'Fixed: the form now disables its button after the first click. Could you send one test enquiry to confirm?',
-    visibility: 'client',
-  });
+    /*
+     * An internal note, a released reply and a collaborator's draft waiting for
+     * the owner's review (docs/HELPDESK.md §7). The collaborator is an editor,
+     * like Andrea on a real helpdesk, so her "reply to client" lands pending and
+     * the owner's screen carries the release bar the flow drives.
+     */
+    const helpdesk = byName(RADARS.helpdesk.name);
+    await owner.post(`/api/radars/${helpdesk.id}/members`, { email: MATE_EMAIL, role: 'editor' });
+    const requests = (
+      await owner.call<{ items: BlipRow[] }>(`/api/radars/${helpdesk.id}/blips?limit=50`)
+    ).items;
+    const request = requests.find((b) => (b.title ?? '').startsWith('Contact form sends twice'));
+    if (!request) throw new Error('seed did not create the helpdesk request');
+    await owner.post(`/api/blips/${request.id}/comments`, {
+      body: 'Their form plugin double-submits on slow connections. Internal only.',
+    });
+    await owner.post(`/api/blips/${request.id}/comments`, {
+      body: 'Thanks — we can see the duplicates and are on it.',
+      visibility: 'client',
+    });
+    await mate.post(`/api/blips/${request.id}/comments`, {
+      body: 'Fixed: the form now disables its button after the first click. Could you send one test enquiry to confirm?',
+      visibility: 'client',
+    });
 
-  /* -- helpdesk slice 3: the client portal ------------------------------- */
+    /* -- helpdesk slice 3: the client portal ------------------------------- */
 
-  /*
-   * A portal connected and enrolled by the owner in a browser session, then a
-   * request filed and answered through the real portal surface with the real
-   * `omr_int_` token — not inserted — so the card's requester facet and the
-   * ball-in-court clock are what the API actually produced. The owner's reply
-   * goes out as written and the request sits in "Waiting on client", which is
-   * the state the clock exists for.
-   */
-  const { integration } = await owner.post<{ integration: { id: string; token?: string } }>(
-    '/api/integrations',
-    { name: 'W&W portal' },
-  );
-  await owner.post(`/api/integrations/${integration.id}/radars`, {
-    radarId: helpdesk.id,
-    externalRef: 'site-phone',
-  });
-  const portal = await fetch(`${base}/api/v1/helpdesk/radars/${helpdesk.id}/requests`, {
-    method: 'POST',
-    headers: {
-      authorization: `Bearer ${integration.token ?? ''}`,
-      'content-type': 'application/json',
-      'x-omr-requester-scope': 'acct-phone',
-    },
-    body: JSON.stringify({
-      title: PORTAL_REQUEST,
-      body: 'The gallery on the About page shows the old photos on my phone.',
-      requester: {
-        ref: 'cust-phone',
-        accountRef: 'acct-phone',
-        name: 'Pat Client',
-        email: 'pat@client.example',
+    /*
+     * A portal connected and enrolled by the owner in a browser session, then a
+     * request filed and answered through the real portal surface with the real
+     * `omr_int_` token — not inserted — so the card's requester facet and the
+     * ball-in-court clock are what the API actually produced. The owner's reply
+     * goes out as written and the request sits in "Waiting on client", which is
+     * the state the clock exists for.
+     */
+    const { integration } = await owner.post<{ integration: { id: string; token?: string } }>(
+      '/api/integrations',
+      { name: 'W&W portal' },
+    );
+    await owner.post(`/api/integrations/${integration.id}/radars`, {
+      radarId: helpdesk.id,
+      externalRef: 'site-phone',
+    });
+    const portal = await fetch(`${base}/api/v1/helpdesk/radars/${helpdesk.id}/requests`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${integration.token ?? ''}`,
+        'content-type': 'application/json',
+        'x-omr-requester-scope': 'acct-phone',
       },
-    }),
-  });
-  if (portal.status !== 201)
-    throw new Error(`portal request: ${portal.status} ${await portal.text()}`);
-  const { request: portalRequest } = (await portal.json()) as { request: { id: string } };
-  await owner.post(`/api/blips/${portalRequest.id}/comments`, {
-    body: 'Could you tell us which phone and browser?',
-    visibility: 'client',
-  });
-  await owner.patch(`/api/blips/${portalRequest.id}`, { status: 'waiting-on-client' });
+      body: JSON.stringify({
+        title: PORTAL_REQUEST,
+        body: 'The gallery on the About page shows the old photos on my phone.',
+        requester: {
+          ref: 'cust-phone',
+          accountRef: 'acct-phone',
+          name: 'Pat Client',
+          email: 'pat@client.example',
+        },
+      }),
+    });
+    if (portal.status !== 201)
+      throw new Error(`portal request: ${portal.status} ${await portal.text()}`);
+    const { request: portalRequest } = (await portal.json()) as { request: { id: string } };
+    await owner.post(`/api/blips/${portalRequest.id}/comments`, {
+      body: 'Could you tell us which phone and browser?',
+      visibility: 'client',
+    });
+    await owner.patch(`/api/blips/${portalRequest.id}`, { status: 'waiting-on-client' });
+  }
 
   /* -- two invitations, which are two different promises ------------------ */
 
@@ -684,6 +704,9 @@ export async function seed(base: string): Promise<Seeded> {
    * nothing was applied to anything.
    */
   const published: SeededPublic[] = [];
+  // A stream where the build under test has no Microblog (the open core): the page a stranger
+  // loads and its theme are what is asserted, and only the timeline layout needs the template.
+  const publishedTemplate = hasTemplate('microblog') ? 'microblog' : 'stream';
   for (const [name, preset] of [
     ['Old Web', 'geocities'],
     ['Notes', null],
@@ -692,7 +715,7 @@ export async function seed(base: string): Promise<Seeded> {
       name,
       accent: 'bubblegum',
       glyph: 'lightbulb',
-      template: 'microblog',
+      template: publishedTemplate,
       ...(preset ? { theme: { preset } } : {}),
     });
     for (const body of [

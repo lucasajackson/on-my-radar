@@ -1,5 +1,4 @@
 import { RadarSubscriptions } from '../components/radar-subscriptions';
-import { HelpdeskPortalPanel } from '../components/integrations';
 import { Select } from '../components/select';
 import { FeedSources } from '../components/feed-sources';
 import { RadarEmailCapture } from '../components/email-capture';
@@ -62,7 +61,6 @@ import {
   archiveWindowLabel,
   archivesFor,
   hasGrouping,
-  isClientFacingTemplate,
   isThemeable,
   statusesFor,
   templateFor,
@@ -101,7 +99,6 @@ const SECTION_LABELS: Record<RadarSettingsSection, string> = {
   people: 'People & links',
   sources: 'Sources',
   webhooks: 'Webhooks',
-  portal: 'Client portal',
 };
 
 /** Short forms for the tab strip on a phone, where the full names do not fit. */
@@ -111,7 +108,6 @@ const SECTION_SHORT: Record<RadarSettingsSection, string> = {
   people: 'People',
   sources: 'Sources',
   webhooks: 'Webhooks',
-  portal: 'Portal',
 };
 
 export function RadarSettingsRoute() {
@@ -168,19 +164,11 @@ export function RadarSettingsRoute() {
   // Smart radars hold no blips. The drop box supports outbound events but
   // still refuses inbound URLs (DESIGN.md §6.2).
   const canWebhook = !isSmart;
-  // A client portal reaches a Helpdesk only (HELPDESK §3.2), so the tab is
-  // there exactly where connecting one is possible.
   const extensionTabs = uiSlots('radarSettingsTabs')
     .flat()
     .filter((tab) => tab.when(radar));
   const coreSections = RADAR_SETTINGS_SECTIONS.filter((key) =>
-    key === 'webhooks'
-      ? canWebhook
-      : key === 'sources'
-        ? !isSmart
-        : key === 'portal'
-          ? !isSmart && isClientFacingTemplate(radar.template)
-          : true,
+    key === 'webhooks' ? canWebhook : key === 'sources' ? !isSmart : true,
   );
   const sections: string[] = [...coreSections, ...extensionTabs.map((tab) => tab.key)];
   const active = section !== undefined && sections.includes(section) ? section : 'identity';
@@ -279,8 +267,6 @@ export function RadarSettingsRoute() {
         </div>
       ) : active === 'people' ? (
         <SharePanel radar={radar} onChanged={() => void refetch()} />
-      ) : active === 'portal' ? (
-        <HelpdeskPortalPanel radar={radar} />
       ) : active === 'webhooks' ? (
         <div className="flex flex-col gap-8">
           {!radar.isDropBox && <WebhooksPanel radar={radar} />}

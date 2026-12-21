@@ -39,13 +39,17 @@ import {
   topicReaders,
 } from './access.js';
 import { createBlip } from './blips.js';
-import { createIntegration, enrolRadar } from './integrations.js';
+import {
+  insertEnrolledIntegration,
+  registerFixtureTemplates,
+} from '../__fixtures__/extension-templates.js';
 import { createRadar, listRadars, setVisibility, shareRadar } from './radars.js';
 import { createRepoAgent, listRepoAgents, shareAgent } from './repo-agents.js';
 import { searchBlips } from './search.js';
 import { createTopic, listTopics, setCascade, setRadarTopic, shareTopic } from './topics.js';
 
 const hasDatabase = Boolean(process.env['DATABASE_URL']);
+registerFixtureTemplates();
 process.env['SESSION_SECRET'] ??= 'test-only-session-secret-not-used-anywhere-else';
 
 type Kind = 'personal' | 'install' | 'team';
@@ -457,8 +461,7 @@ describe.skipIf(!hasDatabase)('the organization term (real postgres)', () => {
     await join(team, operator, 'member');
     const radar = (await createRadar(operator, { name: 'Helpdesk', template: 'helpdesk' })).id;
     await file('radars', radar, team);
-    const integration = await createIntegration(operator, { name: 'portal' });
-    await enrolRadar(operator, integration.id, { radarId: radar });
+    const integration = await insertEnrolledIntegration(operator.user.id, radar);
     const actor: Actor = {
       user: operator.user,
       kind: 'integration',

@@ -29,6 +29,9 @@ import {
   chargeGuestSupport,
 } from './guest-support.js';
 import type * as Outbox from './outbox.js';
+import { registerFixtureTemplates } from '../__fixtures__/extension-templates.js';
+
+registerFixtureTemplates();
 vi.mock('./outbox.js', async (original) => ({
   ...(await original<typeof Outbox>()),
   drainOne: vi.fn(async () => false),

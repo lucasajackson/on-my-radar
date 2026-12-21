@@ -248,12 +248,13 @@ describe('routes and sign-in methods', () => {
     await get('/api/v1/partner-not');
     expect(vi.mocked(resolveIntegrationToken)).not.toHaveBeenCalled();
 
-    for (const path of ['/api/partner', '/api/v1/partner'])
-      expect(await (await get(path)).json(), path).toEqual({ kind: 'integration' });
-    // The core's own client-portal surface keeps it, without any extension.
+    // Only at the versioned mount: the unversioned twin of the same route is anonymous.
+    expect(await (await get('/api/v1/partner')).json()).toEqual({ kind: 'integration' });
+    expect((await get('/api/partner')).status).toBe(401);
+    // The open core has no such route of its own: with none installed the token is nobody anywhere.
     installExtensions([]);
     await get('/api/v1/helpdesk/radars');
-    expect(vi.mocked(resolveIntegrationToken)).toHaveBeenCalledTimes(3);
+    expect(vi.mocked(resolveIntegrationToken)).toHaveBeenCalledTimes(1);
   });
 
   it('mounts routes under /api, /api/v1 and the root, after the core', async () => {

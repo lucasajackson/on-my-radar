@@ -13,7 +13,7 @@ import { rateLimitBearer } from './rate-limit.js';
 import { observeHttp } from './metrics.js';
 import { routePath } from 'hono/route';
 import { withRequestGate } from './db/request-gate.js';
-import { attachActor, HELPDESK_PREFIX } from './auth/middleware.js';
+import { attachActor } from './auth/middleware.js';
 import { singleUserHostFence } from './auth/single-user.js';
 import { crossOriginAccess } from './cors.js';
 import { refuseCrossSiteWrites } from './csrf.js';
@@ -32,13 +32,11 @@ import { rssRouter } from './routes/rss.js';
 import { emailCaptureRoutes, emailIngestRoutes } from './routes/inbound-email.js';
 import { healthRoutes } from './routes/health.js';
 import { redirectToHttps } from './https-redirect.js';
-import { helpdeskRoutes } from './routes/helpdesk.js';
 import { anchorRoutes } from './routes/anchors.js';
 import { accountExportRoutes } from './routes/account-export.js';
 import { supportRoutes } from './routes/support.js';
 import { guestSupportRoutes } from './routes/guest-support.js';
 import { hookRoutes } from './routes/hooks.js';
-import { integrationRoutes } from './routes/integrations.js';
 import { inviteRoutes } from './routes/invites.js';
 import { mcpRoutes } from './routes/mcp.js';
 import { modelRoutes, repoAgentRoutes } from './routes/repo-agents.js';
@@ -301,7 +299,6 @@ export function createApp() {
     ['/notifications', notificationRoutes],
     ['/dashboards', dashboardRoutes],
     ['/tokens', tokenRoutes],
-    ['/integrations', integrationRoutes],
     ['/repo-agents', repoAgentRoutes],
     ['/models', modelRoutes],
     ['/admin', adminRoutes],
@@ -312,11 +309,6 @@ export function createApp() {
     app.route(`/api${path}`, routes);
     app.route(`${API_V1}${path}`, routes);
   }
-
-  // The client portal's surface, versioned only: the portal is a separately
-  // deployed client, which is what `/api/v1` is for, and `attachActor`
-  // resolves an integration credential under this prefix and nowhere else.
-  app.route(HELPDESK_PREFIX, helpdeskRoutes);
 
   /*
    * The SPA fallback is what makes client-side routes work, and it must not

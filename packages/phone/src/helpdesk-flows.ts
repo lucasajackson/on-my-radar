@@ -356,7 +356,7 @@ async function runPortalChecks(
     check(`${at} the Client portal tab does not scroll sideways`, seen.overflow <= 1, seen);
     await shot(page, outDir, `portal-tab-${width}`);
 
-    await page.goto(`${seeded.baseUrl}/settings/connections`, { waitUntil: 'networkidle2' });
+    await page.goto(`${seeded.baseUrl}/settings/client-portal`, { waitUntil: 'networkidle2' });
     const listed = await page
       .waitForFunction(
         () =>

@@ -162,6 +162,18 @@ describe('what an extension adds', () => {
     expect(paneFor('gallery')).toEqual({ rail: false, ...pane });
     expect(paneFor('nobody-draws-this')).toEqual(paneFor('stream'));
   });
+
+  it('leaves the timeline layout to the build that draws it, and reads it as the stream without one', async () => {
+    const { registerUiExtensions } = await fresh();
+    const { paneFor } = await import('./templates');
+    // The core draws no timeline: a radar whose template names one is the stream here.
+    expect(paneFor('timeline')).toEqual(paneFor('stream'));
+    const pane = { measure: 'max-w-none', contained: true };
+    expect(() =>
+      registerUiExtensions([{ name: 'a', views: { timeline: { view: Page, pane } } }]),
+    ).not.toThrow();
+    expect(paneFor('timeline')).toEqual({ rail: false, ...pane });
+  });
 });
 
 describe('the signed-in frame', () => {

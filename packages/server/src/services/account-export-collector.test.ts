@@ -38,6 +38,9 @@ import {
   STORAGE_EXPORT_HISTORY,
   STORAGE_EXPORT_PRIVATE,
 } from './account-export-schema.js';
+import { registerFixtureTemplates } from '../__fixtures__/extension-templates.js';
+
+registerFixtureTemplates();
 
 vi.mock('./storage.js', async (original) => ({
   ...(await original<typeof Storage>()),

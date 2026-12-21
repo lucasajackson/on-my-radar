@@ -35,10 +35,11 @@ export interface ExtensionRoute {
   router: Hono<AppEnv>;
   root?: boolean;
   /**
-   * Resolve an `omr_int_` integration credential under this route (the core's own client-portal
-   * routes are the only others that do). Without it the token is nobody here: the request is
-   * anonymous, as it is on every other route. A route can only add a place the credential is
-   * accepted, and its handlers still decide what the actor may do.
+   * Resolve an `omr_int_` integration credential under this route's versioned mount
+   * (`/api/v1<path>`; its exact path for a root route). Without it the token is nobody here: the
+   * request is anonymous, as it is on every other route, and so it is on this route's unversioned
+   * `/api<path>` twin. A route can only add a place the credential is accepted, and its handlers
+   * still decide what the actor may do.
    */
   credential?: 'integration';
   /** As `mcp/capabilities.ts` classifies every core route: the tool that does the same, or why none does. */

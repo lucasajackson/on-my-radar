@@ -1,11 +1,11 @@
 /**
- * The facts about a client's request that are computed from its thread, shared
- * by the portal's projection (`helpdesk.ts`) and the staff view (`blips.ts`).
+ * The facts about a client's request that are computed from its thread, which the staff view
+ * (`blips.ts`) and a build's client portal (the hosted Helpdesk) both read.
  *
  * Nothing here is stored. "Waiting on client since" and "last reply" are read
  * off the client-visible comments every time, so the clock on a card and the
  * one the portal shows cannot disagree, and neither can drift from the thread
- * (`docs/HELPDESK.md` §6; the computed-not-stored rule, DESIGN §14).
+ * (ADR-0017; the computed-not-stored rule, DESIGN §14).
  *
  * ## When a staff reply happened, as the client sees it
  *
@@ -110,57 +110,6 @@ export function clientStatusOf(
 ): ClientStatus {
   const lanes = templateFor(radar.template, radar.templateConfig as TemplateConfig | null).statuses;
   return lanes.find((lane) => lane.id === status)?.clientStatus ?? 'received';
-}
-
-/* ------------------------------- client html ------------------------------ */
-
-const ESCAPES: Record<string, string> = {
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;',
-};
-
-function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, (ch) => ESCAPES[ch] ?? ch);
-}
-
-const LINK = /\b(?:https?:\/\/|mailto:)[^\s<>"'`]+/gi;
-const TRAILING = /[.,;:!?)\]]+$/;
-
-/** One line: every piece escaped, URLs (http, https, mailto only) made links. */
-function renderLine(line: string): string {
-  let out = '';
-  let last = 0;
-  for (const match of line.matchAll(LINK)) {
-    let url = match[0];
-    const trailing = TRAILING.exec(url)?.[0] ?? '';
-    url = url.slice(0, url.length - trailing.length);
-    const start = match.index;
-    out += escapeHtml(line.slice(last, start));
-    const safe = escapeHtml(url);
-    out += `<a href="${safe}" rel="nofollow noopener noreferrer">${safe}</a>`;
-    last = start + url.length;
-  }
-  return out + escapeHtml(line.slice(last));
-}
-
-/**
- * Text for a client's screen, safe by ordering: every character is escaped
- * before any tag is added, and the only tags added are `<p>`, `<br>` and `<a>`
- * whose target is an http(s) or mailto URL. Deliberately not the dashboard's
- * markdown: no hashtag links into On My Radar, no mentions, nothing that names
- * an internal route.
- */
-export function clientHtml(text: string): string {
-  return text
-    .replace(/\r\n?/g, '\n')
-    .split(/\n{2,}/)
-    .map((paragraph) => paragraph.trim())
-    .filter((paragraph) => paragraph.length > 0)
-    .map((paragraph) => `<p>${paragraph.split('\n').map(renderLine).join('<br>')}</p>`)
-    .join('');
 }
 
 /* ----------------------------- client-text fence -------------------------- */

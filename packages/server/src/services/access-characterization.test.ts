@@ -36,12 +36,16 @@ import {
   requireTopic,
   type AccessNeed,
 } from './access.js';
-import { createIntegration, enrolRadar } from './integrations.js';
+import {
+  insertEnrolledIntegration,
+  registerFixtureTemplates,
+} from '../__fixtures__/extension-templates.js';
 import { createRadar, listRadars, setVisibility, shareRadar } from './radars.js';
 import { createRepoAgent, shareAgent, listRepoAgents } from './repo-agents.js';
 import { createTopic, listTopics, setCascade, setRadarTopic, shareTopic } from './topics.js';
 
 const hasDatabase = Boolean(process.env['DATABASE_URL']);
+registerFixtureTemplates();
 process.env['SESSION_SECRET'] ??= 'test-only-session-secret-not-used-anywhere-else';
 
 const GOLDEN = new URL('./access-characterization.golden.json', import.meta.url);
@@ -170,8 +174,10 @@ describe.skipIf(!hasDatabase)('access matrix, characterized (real postgres)', ()
     await shareAgent(owner, agentId, { topicId: cascading.id, preset: 'edit' });
 
     // The helpdesk door: the owner's integration, enrolled on the helpdesk radar only.
-    const integration = await createIntegration(owner, { name: 'portal' });
-    await enrolRadar(owner, integration.id, { radarId: must(radars.get('helpdesk')) });
+    const integration = await insertEnrolledIntegration(
+      owner.user.id,
+      must(radars.get('helpdesk')),
+    );
     integrationActor = {
       user: owner.user,
       kind: 'integration',

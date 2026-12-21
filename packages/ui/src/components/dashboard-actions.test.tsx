@@ -11,6 +11,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { BlipDto, RadarDto } from '@onmyradar/contract';
 import { DashboardBlipActions, undoFiling } from './dashboard-actions';
+import { registerFixtureTemplates } from '../__fixtures__/extension-templates';
+
+registerFixtureTemplates();
 
 vi.mock('./due-chip', () => ({ DueChip: () => null }));
 vi.mock('./blip-due', () => ({ DueControl: () => null }));

@@ -104,11 +104,6 @@ import { writeAsAgent } from '../services/agents.js';
 import { linkCharter } from '../services/charter-links.js';
 import { diffCharter, listCharterVersions, restoreCharter } from '../services/charter-versions.js';
 import { clientFacingRadarIds } from '../services/client-facing.js';
-import { getIntegration, listIntegrations, unenrolRadar } from '../services/integrations.js';
-import {
-  listIntegrationDeliveries,
-  pauseIntegrationDelivery,
-} from '../services/integration-events.js';
 import { blipUrl } from '../blip-url.js';
 import { env } from '../env.js';
 import {
@@ -2165,66 +2160,6 @@ export function buildMcpServer(principal: Actor): McpServer {
         return { deleted: subscriptionId };
       }),
   );
-  /* ------------------------------ integrations --------------------------- */
-
-  server.registerTool(
-    'list_integrations',
-    {
-      title: 'List client-portal integrations',
-      description:
-        'Your outside-system credentials (the client portal) and the client-facing radars ' +
-        'each reaches, with last use and expiry of each token. Secrets are never returned. ' +
-        'Connecting a portal, rotating or revoking its token and connecting a radar to it ' +
-        'are the account owner’s, in Settings → Connections; an agent may disconnect a radar ' +
-        'with unenroll_helpdesk_radar. With integrationId: where that integration pushes its ' +
-        'events (ids only, signed), whether delivery is paused, how many events wait, and ' +
-        'the last attempts with HTTP status. Delivery pauses itself after six failed ' +
-        'attempts and keeps every event queued; an agent may pause it with ' +
-        'pause_integration_delivery, and the owner resumes it in Settings.',
-      inputSchema: { integrationId: idSchema.optional() },
-      annotations: { readOnlyHint: true },
-    },
-    async ({ integrationId }) =>
-      guard('list_integrations', async () =>
-        integrationId
-          ? listIntegrationDeliveries(actor, integrationId)
-          : { integrations: await listIntegrations(actor) },
-      ),
-  );
-  server.registerTool(
-    'unenroll_helpdesk_radar',
-    {
-      title: 'Disconnect a Helpdesk from the client portal',
-      description:
-        'Stop an integration reaching a client-facing radar: the portal can no longer list ' +
-        'its requests or post to it. Permanent for that connection; reconnecting is the ' +
-        'account owner’s decision in a browser. Requires radars:write.',
-      inputSchema: { integrationId: idSchema, radarId: idSchema },
-      annotations: { destructiveHint: true },
-    },
-    async ({ integrationId, radarId }) =>
-      guard('unenroll_helpdesk_radar', async () => ({
-        integration: await unenrolRadar(actor, integrationId, radarId),
-      })),
-  );
-  server.registerTool(
-    'pause_integration_delivery',
-    {
-      title: 'Pause pushing events to a client portal',
-      description:
-        'Stop pushing events to the portal. Nothing is lost: events stay logged and queued, ' +
-        'the portal can still pull them, and the account owner resumes from Settings → ' +
-        'Connections, which sends the queue oldest first. Requires radars:write.',
-      inputSchema: { integrationId: idSchema },
-      annotations: { destructiveHint: false, idempotentHint: true },
-    },
-    async ({ integrationId }) =>
-      guard('pause_integration_delivery', async () => {
-        await pauseIntegrationDelivery(actor, integrationId);
-        return { integration: await getIntegration(actor, integrationId) };
-      }),
-  );
-
   /* -------------------------------- webhooks ----------------------------- */
 
   server.registerTool(

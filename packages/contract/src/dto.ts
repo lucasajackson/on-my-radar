@@ -24,7 +24,7 @@ import type {
 } from './domain.js';
 import type { TemplateConfig } from './templates.js';
 import type { RadarTheme } from './theme.js';
-import type { CommentVisibility, ExternalMarking } from './helpdesk.js';
+import type { CommentVisibility, ExternalMarking } from './client-facing.js';
 
 export interface UserDto {
   id: string;

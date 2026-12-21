@@ -4430,6 +4430,19 @@ the decisions that constrain later work:
 `docs/HELPDESK.md` is the design. Slice 1 adds the `helpdesk` template and
 the one rule that has to hold before anything reaches a client.
 
+**Where it lives now (B6).** The open core ships no Helpdesk and no Microblog.
+The two templates, the portal's `/api/v1/helpdesk` routes and projection, the
+integration credential's lifecycle and events, the three integration MCP tools
+and the "Client portal" screens are an extension of the hosted build, registered
+through the extension seams. What stays here is everything that refuses: the
+`clientFacing` flag and every rule below that reads it or the data it left
+(`never_public`, `was_client_facing`, a request row, a client-visible comment),
+comment visibility and release, `requireEnrolledRadar`, the `omr_int_` token
+check (live only on a route an extension declares `credential: 'integration'`),
+the tables, the triggers that append events, and native and guest support. A
+radar whose template this build does not register reads as a stream, and none of
+those refusals loosens for it (`unregistered-template.test.ts`).
+
 - **`clientFacing` is a registry flag, not a template id.** It means "this
   radar's content is meant to reach somebody outside, through a narrowed
   projection". Everything below reads the flag.
@@ -4457,7 +4470,7 @@ the one rule that has to hold before anything reaches a client.
   an existing grant.
 - **A client reads a fixed status, never a lane label.** Every lane on a
   client-facing template names one of six `clientStatus` values whose words
-  live in `packages/contract/src/helpdesk.ts`. `validateLanes` requires the
+  live in `packages/contract/src/client-facing.ts`. `validateLanes` requires the
   field there and refuses it elsewhere. A stored custom lane set without it
   cannot ride a template switch: the refusal names `templateConfig.lanes: null`
   as the one-call fix.
@@ -4557,7 +4570,7 @@ The W&W portal reaches a helpdesk through its own credential family, `omr_int_`
   `X-OMR-Requester-Scope`; another account's request is the same 404 as a
   missing one; the requester's account is fixed by trigger; a request never
   moves and its title and body are frozen like an email's.
-- **The projection is a whitelist** (`services/helpdesk.ts`): the request, its
+- **The projection is a whitelist** (the hosted build's `helpdesk/requests.ts`): the request, its
   `clientStatus` from the closed map, and `client` comments only, staff replies
   signed with the integration's display name and timed by their release. The
   ball-in-court clock and last reply are computed from the thread

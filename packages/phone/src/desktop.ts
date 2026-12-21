@@ -34,7 +34,7 @@
  */
 import type { Page } from 'puppeteer-core';
 import { PATIENCE_MS, shot, wait } from './harness.js';
-import type { Seeded } from './seed.js';
+import { hasTemplate, type Seeded } from './seed.js';
 import type { Check, SweepResult } from './sweep.js';
 
 /**
@@ -1377,6 +1377,7 @@ export async function runDesktopSweep(
     architecture: () => ({ side: [] }),
   };
   for (const template of Object.keys(SHAPES)) {
+    if (!hasTemplate(template)) continue;
     const radar = seeded.radars.find((r) => r.template === template);
     if (!radar) throw new Error(`the seed has no ${template} radar to measure`);
     // 2112 is a 1848px pane, the width of a 1920 screen with the sidebar furled (the production

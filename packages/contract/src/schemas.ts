@@ -32,13 +32,7 @@ import { AMEND_LIMITS, CHARTER_LIMITS, withProblem } from './amend.js';
 import { isRadarTemplate } from './templates.js';
 import { MAX_ARCHIVE_AFTER_DAYS } from './archive.js';
 import { LANE_ID_PATTERN, LANE_LIMITS } from './lanes.js';
-import {
-  CLIENT_STATUSES,
-  HELPDESK_EVENT_LIMITS,
-  HELPDESK_LIMITS,
-  INTEGRATION_LIMITS,
-  REQUESTED_COMMENT_VISIBILITIES,
-} from './helpdesk.js';
+import { CLIENT_STATUSES, REQUESTED_COMMENT_VISIBILITIES } from './client-facing.js';
 import {
   RADAR_SURFACE_KEYS,
   THEME_BODY_FONT_KEYS,
@@ -1213,93 +1207,6 @@ export type VoiceArg = z.infer<typeof voiceArgSchema>;
 
 export type DashboardUpdateInput = z.input<typeof updateDashboardSchema>;
 export type WidgetDraft = z.input<typeof widgetDraftSchema>;
-
-/* ------------------------- helpdesk slice 3 (HELPDESK §5, §3.4) -------------------------- */
-
-/**
- * Text an outside system sends. PostgreSQL cannot store a NUL character in
- * `text` or `jsonb`, so one that reached SQL was a 500 (qa-reviewer, slice 3);
- * it is refused here as the 400 it is. Every string field of these schemas goes
- * through it, and a test sends a NUL in each one over the wire.
- */
-export const NUL_REFUSAL = 'Text cannot contain a NUL character.';
-const noNul = <T extends z.ZodString>(schema: T) =>
-  schema.refine((value) => !value.includes('\u0000'), NUL_REFUSAL);
-const refText = (max: number) => noNul(z.string().trim().min(1).max(max));
-
-export const helpdeskRequesterSchema = z.object({
-  ref: refText(HELPDESK_LIMITS.ref),
-  accountRef: refText(HELPDESK_LIMITS.ref),
-  name: refText(HELPDESK_LIMITS.requesterName),
-  email: noNul(z.string().trim().min(3).max(HELPDESK_LIMITS.requesterEmail).email()),
-});
-
-export const createHelpdeskRequestSchema = z.object({
-  title: noNul(z.string().trim().min(1, 'A request needs a title').max(HELPDESK_LIMITS.title)),
-  body: noNul(z.string().trim().min(1, 'A request needs a description').max(HELPDESK_LIMITS.body)),
-  requester: helpdeskRequesterSchema,
-});
-
-export const createHelpdeskReplySchema = z.object({
-  body: noNul(z.string().trim().min(1, 'A reply needs some words').max(HELPDESK_LIMITS.reply)),
-  requester: helpdeskRequesterSchema,
-});
-
-export const listHelpdeskRequestsSchema = z.object({
-  status: z.enum(CLIENT_STATUSES).optional(),
-  cursor: cursorSchema.optional(),
-  limit: z.coerce.number().int().min(1).max(HELPDESK_LIMITS.listPage).optional(),
-});
-
-export const helpdeskThreadQuerySchema = z.object({
-  cursor: cursorSchema.optional(),
-});
-
-export type HelpdeskRequester = z.infer<typeof helpdeskRequesterSchema>;
-export type CreateHelpdeskRequestInput = z.infer<typeof createHelpdeskRequestSchema>;
-export type CreateHelpdeskReplyInput = z.infer<typeof createHelpdeskReplySchema>;
-export type ListHelpdeskRequestsQuery = z.infer<typeof listHelpdeskRequestsSchema>;
-
-export const createIntegrationSchema = z.object({
-  name: refText(INTEGRATION_LIMITS.name),
-  staffDisplayName: refText(INTEGRATION_LIMITS.staffDisplayName).optional(),
-});
-
-export const rotateIntegrationSchema = z.object({
-  /** How long the old token keeps working. 0 revokes it now (a leak). */
-  overlapHours: z
-    .number()
-    .int()
-    .min(0)
-    .max(INTEGRATION_LIMITS.maxOverlapHours)
-    .default(INTEGRATION_LIMITS.defaultOverlapHours),
-});
-
-export const enrolRadarSchema = z.object({
-  radarId: z.string().uuid(),
-  externalRef: refText(INTEGRATION_LIMITS.externalRef).optional(),
-});
-
-/* --------------------------- helpdesk slice 4 (HELPDESK §5.4) --------------------------- */
-
-export const helpdeskEventsQuerySchema = z.object({
-  /** The `cursor` of the last event already processed. Absent: from the oldest retained. */
-  after: cursorSchema.optional(),
-  limit: z.coerce.number().int().min(1).max(HELPDESK_EVENT_LIMITS.maxPage).optional(),
-});
-
-export const setIntegrationDeliverySchema = z.object({
-  /** A public https URL, or null to stop pushing (the portal can still pull). */
-  url: noNul(z.string().trim().max(2048).url('Give the full https:// address of the receiver.'))
-    .refine((value) => value.startsWith('https://'), 'The receiver must be an https:// URL.')
-    .nullable(),
-});
-
-export type HelpdeskEventsQuery = z.infer<typeof helpdeskEventsQuerySchema>;
-export type SetIntegrationDeliveryInput = z.infer<typeof setIntegrationDeliverySchema>;
-export type CreateIntegrationInput = z.infer<typeof createIntegrationSchema>;
-export type RotateIntegrationInput = z.input<typeof rotateIntegrationSchema>;
-export type EnrolRadarInput = z.infer<typeof enrolRadarSchema>;
 
 /* ----------------------------- architecture ------------------------------ */
 

@@ -11,7 +11,7 @@
 import pg from 'pg';
 import type { Page } from 'puppeteer-core';
 import { PATIENCE_MS, wait } from './harness.js';
-import type { Seeded } from './seed.js';
+import { hasTemplate, type Seeded } from './seed.js';
 import type { Check, SweepResult } from './sweep.js';
 
 interface Json {
@@ -43,22 +43,26 @@ export async function runScrollFlows(
   const db = new pg.Pool({ connectionString: databaseUrl, max: 1 });
   const long = 'A line long enough to take room in the feed. '.repeat(12);
 
-  // Five days of posts, long enough that the page scrolls at 1920x900 as well as at 390.
-  const { radar: feed } = await call('/api/radars', {
-    name: 'Scroll feed',
-    template: 'microblog',
-    templateConfig: { grouping: 'day' },
-  });
-  const feedId = feed.id;
-  for (let day = 0; day < 5; day++) {
-    for (let post = 0; post < 4; post++) {
-      const { blip } = await call(`/api/radars/${feedId}/blips`, {
-        body: `Day ${day} post ${post}. ${long}`,
-      });
-      await db.query(
-        `UPDATE blips SET created_at = now() - ($2 || ' days')::interval - ($3 || ' minutes')::interval WHERE id = $1`,
-        [blip.id, String(day + 2), String(post)],
-      );
+  // Only a build with the Microblog template has the days rail this flow jumps in.
+  let feedId: string | null = null;
+  if (hasTemplate('microblog')) {
+    // Five days of posts, long enough that the page scrolls at 1920x900 as well as at 390.
+    const { radar: feed } = await call('/api/radars', {
+      name: 'Scroll feed',
+      template: 'microblog',
+      templateConfig: { grouping: 'day' },
+    });
+    feedId = feed.id;
+    for (let day = 0; day < 5; day++) {
+      for (let post = 0; post < 4; post++) {
+        const { blip } = await call(`/api/radars/${feedId}/blips`, {
+          body: `Day ${day} post ${post}. ${long}`,
+        });
+        await db.query(
+          `UPDATE blips SET created_at = now() - ($2 || ' days')::interval - ($3 || ' minutes')::interval WHERE id = $1`,
+          [blip.id, String(day + 2), String(post)],
+        );
+      }
     }
   }
   const { radar: talk } = await call('/api/radars', {
@@ -126,15 +130,19 @@ export async function runScrollFlows(
     // The target sits at the pane's top, below the sticky radar header.
     atTop: boolean;
   }> = [
-    {
-      what: 'microblog day',
-      radar: feedId,
-      ready: '.cols-index .day-row',
-      click: '.cols-index .day-row:nth-of-type(4)',
-      target: '.timeline-day',
-      index: 3,
-      atTop: true,
-    },
+    ...(feedId
+      ? [
+          {
+            what: 'microblog day',
+            radar: feedId,
+            ready: '.cols-index .day-row',
+            click: '.cols-index .day-row:nth-of-type(4)',
+            target: '.timeline-day',
+            index: 3,
+            atTop: true,
+          },
+        ]
+      : []),
     {
       what: 'discussion thread',
       radar: talk.id,

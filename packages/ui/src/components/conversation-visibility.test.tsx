@@ -13,6 +13,9 @@ import type { BlipDto, CommentDto } from '@onmyradar/contract';
 import { api } from '../lib/api';
 import { must, setNativeValue } from '../lib/must';
 import { Conversation } from './conversation';
+import { registerFixtureTemplates } from '../__fixtures__/extension-templates';
+
+registerFixtureTemplates();
 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,

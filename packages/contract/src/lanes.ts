@@ -46,7 +46,7 @@ import {
   type BlipStatusDef,
 } from './templates.js';
 import { listWithOr } from './prose.js';
-import { CLIENT_STATUSES, isClientStatus } from './helpdesk.js';
+import { CLIENT_STATUSES, isClientStatus } from './client-facing.js';
 
 /**
  * The bounds, in one object so the rules, the schema, the refusal messages and

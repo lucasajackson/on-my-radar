@@ -7,6 +7,9 @@ import type { MemberDto, RadarDto } from '@onmyradar/contract';
 import { api } from '../lib/api';
 import { SharePanel } from './radar-sharing';
 import { useMentionCandidates } from './mention-input';
+import { registerFixtureTemplates } from '../__fixtures__/extension-templates';
+
+registerFixtureTemplates();
 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,

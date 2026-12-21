@@ -1,7 +1,7 @@
 /** Header search against real data, including late network responses and radar-prioritized navigation. */
 import type { HTTPRequest, Page } from 'puppeteer-core';
 import { PHONE, shot, must } from './harness.js';
-import type { Seeded } from './seed.js';
+import { hasTemplate, type Seeded } from './seed.js';
 import type { Check, SweepResult } from './sweep.js';
 const INPUT = '#global-search';
 const RESULTS = '[role="listbox"][aria-label="Search results"]';
@@ -289,7 +289,11 @@ export async function runHeaderSearch(
     const response = await fetch(`${seeded.baseUrl}/api/radars`, {
       method: 'POST',
       headers: { cookie: seeded.ownerCookie, 'content-type': 'application/json' },
-      body: JSON.stringify({ name: `Search theme ${name}`, template: 'microblog', theme }),
+      body: JSON.stringify({
+        name: `Search theme ${name}`,
+        template: hasTemplate('microblog') ? 'microblog' : 'stream',
+        theme,
+      }),
     });
     if (!response.ok) throw new Error(`Theme fixture failed: ${response.status}`);
     const { radar } = (await response.json()) as { radar: { id: string } };

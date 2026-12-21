@@ -42,12 +42,7 @@ import type {
   ApiErrorDto,
   ApiTokenDto,
   McpAvailabilityDto,
-  CreateIntegrationInput,
   CreateTokenInput,
-  EnrolRadarInput,
-  IntegrationDeliveriesDto,
-  IntegrationDto,
-  RotateIntegrationInput,
   BlipDto,
   CommentDto,
   DashboardQueryResultDto,
@@ -838,39 +833,6 @@ export const api = {
     grants: () => get<{ grants: OAuthGrantDto[] }>('/api/tokens/grants'),
     revokeGrant: (clientId: string) =>
       del<{ revoked: number }>(`/api/tokens/grants/${encodeURIComponent(clientId)}`),
-  },
-
-  /** Client-portal integration credentials (docs/HELPDESK.md §3.4). */
-  integrations: {
-    list: () => get<{ integrations: IntegrationDto[] }>('/api/integrations'),
-    create: (input: CreateIntegrationInput) =>
-      post<{ integration: IntegrationDto }>('/api/integrations', input),
-    rotate: (id: string, input: RotateIntegrationInput) =>
-      post<{ integration: IntegrationDto }>(`/api/integrations/${seg(id)}/rotate`, input),
-    revokePrevious: (id: string) =>
-      post<{ integration: IntegrationDto }>(`/api/integrations/${seg(id)}/revoke-previous`, {}),
-    revoke: (id: string) =>
-      post<{ integration: IntegrationDto }>(`/api/integrations/${seg(id)}/revoke`, {}),
-    enrol: (id: string, input: EnrolRadarInput) =>
-      post<{ integration: IntegrationDto }>(`/api/integrations/${seg(id)}/radars`, input),
-    unenrol: (id: string, radarId: string) =>
-      del<{ integration: IntegrationDto }>(`/api/integrations/${seg(id)}/radars/${seg(radarId)}`),
-    /** Events to the portal (§5.4): where they are pushed, and the controls on it. */
-    setDelivery: (id: string, url: string | null) =>
-      put<{ integration: IntegrationDto }>(`/api/integrations/${seg(id)}/delivery`, { url }),
-    rotateDeliverySecret: (id: string) =>
-      post<{ integration: IntegrationDto }>(
-        `/api/integrations/${seg(id)}/delivery/rotate-secret`,
-        {},
-      ),
-    pauseDelivery: (id: string) =>
-      post<{ integration: IntegrationDto }>(`/api/integrations/${seg(id)}/delivery/pause`, {}),
-    resumeDelivery: (id: string) =>
-      post<{ integration: IntegrationDto }>(`/api/integrations/${seg(id)}/delivery/resume`, {}),
-    testDelivery: (id: string) =>
-      post<{ integration: IntegrationDto }>(`/api/integrations/${seg(id)}/delivery/test`, {}),
-    deliveries: (id: string) =>
-      get<IntegrationDeliveriesDto>(`/api/integrations/${seg(id)}/deliveries`),
   },
 
   /** The Agent Repo — every call is the same service the MCP tools use. */

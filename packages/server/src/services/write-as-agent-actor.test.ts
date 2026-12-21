@@ -16,6 +16,9 @@ import { claimBlip, createBlip, updateBlip } from './blips.js';
 import { createComment } from './comments.js';
 import { createRadar } from './radars.js';
 import { createRepoAgent } from './repo-agents.js';
+import { registerFixtureTemplates } from '../__fixtures__/extension-templates.js';
+
+registerFixtureTemplates();
 
 const hasDatabase = Boolean(process.env['DATABASE_URL']);
 process.env['SESSION_SECRET'] ??= 'test-only-session-secret-not-used-anywhere-else';

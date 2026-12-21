@@ -37,7 +37,6 @@ it('paints Connections only once its lists have settled, so "New token" cannot m
     agents: [],
     mcp: { enabled: true, url: 'http://localhost/mcp' },
   });
-  vi.spyOn(api.integrations, 'list').mockResolvedValue({ integrations: [] });
   vi.spyOn(api.agentRepo, 'list').mockResolvedValue({ agents: [] });
   // Connected apps is the late one.
   let land: (value: { grants: [] }) => void = () => undefined;
@@ -162,7 +161,6 @@ it('tells two connected apps with one name apart', async () => {
       app('omr_client_77d0e1f2cccc3333', 5000, 'Cursor'),
     ],
   });
-  vi.spyOn(api.integrations, 'list').mockResolvedValue({ integrations: [] });
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
@@ -270,7 +268,6 @@ it('has no identities any more: tokens say who they write as, and a new one can 
   const create = vi
     .spyOn(api.tokens, 'create')
     .mockResolvedValue({ token: { ...token('new', null), token: 'omr_secret' } });
-  vi.spyOn(api.integrations, 'list').mockResolvedValue({ integrations: [] });
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);

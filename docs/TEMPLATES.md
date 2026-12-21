@@ -24,7 +24,6 @@ intentions rather than branching on its name.
 | ---------------- | ------------------------------ | ------------------------------------------------------- |
 | **Stream**       | capture, triage                | nothing. It is the baseline, deliberately               |
 | **Kanban**       | move between columns           | the board, and the lane a card sits in                  |
-| **Microblog**    | post                           | the absence of triage chrome; a diary if grouped        |
 | **Reading list** | queue it, open it, finish it   | queue order, the link as the object, link-first capture |
 | **Decision log** | propose, decide, **supersede** | ledger layout, chronicle order, the supersession link   |
 | **Architecture** | **amend**, propose, decide     | a charter whose accepted amendments strike its text     |
@@ -400,18 +399,23 @@ Reorder the lanes and you reorder the radar.
 
 ### Shipped
 
-| Template         | Layout       | Order      | Lanes                                                                                                         |
-| ---------------- | ------------ | ---------- | ------------------------------------------------------------------------------------------------------------- |
-| **Stream**       | stream       | captured   | none — triage by `state`                                                                                      |
-| **Kanban**       | board        | captured   | Backlog · To do · In progress · Blocked · Done                                                                |
-| **Microblog**    | timeline     | captured   | none; `grouping: 'day'` makes it a diary                                                                      |
-| **Reading list** | reader       | captured   | Unread · Reading · Finished · Abandoned                                                                       |
-| **Decision log** | log          | chronicle  | Proposed · Accepted · Rejected · Superseded                                                                   |
-| **Discussion**   | discussion   | discussion | Open · Resolved                                                                                               |
-| **Architecture** | architecture | chronicle  | Charter · Proposed · Accepted · Rejected · Repealed · Boundaries · Contracts (fixed: no custom lanes)         |
-| **Helpdesk**     | board        | captured   | New · Scheduled · In progress · Waiting on client · Resolved · Declined, each mapped to a fixed client status |
+| Template         | Layout       | Order      | Lanes                                                                                                 |
+| ---------------- | ------------ | ---------- | ----------------------------------------------------------------------------------------------------- |
+| **Stream**       | stream       | captured   | none — triage by `state`                                                                              |
+| **Kanban**       | board        | captured   | Backlog · To do · In progress · Blocked · Done                                                        |
+| **Reading list** | reader       | captured   | Unread · Reading · Finished · Abandoned                                                               |
+| **Decision log** | log          | chronicle  | Proposed · Accepted · Rejected · Superseded                                                           |
+| **Discussion**   | discussion   | discussion | Open · Resolved                                                                                       |
+| **Architecture** | architecture | chronicle  | Charter · Proposed · Accepted · Rejected · Repealed · Boundaries · Contracts (fixed: no custom lanes) |
 
-Helpdesk is the one template with a client side (`clientFacing`): it is never
+Two templates are not in the open core: the Microblog (timeline layout, no lanes,
+`grouping: 'day'` makes it a diary) and the Helpdesk (a board of New · Scheduled ·
+In progress · Waiting on client · Resolved · Declined). A build adds them through the
+template seam (`ServerExtension.templates`, and `registerRadarTemplates` for the web
+client), and a radar on one this build lacks reads as a stream. They ship with the
+hosted edition.
+
+A client-facing template (`clientFacing`) is the one kind with a client side: it is never
 public, and every lane names one of six fixed `clientStatus` values, so a lane
 an agent renames can never change what a client reads. It may be shared with
 internal collaborators, who see its internal notes; never with a client.

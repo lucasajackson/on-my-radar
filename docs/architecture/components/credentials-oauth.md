@@ -48,4 +48,4 @@ Mints, resolves and revokes the long-lived credentials an agent or script uses: 
 ## 5. Known gaps and unverified facts
 
 - `docs/DESIGN.md` and `mcp/capabilities.ts` (around line 430) describe invite acceptance as needing the signed-in recipient; the route is unauthenticated and previews only, the claim happening at sign-in (M1). The doc comment is stale.
-- The `omr_int_` integration credential is resolved in `auth/integration.ts` and confined to `/api/v1/helpdesk` by `auth/middleware.ts`; it is described under M18.
+- The `omr_int_` integration credential is resolved in `auth/integration.ts` and confined by `auth/middleware.ts` to routes an extension declares `credential: 'integration'` (the hosted build's `/api/v1/helpdesk`); it is described under M18.

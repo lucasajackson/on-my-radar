@@ -8,6 +8,9 @@ import { DEFAULT_RADAR_THEME, templateFor, type RadarDto } from '@onmyradar/cont
 import { api } from '../lib/api';
 import { paneFor } from '../templates';
 import { PublicRadarRoute } from './public-radar';
+import { registerFixtureTemplates } from '../__fixtures__/extension-templates';
+
+registerFixtureTemplates();
 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,

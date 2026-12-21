@@ -25,6 +25,9 @@ import {
   shareAgent,
 } from '../services/repo-agents.js';
 import { httpTransport } from './test-client.js';
+import { registerFixtureTemplates } from '../__fixtures__/extension-templates.js';
+
+registerFixtureTemplates();
 
 type CommentRead = {
   id: string;

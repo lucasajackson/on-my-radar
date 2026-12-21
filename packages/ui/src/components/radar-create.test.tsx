@@ -7,6 +7,9 @@ import type { TopicDto } from '@onmyradar/contract';
 import { api } from '../lib/api';
 import { NewRadarDialog } from './radar-create';
 import { must, setNativeValue } from '../lib/must';
+import { registerFixtureTemplates } from '../__fixtures__/extension-templates';
+
+registerFixtureTemplates();
 
 let root: Root;
 let host: HTMLDivElement;

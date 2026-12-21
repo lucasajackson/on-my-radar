@@ -11,6 +11,9 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { BlipDto } from '@onmyradar/contract';
 import { api } from '../lib/api';
 import { BlipCard } from './blips';
+import { registerFixtureTemplates } from '../__fixtures__/extension-templates';
+
+registerFixtureTemplates();
 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,

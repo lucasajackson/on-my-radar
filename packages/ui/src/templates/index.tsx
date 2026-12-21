@@ -23,7 +23,6 @@ import { ArchitectureView } from './architecture';
 import { BoardView } from './board';
 import { DiscussionView } from './discussion';
 import { LogView } from './log';
-import { TimelineView } from './timeline';
 import { ReaderView } from './reader';
 import { StreamView } from './stream';
 import { uiSlots } from '../extensions';
@@ -86,10 +85,11 @@ export function readingProps({ linkTags, publicSlug }: ReadingContext) {
   };
 }
 
-const VIEWS: Record<RadarLayout, (props: TemplateViewProps) => React.ReactElement> = {
+/** The layouts the core draws. `timeline` is a layout of the hosted build's Microblog, drawn by its extension. */
+type CoreLayout = Exclude<RadarLayout, 'timeline'>;
+const VIEWS: Record<CoreLayout, (props: TemplateViewProps) => React.ReactElement> = {
   stream: StreamView,
   board: BoardView,
-  timeline: TimelineView,
   log: LogView,
   discussion: DiscussionView,
   architecture: ArchitectureView,
@@ -114,9 +114,8 @@ export interface Pane {
   rail?: boolean;
 }
 const WIDE = 'max-w-[var(--radar-max)]';
-const PANES: Record<RadarLayout, Pane> = {
+const PANES: Record<CoreLayout, Pane> = {
   stream: { measure: WIDE, contained: true, rail: true },
-  timeline: { measure: WIDE, contained: true },
   log: { measure: WIDE, contained: true },
   board: { measure: WIDE },
   architecture: { measure: WIDE },
@@ -143,7 +142,7 @@ export function TemplateView(props: TemplateViewProps & { layout: RadarLayout })
   const layout = asked === 'architecture' && rest.publicSlug ? 'stream' : asked;
   // A layout this build does not know (a newer server) is drawn as the stream.
   const View =
-    (VIEWS as Partial<Record<string, (typeof VIEWS)[RadarLayout]>>)[layout] ??
+    (VIEWS as Partial<Record<string, (typeof VIEWS)[CoreLayout]>>)[layout] ??
     extensionView(layout)?.view ??
     StreamView;
   // One radar's view never carries over to another's: an editing session saves to the radar it began in.

@@ -26,7 +26,10 @@ import {
   wait,
 } from './harness.js';
 import type { Rect } from './harness.js';
-import type { Seeded } from './seed.js';
+import { hasTemplate, type Seeded } from './seed.js';
+
+/** The radar the settings checks open: the Microblog where the build has one, else a stream. */
+const settingsTemplate = hasTemplate('microblog') ? 'microblog' : 'stream';
 
 export interface Check {
   readonly name: string;
@@ -1739,8 +1742,8 @@ export async function runSweep(page: Page, outDir: string, seeded: Seeded): Prom
    * CLOSED at rest and costs one row, which is the entire design.
    */
   {
-    const microblog = seeded.radars.find((r) => r.template === 'microblog');
-    if (!microblog) throw new Error('the seed has no microblog to open settings on');
+    const microblog = seeded.radars.find((r) => r.template === settingsTemplate);
+    if (!microblog) throw new Error('the seed has no radar to open settings on');
     await goto(`/radar/${microblog.id}/settings?section=appearance`);
     await shot(page, outDir, '80-settings-picker');
 
@@ -1895,8 +1898,8 @@ export async function runSweep(page: Page, outDir: string, seeded: Seeded): Prom
 
   // The settings tabs share one save: a tab switch must preserve the draft.
   {
-    const radar = seeded.radars.find((r) => r.template === 'microblog');
-    if (!radar) throw new Error('the seed has no microblog for draft navigation');
+    const radar = seeded.radars.find((r) => r.template === settingsTemplate);
+    if (!radar) throw new Error('the seed has no radar for draft navigation');
     await goto(`/radar/${radar.id}/settings`);
     await page.type('::-p-aria([name="Name"][role="textbox"])', ' draft');
     const expected = await page.$eval(
@@ -1929,7 +1932,9 @@ export async function runSweep(page: Page, outDir: string, seeded: Seeded): Prom
   // leaked route state by incidentally unmounting the form.
   {
     const source = seeded.radars.find((r) => r.template === 'stream');
-    const target = seeded.radars.find((r) => r.template === 'microblog');
+    const target = seeded.radars.find(
+      (r) => r.template === (hasTemplate('microblog') ? 'microblog' : 'kanban'),
+    );
     if (!source || !target) throw new Error('the seed lacks navigation radars');
     await goto(`/radar/${target.id}`);
     const navigateRadar = async (id: string) => {
@@ -1968,8 +1973,8 @@ export async function runSweep(page: Page, outDir: string, seeded: Seeded): Prom
    * so a dialog added later is covered without anybody editing this block.
    */
   {
-    const microblog = seeded.radars.find((r) => r.template === 'microblog');
-    if (!microblog) throw new Error('the seed has no microblog for the dialog gate');
+    const microblog = seeded.radars.find((r) => r.template === settingsTemplate);
+    if (!microblog) throw new Error('the seed has no radar for the dialog gate');
     await goto(`/radar/${microblog.id}/settings`);
     await clickText('Delete radar');
     await page.waitForSelector('[role="dialog"]', { timeout: PATIENCE_MS }).catch(() => null);
@@ -2118,11 +2123,12 @@ export async function runSweep(page: Page, outDir: string, seeded: Seeded): Prom
       overflowingRight: facts.overflowingRight,
     });
     check(`[${tag}] the page does not scroll sideways`, facts.bodyScrollsSideways === false, facts);
-    check(
-      `[${tag}] a published microblog is drawn as a timeline, not a stream`,
-      surface.timeline === 1 && surface.posts > 0,
-      { timeline: surface.timeline, posts: surface.posts },
-    );
+    if (hasTemplate('microblog'))
+      check(
+        `[${tag}] a published microblog is drawn as a timeline, not a stream`,
+        surface.timeline === 1 && surface.posts > 0,
+        { timeline: surface.timeline, posts: surface.posts },
+      );
     check(`[${tag}] a stranger is offered no way to write`, surface.composers === 0, {
       composers: surface.composers,
     });

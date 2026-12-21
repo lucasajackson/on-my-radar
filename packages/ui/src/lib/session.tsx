@@ -25,8 +25,6 @@ export const queryKeys = {
   dashboards: ['dashboards'] as const,
   tokens: ['tokens'] as const,
   grants: ['oauth-grants'] as const,
-  /** Client-portal credentials and the helpdesks each reaches (HELPDESK §3.4). */
-  integrations: ['integrations'] as const,
   repoAgents: ['repo-agents'] as const,
   repoAgent: (id: string) => ['repo-agent', id] as const,
   /*

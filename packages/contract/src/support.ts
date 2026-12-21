@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { ClientStatus } from './helpdesk.js';
+import type { ClientStatus } from './client-facing.js';
 
 const noNul = (value: string) => !value.includes('\u0000');
 
