@@ -12,7 +12,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { registerRadarTemplates } from '@onmyradar/contract';
+import { registerRadarTemplates, type BlipStatusDef } from '@onmyradar/contract';
 import { createApp } from '../app.js';
 import { createSession, SESSION_COOKIE } from '../auth/session.js';
 import { closeDb, getDb, schema } from '../db/client.js';
@@ -141,12 +141,22 @@ describe.skipIf(!hasDatabase)('a core without the Helpdesk template (real postgr
   it('refuses to change its template, and keeps it across a settings save', async () => {
     const err = await refusal(updateRadar(owner, radarId, { template: 'kanban' }));
     expect(err).toMatchObject({ status: 409, code: 'template_unregistered' });
+    const lanes: BlipStatusDef[] = [
+      { id: 'triage', label: 'Triage', state: 'inbox', clientStatus: 'in_progress' },
+      { id: 'done', label: 'Done', state: 'done', clientStatus: 'resolved' },
+    ];
+    await getDb()
+      .update(schema.radars)
+      .set({ templateConfig: { lanes } })
+      .where(eq(schema.radars.id, radarId));
     await updateRadar(owner, radarId, { name: 'Client site', template: 'stream' });
     const [stored] = await getDb()
-      .select({ template: schema.radars.template })
+      .select({ template: schema.radars.template, templateConfig: schema.radars.templateConfig })
       .from(schema.radars)
       .where(eq(schema.radars.id, radarId));
     expect(stored?.template).toBe('helpdesk');
+    // The lanes' client statuses wait for the extension rather than being stripped.
+    expect(stored?.templateConfig).toMatchObject({ lanes });
   });
 
   it('gives the integration credential no standing anywhere', async () => {

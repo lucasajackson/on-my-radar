@@ -1261,7 +1261,10 @@ export async function updateRadar(
       input.template ?? access.radar.template,
       patch.templateConfig ?? asStored(access.radar.templateConfig) ?? {},
     );
-    if (!isClientFacingTemplate(input.template ?? access.radar.template)) {
+    // Only a template this build knows can be judged not client-facing: an unregistered one (its
+    // extension is not installed) keeps its lanes' client statuses for when it is again.
+    const landsOn = input.template ?? access.radar.template;
+    if (isRadarTemplate(landsOn) && !isClientFacingTemplate(landsOn)) {
       const stripped = withoutClientStatuses(
         patch.templateConfig ?? asStored(access.radar.templateConfig) ?? {},
       );
