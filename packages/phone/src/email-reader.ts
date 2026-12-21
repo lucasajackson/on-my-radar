@@ -1,7 +1,7 @@
 /** Browser contract checks; MIME/storage persistence is covered by server integration tests. */
 import type { HTTPRequest, Page } from 'puppeteer-core';
-import { RADAR_TEMPLATES } from '@onmyradar/contract';
-import type { BlipDto, EmailDetailDto, EmailSummaryDto, RadarTemplate } from '@onmyradar/contract';
+import { templateFor } from '@onmyradar/contract';
+import type { BlipDto, EmailDetailDto, EmailSummaryDto } from '@onmyradar/contract';
 import { PHONE, shot, must } from './harness.js';
 import type { Seeded } from './seed.js';
 import type { Check, SweepResult } from './sweep.js';
@@ -126,7 +126,7 @@ export async function runEmailReaderFlows(
     for (const radar of seeded.radars) {
       // A reader lists stories by title and shows a captured email in full once opened
       // (reader.test.tsx), so it has no compact card to measure.
-      if (RADAR_TEMPLATES[radar.template as RadarTemplate].layout === 'reader') continue;
+      if (templateFor(radar.template).layout === 'reader') continue;
       await page.goto(`${seeded.baseUrl}/radar/${radar.id}`, { waitUntil: 'networkidle2' });
       await page.waitForSelector('.email-card-subject');
       check(
