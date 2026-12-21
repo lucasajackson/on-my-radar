@@ -498,6 +498,12 @@ export function ConnectionsSettings() {
         </details>
       </Section>
 
+      {uiSlots('connectionsPanels')
+        .flat()
+        .map((Panel, i) => (
+          <Panel key={i} />
+        ))}
+
       {creating ? (
         <NewTokenDialog
           onClose={() => setCreating(false)}

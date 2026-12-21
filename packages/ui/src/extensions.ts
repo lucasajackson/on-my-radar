@@ -29,6 +29,11 @@ export interface UiExtension {
    * leaves alone. One extension at most.
    */
   frame?: { top?: ComponentType; rail?: ComponentType; shell?: ComponentType<FrameShellProps> };
+  /**
+   * Panels at the foot of Settings → Connections, after the core's own. Each decides for itself
+   * whether it shows (it renders `null` when not), so a panel only some people see adds no section.
+   */
+  connectionsPanels?: readonly ComponentType[];
   /** Account settings sections, each at `/settings/<key>`, after the core's. */
   settingsSections?: readonly {
     key: string;

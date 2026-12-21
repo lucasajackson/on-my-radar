@@ -106,6 +106,13 @@ describe('what an extension adds', () => {
     );
   });
 
+  it('adds panels to Settings → Connections, and with none adds nothing', async () => {
+    const { registerUiExtensions, uiSlots } = await fresh();
+    expect(uiSlots('connectionsPanels')).toEqual([]);
+    registerUiExtensions([{ name: 'hosted', connectionsPanels: [Page] }]);
+    expect(uiSlots('connectionsPanels')).toEqual([[Page]]);
+  });
+
   it('never takes a core page, in a production build too', async () => {
     // The router's duplicate-route invariant; production builds drop only its message.
     vi.stubEnv('NODE_ENV', 'production');
