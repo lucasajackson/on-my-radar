@@ -175,8 +175,13 @@ const RADARS: Record<RadarTemplate | BuildTemplate, RadarSpec> = {
  */
 const EMPTY_RADAR = { name: 'Empty', accent: 'slate', glyph: 'target' } as const;
 
-/** Radars the collaborator is invited to, and therefore the ones with unread. */
-const SHARED_WITH_MATE = ['House', 'Ideas', 'Reading', 'Workshop'] as const;
+/**
+ * Radars the collaborator is invited to, and therefore the ones with unread. Ideas is the microblog,
+ * so it is shared only when the build has that template.
+ */
+const SHARED_WITH_MATE = ['House', 'Ideas', 'Reading', 'Workshop'].filter(
+  (name) => name !== RADARS.microblog.name || hasTemplate('microblog'),
+);
 
 /** Radars filed under the topic. Overlaps SHARED_WITH_MATE so the roll-up is non-zero. */
 const IN_TOPIC = ['House', 'Reading', 'Decisions'] as const;
