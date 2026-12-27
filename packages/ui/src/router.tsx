@@ -24,7 +24,7 @@
  * `<Link to>`, every `navigate({ to })` and every URL a person has bookmarked
  * mean exactly what they meant before.
  */
-import { useEffect, useRef } from 'react';
+import { createElement, useEffect, useRef, type ReactNode } from 'react';
 import {
   createRootRoute,
   lazyRouteComponent,
@@ -79,7 +79,7 @@ const PublicRadarRoute = lazyRouteComponent(
 );
 const RadarRoute = lazyRouteComponent(() => import('./routes/radar'), 'RadarRoute');
 import { RADAR_SETTINGS_SECTIONS } from './lib/radar-settings';
-import { sealUiExtensions, signedInFrame, uiSlots } from './extensions';
+import { sealUiExtensions, signedInFrame, uiNotFound, uiSlots } from './extensions';
 import { legacySettingsTarget } from './lib/settings-sections';
 const RadarSettingsRoute = lazyRouteComponent(
   () => import('./routes/radar-settings'),
@@ -199,7 +199,7 @@ const appRoute = createRoute({
   component: AppFrame,
 });
 
-function NotFound() {
+function NotFoundPage() {
   return (
     <div className="flex min-h-full flex-col items-center justify-center gap-3 px-6 py-20 text-center">
       <h1 className="text-[19px] font-semibold tracking-tight">Nothing here</h1>
@@ -210,6 +210,27 @@ function NotFound() {
         Go home
       </Link>
     </div>
+  );
+}
+
+/**
+ * A page that belongs to a person but sits beside the signed-in section (not found, help): inside
+ * the frame once the session is an active one, so the rail and the way home are still there; bare
+ * for anyone else. It is its own frame mount, not `appRoute`'s: only an address that is nothing, or
+ * the help page, ever lands here.
+ */
+function InFrameWhenSignedIn({ children }: { children: ReactNode }) {
+  const { user, loading } = useSession();
+  if (loading) return <Spinner label="One moment" />;
+  return user?.state === 'active' ? <SignedInFrame>{children}</SignedInFrame> : <>{children}</>;
+}
+
+function NotFound() {
+  const Page = uiNotFound();
+  return (
+    <InFrameWhenSignedIn>
+      {Page ? createElement(Page, { core: NotFoundPage }) : <NotFoundPage />}
+    </InFrameWhenSignedIn>
   );
 }
 
@@ -256,7 +277,11 @@ const supportRoute = createRoute({
       ? { request: search['request'] }
       : {}),
   }),
-  component: SupportRoute,
+  component: () => (
+    <InFrameWhenSignedIn>
+      <SupportRoute />
+    </InFrameWhenSignedIn>
+  ),
 });
 
 const publicRadarRoute = createRoute({

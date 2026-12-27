@@ -219,7 +219,7 @@ export function RadarSettingsRoute() {
         the page as the only scroll region, which is the actual fix for the
         three-nested-scrollers problem.
       */}
-      <nav className="scroll-area section-tabs" aria-label="Settings sections">
+      <nav className="scroll-area section-tabs rv-tabs" aria-label="Settings sections">
         {sections.map((key) => (
           <Link
             key={key}
@@ -227,7 +227,7 @@ export function RadarSettingsRoute() {
             params={{ radarId }}
             search={{ section: key }}
             replace
-            className={`section-tab ${active === key ? 'is-active' : ''}`}
+            className={`section-tab rv-tab ${active === key ? 'is-active' : ''}`}
             aria-current={active === key ? 'page' : undefined}
             // At 390 the strip scrolls, and the sixth tab (Client portal) sat
             // past its edge while active: a page open on a tab you cannot see.

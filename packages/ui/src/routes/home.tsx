@@ -56,8 +56,12 @@ export function HomeRoute() {
   const dashboards = useMemo(() => dashboardsQuery.data?.dashboards ?? [], [dashboardsQuery.data]);
   const radars = radarData?.radars ?? [];
   const active = dashboards.find((d) => d.id === activeId) ?? dashboards[0] ?? null;
-  // The tab's own name once there is more than one; "Dashboards" otherwise.
-  useDocumentTitle(dashboards.length > 1 && active ? active.name : 'Dashboards');
+  // The tab's own name once there is more than one; "Dashboards" otherwise, and when the tab is
+  // named for the app itself ("On My Radar · On My Radar" says nothing).
+  const tabName = dashboards.length > 1 && active ? active.name : null;
+  useDocumentTitle(
+    tabName && tabName.trim().toLowerCase() !== 'on my radar' ? tabName : 'Dashboards',
+  );
   const hiddenIds = new Set(
     active?.widgets.filter((widget) => emptyWidgets[widget.id]).map((widget) => widget.id) ?? [],
   );

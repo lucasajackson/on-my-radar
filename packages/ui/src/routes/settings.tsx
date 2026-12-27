@@ -44,7 +44,7 @@ import {
   settingsPath,
   type SettingsSection,
 } from '../lib/settings-sections';
-import { hostOwnsTheme, uiSlots } from '../extensions';
+import { hostOwnsAccountMenu, hostOwnsTheme, uiSlots } from '../extensions';
 
 /**
  * The part of a client id that differs between two apps. Every id opens with
@@ -125,14 +125,14 @@ export function SettingsLayout() {
         <p className="instrument mt-1 truncate">{user?.email}</p>
       </header>
       {/* Desktop only: on a phone the sections are the list at /settings. */}
-      <nav className="section-tabs hidden lg:flex" aria-label="Settings sections">
+      <nav className="section-tabs rv-tabs hidden lg:flex" aria-label="Settings sections">
         {sections.map((section) => {
           const selected = (active ?? 'profile') === section.key;
           return (
             <Link
               key={section.key}
               to={section.to}
-              className={`section-tab ${selected ? 'is-active' : ''}`}
+              className={`section-tab rv-tab ${selected ? 'is-active' : ''}`}
               aria-current={selected ? 'page' : undefined}
             >
               {section.label}
@@ -348,6 +348,8 @@ function AccountActions() {
   const { user } = useSession();
   const signOut = useSignOut();
   const singleUser = useSingleUser();
+  // The host's account menu has Admin and Sign out: not a second copy of them here.
+  if (hostOwnsAccountMenu()) return null;
   return (
     <Section title="Account">
       <div className="flex flex-wrap items-center gap-2">

@@ -100,17 +100,24 @@ export function SupportRoute() {
   if (error) return <QueryError error={error} resource="Session" retry={refresh} />;
   if (loading) return <Spinner label="Checking your account" />;
   const request = thread.data?.pages[0]?.request;
+  // An active person has the app's frame around this page (router.tsx), which has the way home.
+  const framed = user?.state === 'active';
+  const Wrap = framed ? 'div' : 'main';
   return (
-    <main className="support-surface mx-auto w-full max-w-3xl px-5 py-8 sm:px-8">
-      <header className="mb-8 flex items-center justify-between gap-4">
-        <span className="flex items-center gap-3">
-          <Mark size={28} />
-          <span className="instrument">On My Radar · Help</span>
-        </span>
-        <Link className="text-link" to={user?.state === 'pending' ? '/waiting' : '/'}>
-          Back
-        </Link>
-      </header>
+    <Wrap
+      className={`support-surface mx-auto w-full ${framed ? 'max-w-[760px] px-4 py-5 sm:px-6' : 'max-w-3xl px-5 py-8 sm:px-8'}`}
+    >
+      {framed ? null : (
+        <header className="mb-8 flex items-center justify-between gap-4">
+          <span className="flex items-center gap-3">
+            <Mark size={28} />
+            <span className="instrument">On My Radar · Help</span>
+          </span>
+          <Link className="text-link" to={user?.state === 'pending' ? '/waiting' : '/'}>
+            Back
+          </Link>
+        </header>
+      )}
       <h1 className="font-serif text-3xl">Contact support</h1>
       <p className="mt-3 text-[color:var(--omr-text-muted)]">
         Send a private request and follow the replies here. Only you and the support team can read
@@ -302,6 +309,6 @@ export function SupportRoute() {
           )}
         </>
       )}
-    </main>
+    </Wrap>
   );
 }

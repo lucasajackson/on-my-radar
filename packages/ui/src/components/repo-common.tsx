@@ -230,14 +230,17 @@ export function Segmented<T extends string>({
   onChange,
   options,
   label,
+  className = '',
 }: {
   value: T;
   onChange: (next: T) => void;
   options: ReadonlyArray<{ value: T; label: ReactNode }>;
   label: string;
+  /** More classes for the group, e.g. `rv-seg` where a host's stylesheet (Sapphire) draws it. */
+  className?: string;
 }) {
   return (
-    <div className="segmented" role="group" aria-label={label}>
+    <div className={`segmented ${className}`.trim()} role="group" aria-label={label}>
       {options.map((option) => (
         <button
           key={option.value}

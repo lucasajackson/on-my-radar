@@ -39,6 +39,17 @@ export interface UiExtension {
    * shows no Appearance picker, so there is one Theme control. Self-hosted core leaves it unset.
    */
   ownsTheme?: boolean;
+  /**
+   * The host's frame has the account menu (Admin, Sign out). Core's /settings then shows no Account
+   * card repeating them. Self-hosted core leaves it unset.
+   */
+  ownsAccountMenu?: boolean;
+  /**
+   * The page for an address that is nothing, which core draws inside the signed-in frame (a
+   * signed-out visitor still gets the bare page). It is handed core's own page, to render for any
+   * session it leaves alone. Core's page stands when none is registered. One extension at most.
+   */
+  notFound?: ComponentType<NotFoundProps>;
   /** Account settings sections, each at `/settings/<key>`, after the core's. */
   settingsSections?: readonly {
     key: string;
@@ -69,6 +80,11 @@ export interface UiExtension {
   theme?: UiTheme;
 }
 
+/** What a `notFound` page is given: core's own page. */
+export interface NotFoundProps {
+  core: ComponentType;
+}
+
 /** What a frame `shell` is given: the signed-in page, and the core's own frame. */
 export interface FrameShellProps {
   children: ReactNode;
@@ -88,6 +104,7 @@ export function registerUiExtensions(list: readonly UiExtension[]): void {
     radarTab: new Set<string>(RADAR_SETTINGS_SECTIONS),
     layout: new Set(CORE_LAYOUTS),
     shell: new Set<string>(),
+    notFound: new Set<string>(),
     theme: new Set<string>(),
   };
   for (const ext of list) {
@@ -101,6 +118,7 @@ export function registerUiExtensions(list: readonly UiExtension[]): void {
     for (const tab of ext.radarSettingsTabs ?? []) claim('radarTab', tab.key);
     for (const layout of Object.keys(ext.views ?? {})) claim('layout', layout);
     if (ext.frame?.shell) claim('shell', 'frame');
+    if (ext.notFound) claim('notFound', 'page');
     if (ext.theme) {
       if (Math.trunc(ext.theme.api) !== THEME_API)
         throw new Error(
@@ -124,6 +142,16 @@ export function uiSlots<K extends Exclude<keyof UiExtension, 'name'>>(
 /** True when a registered extension supplies the theme, so core hides its own picker. */
 export function hostOwnsTheme(): boolean {
   return registered.some((e) => e.ownsTheme === true);
+}
+
+/** True when a registered extension's frame carries the account menu, so core's Settings hides its Account card. */
+export function hostOwnsAccountMenu(): boolean {
+  return registered.some((e) => e.ownsAccountMenu === true);
+}
+
+/** The registered not-found page, or none: core's own stands. */
+export function uiNotFound(): ComponentType<NotFoundProps> | undefined {
+  return registered.find((e) => e.notFound)?.notFound;
 }
 
 /**

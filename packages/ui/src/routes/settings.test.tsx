@@ -376,3 +376,20 @@ it('hides the Appearance picker when the host supplies the theme', async () => {
     resetUiExtensionsForTesting();
   }
 });
+
+it('shows its own Account card (Admin, Sign out) in stock core', async () => {
+  resetUiExtensionsForTesting();
+  expect(await renderProfile()).toContain('Account');
+});
+
+it('has no Account card when the host’s frame carries the account menu', async () => {
+  resetUiExtensionsForTesting();
+  registerUiExtensions([{ name: 'host', ownsAccountMenu: true }]);
+  try {
+    const text = await renderProfile();
+    expect(text).toContain('Display name');
+    expect(text).not.toContain('Sign out');
+  } finally {
+    resetUiExtensionsForTesting();
+  }
+});

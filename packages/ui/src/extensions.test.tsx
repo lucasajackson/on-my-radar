@@ -13,6 +13,7 @@ import { DEFAULT_THEME } from './theme/test-support';
 const Page = () => <p>hosted</p>;
 const Core = ({ children }: { children: ReactNode }) => <div className="core">{children}</div>;
 const Shell = ({ children }: FrameShellProps) => <div className="shell">{children}</div>;
+const Page = () => <p>Nothing here, in other words</p>;
 const theme = (api: number) => ({ ...DEFAULT_THEME, id: 't', api });
 
 async function fresh() {
@@ -51,6 +52,13 @@ describe('registering', () => {
       [
         { name: 'a', frame: { shell: Shell } },
         { name: 'b', frame: { shell: Shell } },
+      ],
+    ],
+    [
+      'a second not-found page',
+      [
+        { name: 'a', notFound: Page },
+        { name: 'b', notFound: Page },
       ],
     ],
     [

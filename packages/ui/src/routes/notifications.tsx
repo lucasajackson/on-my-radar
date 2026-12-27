@@ -118,6 +118,7 @@ export function NotificationsRoute() {
 
       <Segmented
         label="Activity box"
+        className="rv-seg"
         value={box}
         onChange={setBox}
         options={[

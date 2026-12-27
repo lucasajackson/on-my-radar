@@ -133,13 +133,13 @@ export function AgentLayoutRoute() {
           onUse={(harness) => setDialog({ use: harness })}
           onShare={() => setDialog({ share: true })}
         />
-        <nav className="agent-tabs scroll-area" aria-label="Agent sections">
+        <nav className="agent-tabs rv-tabs scroll-area" aria-label="Agent sections">
           {TABS.map((tab) => (
             <Link
               key={tab.to}
               to={tab.to}
               params={{ agentId: agent.id }}
-              className="agent-tab"
+              className="agent-tab rv-tab"
               activeOptions={{ exact: tab.exact, includeSearch: false }}
               activeProps={{ className: 'is-active', 'aria-current': 'page' }}
             >

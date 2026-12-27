@@ -141,3 +141,18 @@ it('shows the reference, fixed status and private thread as text, with an authen
   expect(host.querySelector('img')).toBeNull();
   expect(host.querySelector('#support-reply')).not.toBeNull();
 });
+
+it('has no header of its own inside the app frame: an active person has the frame’s way home', async () => {
+  mocks.user = { id: 'user-one', state: 'active' } as UserDto;
+  vi.spyOn(api.support, 'list').mockResolvedValue({ requests: [], next: null });
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <SupportRoute />
+      </QueryClientProvider>,
+    ),
+  );
+  expect(host.textContent).toContain('Contact support');
+  expect(host.textContent).not.toContain('On My Radar · Help');
+  expect(host.querySelector('main')).toBeNull();
+});

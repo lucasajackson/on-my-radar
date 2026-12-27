@@ -45,12 +45,12 @@ export function AdminRoute() {
         <p className="instrument mt-1">This instance, its people, and what agents may run on.</p>
       </header>
 
-      <nav ref={sections} className="scroll-area section-tabs" aria-label="Admin sections">
+      <nav ref={sections} className="scroll-area section-tabs rv-tabs" aria-label="Admin sections">
         {SECTIONS.map(({ to, label, exact }) => (
           <Link
             key={to}
             to={to}
-            className="section-tab"
+            className="section-tab rv-tab"
             activeOptions={{ exact }}
             activeProps={{ className: 'is-active', 'aria-current': 'page' }}
           >
