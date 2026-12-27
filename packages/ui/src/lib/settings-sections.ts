@@ -6,7 +6,7 @@
  * people's bookmarks, so `legacySettingsTarget` keeps every one of them working.
  */
 export const SETTINGS_SECTIONS = [
-  { key: 'profile', label: 'Profile', hint: 'Name, appearance and sign out' },
+  { key: 'profile', label: 'Profile', hint: 'Your name and account' },
   { key: 'notifications', label: 'Notifications', hint: 'Email, push and per-radar alerts' },
   { key: 'connections', label: 'Connections', hint: 'AI agents (MCP), tokens and apps' },
   { key: 'email', label: 'Email capture', hint: 'Your capture address' },

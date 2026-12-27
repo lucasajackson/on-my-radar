@@ -41,9 +41,10 @@ export interface UiExtension {
   ownsTheme?: boolean;
   /**
    * The host's frame has the account menu (Admin, Sign out). Core's /settings then shows no Account
-   * card repeating them. Self-hosted core leaves it unset.
+   * card repeating them. Self-hosted core leaves it unset. A host with more than one frame passes a
+   * function, asked each time Settings draws: true only while the frame that has the menu is up.
    */
-  ownsAccountMenu?: boolean;
+  ownsAccountMenu?: boolean | (() => boolean);
   /**
    * The page for an address that is nothing, which core draws inside the signed-in frame (a
    * signed-out visitor still gets the bare page). It is handed core's own page, to render for any
@@ -146,7 +147,9 @@ export function hostOwnsTheme(): boolean {
 
 /** True when a registered extension's frame carries the account menu, so core's Settings hides its Account card. */
 export function hostOwnsAccountMenu(): boolean {
-  return registered.some((e) => e.ownsAccountMenu === true);
+  return registered.some((e) =>
+    typeof e.ownsAccountMenu === 'function' ? e.ownsAccountMenu() : e.ownsAccountMenu === true,
+  );
 }
 
 /** The registered not-found page, or none: core's own stands. */

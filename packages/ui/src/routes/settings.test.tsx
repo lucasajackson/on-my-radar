@@ -382,6 +382,19 @@ it('shows its own Account card (Admin, Sign out) in stock core', async () => {
   expect(await renderProfile()).toContain('Account');
 });
 
+it('asks a host with two frames each time: its function says whether the menu is up', async () => {
+  resetUiExtensionsForTesting();
+  let menuUp = false;
+  registerUiExtensions([{ name: 'host', ownsAccountMenu: () => menuUp }]);
+  try {
+    expect(await renderProfile()).toContain('Sign out');
+    menuUp = true;
+    expect(await renderProfile()).not.toContain('Sign out');
+  } finally {
+    resetUiExtensionsForTesting();
+  }
+});
+
 it('has no Account card when the host’s frame carries the account menu', async () => {
   resetUiExtensionsForTesting();
   registerUiExtensions([{ name: 'host', ownsAccountMenu: true }]);
