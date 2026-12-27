@@ -34,6 +34,11 @@ export interface UiExtension {
    * whether it shows (it renders `null` when not), so a panel only some people see adds no section.
    */
   connectionsPanels?: readonly ComponentType[];
+  /**
+   * The host owns the colour scheme (its own menu stores and applies it). Core's /settings then
+   * shows no Appearance picker, so there is one Theme control. Self-hosted core leaves it unset.
+   */
+  ownsTheme?: boolean;
   /** Account settings sections, each at `/settings/<key>`, after the core's. */
   settingsSections?: readonly {
     key: string;
@@ -114,6 +119,11 @@ export function uiSlots<K extends Exclude<keyof UiExtension, 'name'>>(
   return registered.flatMap((e) =>
     e[key] === undefined ? [] : [e[key] as NonNullable<UiExtension[K]>],
   );
+}
+
+/** True when a registered extension supplies the theme, so core hides its own picker. */
+export function hostOwnsTheme(): boolean {
+  return registered.some((e) => e.ownsTheme === true);
 }
 
 /**

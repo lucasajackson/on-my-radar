@@ -44,7 +44,7 @@ import {
   settingsPath,
   type SettingsSection,
 } from '../lib/settings-sections';
-import { uiSlots } from '../extensions';
+import { hostOwnsTheme, uiSlots } from '../extensions';
 
 /**
  * The part of a client id that differs between two apps. Every id opens with
@@ -231,25 +231,27 @@ export function ProfileSettings() {
         </div>
       </Section>
 
-      <Section title="Appearance">
-        <div className="flex flex-wrap gap-2">
-          {(['system', 'light', 'dark'] as const).map((option) => (
-            <button
-              key={option}
-              className="btn"
-              aria-pressed={user?.theme === option}
-              style={{
-                borderColor:
-                  user?.theme === option ? 'var(--omr-primary)' : 'var(--omr-line-strong)',
-                color: user?.theme === option ? 'var(--omr-primary)' : undefined,
-              }}
-              onClick={() => void setTheme(option)}
-            >
-              {option === 'system' ? 'Match my system' : option === 'light' ? 'Light' : 'Dark'}
-            </button>
-          ))}
-        </div>
-      </Section>
+      {!hostOwnsTheme() && (
+        <Section title="Appearance">
+          <div className="flex flex-wrap gap-2">
+            {(['system', 'light', 'dark'] as const).map((option) => (
+              <button
+                key={option}
+                className="btn"
+                aria-pressed={user?.theme === option}
+                style={{
+                  borderColor:
+                    user?.theme === option ? 'var(--omr-primary)' : 'var(--omr-line-strong)',
+                  color: user?.theme === option ? 'var(--omr-primary)' : undefined,
+                }}
+                onClick={() => void setTheme(option)}
+              >
+                {option === 'system' ? 'Match my system' : option === 'light' ? 'Light' : 'Dark'}
+              </button>
+            ))}
+          </div>
+        </Section>
+      )}
 
       <PasswordSection />
 

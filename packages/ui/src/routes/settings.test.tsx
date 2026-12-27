@@ -5,7 +5,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { ApiTokenDto, RepoAgentDto } from '@onmyradar/contract';
 import { api } from '../lib/api';
-import { ConnectionsSettings, SettingsHome, writableAgents } from './settings';
+import { ConnectionsSettings, ProfileSettings, SettingsHome, writableAgents } from './settings';
+import { registerUiExtensions, resetUiExtensionsForTesting } from '../extensions';
 import { must, setNativeValue } from '../lib/must';
 
 vi.mock('@tanstack/react-router', () => ({
@@ -337,5 +338,41 @@ it('has no identities any more: tokens say who they write as, and a new one can 
     await act(async () => root.unmount());
     host.remove();
     vi.unstubAllGlobals();
+  }
+});
+
+async function renderProfile() {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  vi.spyOn(api.auth, 'config').mockResolvedValue({} as never);
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ProfileSettings />
+      </QueryClientProvider>,
+    ),
+  );
+  const text = host.textContent;
+  await act(async () => root.unmount());
+  host.remove();
+  return text;
+}
+
+it('shows its own Appearance picker in stock core', async () => {
+  resetUiExtensionsForTesting();
+  expect(await renderProfile()).toContain('Match my system');
+});
+
+it('hides the Appearance picker when the host supplies the theme', async () => {
+  resetUiExtensionsForTesting();
+  registerUiExtensions([{ name: 'host', ownsTheme: true }]);
+  try {
+    const text = await renderProfile();
+    expect(text).toContain('Display name');
+    expect(text).not.toContain('Match my system');
+  } finally {
+    resetUiExtensionsForTesting();
   }
 });
