@@ -1,5 +1,5 @@
 /**
- * "Create a token for a machine": a token bound to this agent, so a local tool
+ * "New token for a machine": a token bound to this agent, so a local tool
  * that is only ever this agent writes under its name without passing a session
  * (docs/AGENT_REPO.md §V2.5, source 2). The secret is shown exactly once.
  *
@@ -27,7 +27,7 @@ const TOKEN_EXPIRY_OPTIONS = [
 export function MintToken({
   agent,
   tool,
-  label = 'Create a token for a machine',
+  label = 'New token for a machine',
   onMinted,
 }: {
   agent: RepoAgentDto;

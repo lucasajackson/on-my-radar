@@ -102,9 +102,9 @@ it('adds a model with the fields typed, trimmed', async () => {
     .spyOn(api.admin, 'createModel')
     .mockResolvedValue({ model: model({ id: 'new', modelId: 'haiku', displayName: 'Haiku' }) });
   await render();
-  expect(host.querySelector('form[aria-label="Add a model"]')).toBeNull();
-  await act(async () => buttonText(host, 'Add a model').click());
-  const form = must(host.querySelector<HTMLFormElement>('form[aria-label="Add a model"]'));
+  expect(host.querySelector('form[aria-label="New model"]')).toBeNull();
+  await act(async () => buttonText(host, 'New model').click());
+  const form = must(host.querySelector<HTMLFormElement>('form[aria-label="New model"]'));
   const inputs = form.querySelectorAll<HTMLInputElement>('input:not([type=hidden])');
   const add = buttonText(form, 'Add model');
   expect(add.disabled).toBe(true);

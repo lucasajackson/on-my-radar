@@ -447,7 +447,7 @@ export function ConnectionsSettings() {
 
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
-            <span className="instrument">Access tokens</span>
+            <span className="instrument">Personal tokens</span>
             <button className="btn" onClick={() => setCreating(true)}>
               <Plus className="h-4 w-4" />
               New token
@@ -702,7 +702,7 @@ function NewTokenDialog({
 
   return (
     <Modal
-      title="New access token"
+      title="New personal token"
       description="Name it after the tool that will use it, so you know what you are revoking later."
       onClose={onClose}
       footer={

@@ -231,7 +231,7 @@ function AgentHeader({
             Share
           </button>
         ) : null}
-        <button className="btn" aria-label="More actions" onClick={() => setMore(true)}>
+        <button className="btn" aria-label="More" onClick={() => setMore(true)}>
           <MoreHorizontal className="h-4 w-4" />
         </button>
       </div>

@@ -114,7 +114,7 @@ export function AdminModelsRoute() {
         {adding ? null : (
           <button className="btn btn-accent min-h-11" onClick={() => setAdding(true)}>
             <Plus className="h-4 w-4" />
-            Add a model
+            New model
           </button>
         )}
       </header>
@@ -212,10 +212,10 @@ function AddModelForm({
     <form
       ref={formRef}
       className="panel flex scroll-mt-4 flex-col gap-3.5 p-4"
-      aria-label="Add a model"
+      aria-label="New model"
       onSubmit={(event) => void submit(event)}
     >
-      <span className="instrument">Add a model</span>
+      <span className="instrument">New model</span>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="flex min-w-0 flex-col gap-1.5">
           <span className="instrument">Tool</span>

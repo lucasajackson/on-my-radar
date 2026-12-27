@@ -13,7 +13,6 @@ import { DEFAULT_THEME } from './theme/test-support';
 const Page = () => <p>hosted</p>;
 const Core = ({ children }: { children: ReactNode }) => <div className="core">{children}</div>;
 const Shell = ({ children }: FrameShellProps) => <div className="shell">{children}</div>;
-const Page = () => <p>Nothing here, in other words</p>;
 const theme = (api: number) => ({ ...DEFAULT_THEME, id: 't', api });
 
 async function fresh() {

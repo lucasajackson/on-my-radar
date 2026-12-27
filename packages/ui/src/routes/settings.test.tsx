@@ -86,7 +86,7 @@ it('paints Connections only once its lists have settled, so "New token" cannot m
       .mockRejectedValue(new Error('Synthetic request stop'));
     await act(async () => button?.click());
     expect(document.querySelector('[role=dialog]')?.getAttribute('aria-label')).toBe(
-      'New access token',
+      'New personal token',
     );
     const name = must(document.querySelector<HTMLInputElement>('[aria-label="Token name"]'));
     await act(async () => {

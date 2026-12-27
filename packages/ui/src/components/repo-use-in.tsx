@@ -335,7 +335,7 @@ export function UseInDialog({
                         <MintToken
                           agent={agent}
                           tool={def.short}
-                          label="Create a token for this machine"
+                          label="New token for this machine"
                           onMinted={setToken}
                         />
                       )
