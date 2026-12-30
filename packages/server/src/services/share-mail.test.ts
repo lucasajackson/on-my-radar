@@ -14,7 +14,7 @@ import { must } from '../errors.js';
 import { createRadar, shareRadar } from './radars.js';
 import { createTopic, shareTopic } from './topics.js';
 import { SHARE_MAIL_BUDGET } from './invites.js';
-import { resetTokenBucketsForTesting } from './token-bucket.js';
+import { purgeIdleBuckets, resetTokenBucketsForTesting } from './token-bucket.js';
 
 // Queued mail stays in the outbox where the test can count it.
 vi.mock('./outbox.js', async (original) => ({
@@ -128,6 +128,37 @@ describe.skipIf(!process.env['DATABASE_URL'])('share emails (real PostgreSQL)', 
     const theirs = await createRadar(neighbour, { name: 'Theirs' });
     await shareRadar(neighbour, theirs.id, refused, 'viewer');
     expect(await mailTo(refused)).toBe(1);
+  });
+
+  it('refills a person’s share emails by the day, and the idle sweep keeps that bucket', async () => {
+    useLimits(true);
+    const owner = await person('daily');
+    const radar = await createRadar(owner, { name: 'Daily' });
+    for (let i = 0; i < SHARE_MAIL_BUDGET.burst; i++)
+      await shareRadar(owner, radar.id, address(`day${i}`), 'viewer');
+    const key = `daily:share-mail:${owner.user.id}`;
+    const rewind = (interval: string) =>
+      getDb().execute(
+        sql`UPDATE rate_limit_buckets SET refilled_at = refilled_at - ${interval}::interval WHERE key = ${key}`,
+      );
+
+    // An hour later the bucket holds under three: two more emails, then a refusal.
+    await rewind('1 hour');
+    resetTokenBucketsForTesting();
+    await shareRadar(owner, radar.id, address('hour1'), 'viewer');
+    await shareRadar(owner, radar.id, address('hour2'), 'viewer');
+    await expect(shareRadar(owner, radar.id, address('hour3'), 'viewer')).rejects.toMatchObject({
+      status: 429,
+    });
+
+    await rewind('2 hours');
+    await purgeIdleBuckets();
+    const kept = await getDb().execute(sql`SELECT 1 FROM rate_limit_buckets WHERE key = ${key}`);
+    expect(kept.rows).toHaveLength(1);
+    await rewind('1 day');
+    await purgeIdleBuckets();
+    const gone = await getDb().execute(sql`SELECT 1 FROM rate_limit_buckets WHERE key = ${key}`);
+    expect(gone.rows).toHaveLength(0);
   });
 
   it('charges only the shares that send an email', async () => {

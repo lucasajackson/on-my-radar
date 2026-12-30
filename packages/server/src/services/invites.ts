@@ -309,8 +309,13 @@ export function mayBypassWaitlist(actor: Actor): boolean {
   return actor.kind === 'user' && actor.user.isAdmin && actor.user.state === 'active';
 }
 
-/** The share emails one person may send: a burst of 30, then one a minute. */
-export const SHARE_MAIL_BUDGET = { perMinute: 1, burst: 30 };
+/**
+ * The share emails one person may send: 30 at once, refilling at 70 a day, so
+ * never more than 100 in any 24 hours. A `daily:` bucket, which the idle sweep
+ * keeps for a day (`purgeIdleBuckets`).
+ */
+export const SHARE_MAIL_BUDGET = { perMinute: 70 / (24 * 60), burst: 30 };
+export const SHARE_MAIL_PER_DAY = 100;
 
 /**
  * Charges the person for one share email, whichever share sends it (a radar or
@@ -322,11 +327,11 @@ export const SHARE_MAIL_BUDGET = { perMinute: 1, burst: 30 };
 export async function chargeShareMail(actor: Actor): Promise<void> {
   if (!env().RATE_LIMIT_ENABLED) return;
   try {
-    const taken = await takeToken(`share-mail:${actor.user.id}`, SHARE_MAIL_BUDGET);
+    const taken = await takeToken(`daily:share-mail:${actor.user.id}`, SHARE_MAIL_BUDGET);
     if (!taken.ok) {
       countRateLimited('share', actor.connection ? 'mcp' : 'rest');
       throw tooManyRequests(
-        `Sharing by email is limited to ${SHARE_MAIL_BUDGET.burst} messages at once and then one a minute. Retry later.`,
+        `Sharing by email is limited to ${SHARE_MAIL_BUDGET.burst} messages at once and ${SHARE_MAIL_PER_DAY} a day. Retry later.`,
         taken.retryAfterSeconds,
       );
     }
