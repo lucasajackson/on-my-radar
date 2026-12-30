@@ -474,3 +474,38 @@ export async function dropRadarMentions(userId: string, radarId: string): Promis
     .returning({ id: schema.mentions.id });
   return result.length;
 }
+
+/**
+ * Clears the assignee and the claim this person (or one of their agents) holds on a radar they
+ * can no longer read. Both print the holder to every reader of the card, the same disclosure the
+ * mention sweep above prevents, so the two run at the same revocation sites.
+ */
+export async function dropRadarHolds(userId: string, radarId: string): Promise<void> {
+  const db = getDb();
+  const theirAgents = db
+    .select({ id: schema.agents.id })
+    .from(schema.agents)
+    .where(eq(schema.agents.ownerId, userId));
+  await db
+    .update(schema.blips)
+    .set({ assigneeUserId: null })
+    .where(and(eq(schema.blips.radarId, radarId), eq(schema.blips.assigneeUserId, userId)));
+  await db
+    .update(schema.blips)
+    .set({ assigneeAgentId: null })
+    .where(
+      and(eq(schema.blips.radarId, radarId), inArray(schema.blips.assigneeAgentId, theirAgents)),
+    );
+  await db
+    .update(schema.blips)
+    .set({ claimedByUserId: null, claimedByAgentId: null, claimedUntil: null })
+    .where(
+      and(
+        eq(schema.blips.radarId, radarId),
+        or(
+          eq(schema.blips.claimedByUserId, userId),
+          inArray(schema.blips.claimedByAgentId, theirAgents),
+        ),
+      ),
+    );
+}

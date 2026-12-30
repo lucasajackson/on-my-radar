@@ -2653,6 +2653,40 @@ async function updateBlipOnce(
                 ),
           ),
         );
+      /*
+        The assignee and the claim name their holder to everyone who reads the card, so they
+        follow it only when the holder can read the destination: a person among its readers, an
+        agent whose owner is. The rule the comment mentions above follow, for the same reason.
+      */
+      const agentOwners = new Map(
+        (
+          await db
+            .select({ id: schema.agents.id, ownerId: schema.agents.ownerId })
+            .from(schema.agents)
+            .where(
+              inArray(
+                schema.agents.id,
+                [existing.assigneeAgentId, existing.claimedByAgentId].filter(
+                  (id): id is string => id !== null,
+                ),
+              ),
+            )
+        ).map((row) => [row.id, row.ownerId]),
+      );
+      const reads = (userId: string | null | undefined) =>
+        userId !== null && userId !== undefined && readerIds.includes(userId);
+      const agentReads = (agentId: string | null) =>
+        agentId === null || reads(agentOwners.get(agentId));
+      if (existing.assigneeUserId && !reads(existing.assigneeUserId)) patch.assigneeUserId = null;
+      if (!agentReads(existing.assigneeAgentId)) patch.assigneeAgentId = null;
+      if (
+        existing.claimedByUserId &&
+        (!reads(existing.claimedByUserId) || !agentReads(existing.claimedByAgentId))
+      ) {
+        patch.claimedByUserId = null;
+        patch.claimedByAgentId = null;
+        patch.claimedUntil = null;
+      }
       patch.supersedesId = null;
     }
 

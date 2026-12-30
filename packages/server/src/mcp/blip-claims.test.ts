@@ -14,8 +14,8 @@ import { runMigrations } from '../db/migrate.js';
 import { loadEnv, setEnvForTesting } from '../env.js';
 import { must } from '../errors.js';
 import type { Actor } from '../http.js';
-import { createBlip } from '../services/blips.js';
-import { createRadar, updateRadar } from '../services/radars.js';
+import { createBlip, updateBlip } from '../services/blips.js';
+import { createRadar, removeMember, shareRadar, updateRadar } from '../services/radars.js';
 import { createRepoAgent } from '../services/repo-agents.js';
 import { httpTransport } from './test-client.js';
 
@@ -560,5 +560,68 @@ describe.skipIf(!process.env['DATABASE_URL'])('blip revision, assignee and claim
     expect((await stored(id)).assigneeAgentId).toBe(agentA);
     await updateRadar(owner, board, { template: 'kanban' });
     expect((await data<BlipDto>('get_blip', { blipId: id })).claim).toBeTruthy();
+  });
+
+  it('keeps an assignee and a claim only while their holder can read the card', async () => {
+    const person = async (name: string) => {
+      const [row] = await getDb()
+        .insert(schema.users)
+        .values({
+          name,
+          email: `${name.toLowerCase()}-${randomUUID()}@example.test`,
+          state: 'active',
+        })
+        .returning();
+      return must(row);
+    };
+    const bob = await person('Bob');
+    const carol = await person('Carol');
+    const shared = (await createRadar(owner, { name: 'Holders board', template: 'kanban' })).id;
+    const elsewhere = (await createRadar(owner, { name: 'Carol board', template: 'kanban' })).id;
+    await shareRadar(owner, shared, bob.email, 'editor');
+    await shareRadar(owner, elsewhere, carol.email, 'editor');
+    // The person in the browser, who may move a card someone else has claimed.
+    const atScreen: Actor = { ...owner, viaCookie: true };
+    const held = async (assigneeUserId: string, claimedByUserId: string) => {
+      const id = (await createBlip(owner, shared, { body: 'held', status: 'todo' })).id;
+      await updateBlip(owner, id, { assigneeUserId, assigneeAgentId: agentA });
+      await getDb()
+        .update(schema.blips)
+        .set({ claimedByUserId, claimedUntil: sql`now() + interval '1 hour'` })
+        .where(eq(schema.blips.id, id));
+      return id;
+    };
+
+    // Moved to a radar Bob cannot read: his assignment and claim do not follow the card.
+    const bobs = await held(bob.id, bob.id);
+    await updateBlip(atScreen, bobs, { radarId: elsewhere });
+    expect(await stored(bobs)).toMatchObject({
+      assigneeUserId: null,
+      assigneeAgentId: agentA,
+      claimedByUserId: null,
+      claimedUntil: null,
+    });
+    // The owner reads both radars, so theirs moves with it.
+    const mine = await held(owner.user.id, owner.user.id);
+    await updateBlip(atScreen, mine, { radarId: elsewhere });
+    expect(await stored(mine)).toMatchObject({
+      assigneeUserId: owner.user.id,
+      assigneeAgentId: agentA,
+      claimedByUserId: owner.user.id,
+    });
+
+    // Removed from the radar, Bob stops holding its cards; the owner's stay.
+    const left = await held(bob.id, bob.id);
+    const kept = await held(owner.user.id, owner.user.id);
+    await removeMember(owner, shared, bob.id);
+    expect(await stored(left)).toMatchObject({
+      assigneeUserId: null,
+      claimedByUserId: null,
+      claimedUntil: null,
+    });
+    expect(await stored(kept)).toMatchObject({
+      assigneeUserId: owner.user.id,
+      claimedByUserId: owner.user.id,
+    });
   });
 });
