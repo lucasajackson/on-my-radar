@@ -152,8 +152,9 @@ function assertRedirectUri(raw: string): URL {
     throw badRequest('redirect_uri must be an absolute URL');
   }
   const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname.toLowerCase());
-  if (url.protocol !== 'https:' && !loopback) {
-    throw badRequest('redirect_uri must use https (except on loopback)');
+  // https everywhere, and plain http on loopback only; no other scheme anywhere.
+  if (url.protocol !== 'https:' && !(loopback && url.protocol === 'http:')) {
+    throw badRequest('redirect_uri must use https, or http on loopback');
   }
   if (!hostAllowed(url.hostname)) {
     throw badRequest(`redirect_uri host "${url.hostname}" is not allowed on this server`);
