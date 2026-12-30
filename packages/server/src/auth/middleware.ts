@@ -39,6 +39,7 @@ import {
   clearSessionCookie,
   resolveSession as resolveStoredSession,
   readSessionCookie,
+  setSessionCookie,
   revokeSession,
 } from './session.js';
 import { hasHook, hookRefusal, slots } from '../extensions/registry.js';
@@ -123,6 +124,8 @@ export const attachActor = (): MiddlewareHandler<AppEnv> => async (c, next) => {
   if (cookie) {
     const session = await liveSession(c, cookie);
     if (session) {
+      // The session's expiry moved, so the cookie's does too.
+      if (session.renewed) setSessionCookie(c, cookie);
       c.set('actor', {
         user: session.user,
         kind: 'user',
