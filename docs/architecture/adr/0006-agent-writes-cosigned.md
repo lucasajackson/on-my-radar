@@ -21,4 +21,4 @@ An agent can write in a person's voice or in its own. Either way a human is acco
 ## Consequences
 
 - Good: provenance survives a rename or deletion of the agent, and a reader can always find the human.
-- Cost: the principal voice deliberately does not name the agent in the byline (`PRINCIPAL_VOICE_NAMES_THE_AGENT = false`), so that voice cannot be audited from the page alone.
+- Cost: the principal voice deliberately does not name the agent in the byline (`bylineFor` in `packages/contract/src/text.ts`), so that voice cannot be audited from the page alone.

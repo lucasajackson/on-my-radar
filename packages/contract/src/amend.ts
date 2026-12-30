@@ -14,8 +14,6 @@
  * markers, and text there can never be a quote.
  */
 
-import { bodyWithoutTitleHeading, headingTitle } from './text.js';
-
 export const AMEND_LIMITS = { quote: 400, with: 600, anchorsPerAdr: 10 } as const;
 
 /** The charter document (one per Architecture radar) and what may point into it. */
@@ -160,63 +158,6 @@ export const markerKey = (source: string): string =>
  * keeps nothing of the replacement; that lives only in the marker.)
  */
 export const LIVE_ADR_LANES = ['proposed', 'accepted'] as const;
-
-/**
- * A marker as a whole: its quote and every layer in order, serialised. Layers are never counted
- * apart from the marker that holds them, so merging two markers into one with two layers, or
- * splitting one into two, changes the form.
- */
-const forms = (source: string) =>
-  parseMarkers(source).map((m) => ({
-    key: JSON.stringify([m.quote, m.layers.map((l) => [l.adr, l.with])]),
-    adrs: [...new Set(m.layers.map((l) => l.adr))],
-  }));
-
-/** How many markers have each whole form: two identical markers are two, and the page keeps two. */
-const tally = (source: string): Map<string, number> => {
-  const counts = new Map<string, number>();
-  for (const { key } of forms(source)) counts.set(key, (counts.get(key) ?? 0) + 1);
-  return counts;
-};
-
-/**
- * The live ADRs (those in `live`; every ADR when it is left out) of a marker that `after` no longer
- * carries exactly as `before` has it, layers and all. A page edit may change anything around the
- * markers, never a marker that holds a live ADR. A marker of inert ADRs only may be edited out.
- */
-export function brokenAnchors(before: string, after: string, live?: ReadonlySet<string>): string[] {
-  const kept = tally(after);
-  const seen = new Map<string, number>();
-  const broken = new Set<string>();
-  for (const { adrs, key } of forms(before)) {
-    // The nth marker of a form in `before` needs an nth in `after`.
-    const n = (seen.get(key) ?? 0) + 1;
-    seen.set(key, n);
-    if (n <= (kept.get(key) ?? 0)) continue;
-    for (const adr of adrs) if (live ? live.has(adr) : true) broken.add(adr);
-  }
-  return [...broken];
-}
-
-/** Whether `after` carries a marker, in any form, that `before` did not: markers are written by `propose_adr` only. */
-export function addsMarker(before: string, after: string): boolean {
-  const had = tally(before);
-  return [...tally(after)].some(([key, count]) => count > (had.get(key) ?? 0));
-}
-
-/**
- * A charter page as it is stored: `# title` first, then the text. A leading heading that already
- * is the title is not written twice. Shared so the form can check an edit against the anchors
- * before sending the same markdown the server will keep.
- */
-export function charterPageMarkdown(title: string, body: string): string {
-  const text = (headingTitle(body) === title ? bodyWithoutTitleHeading(body, title) : body).trim();
-  return text ? `# ${title}\n\n${text}` : `# ${title}`;
-}
-
-export function markersOf(source: string, adr: string): AmendMarker[] {
-  return parseMarkers(source).filter((m) => m.layers.some((l) => l.adr === adr));
-}
 
 /**
  * The text a reader gets for a marker. `inForce` says whether an ADR currently

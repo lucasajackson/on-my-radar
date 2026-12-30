@@ -65,11 +65,6 @@ export type CommentVisibility = (typeof COMMENT_VISIBILITIES)[number];
  * said they wanted.
  */
 export const REQUESTED_COMMENT_VISIBILITIES = ['internal', 'client'] as const;
-export type RequestedCommentVisibility = (typeof REQUESTED_COMMENT_VISIBILITIES)[number];
-
-export function isCommentVisibility(value: unknown): value is CommentVisibility {
-  return typeof value === 'string' && (COMMENT_VISIBILITIES as readonly string[]).includes(value);
-}
 
 /**
  * Who wrote a client's words, as the portal asserted them. Display only and

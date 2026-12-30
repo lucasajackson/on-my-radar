@@ -191,8 +191,8 @@ export function agentMentionHandlesFor(
  * *as an agent* to other people on a shared radar was the product owner's call. **They chose
  * hidden.** An agent writing in his voice renders simply as him.
  *
- * This flag is that decision and nothing else depends on it: the row records
- * both identities unconditionally, both DTOs carry both, and this function
+ * `bylineFor` below holds that decision and nothing else depends on it: the row
+ * records both identities unconditionally, both DTOs carry both, and the function
  * decides only what is printed. So the record is complete either way and the
  * decision stays one line, reversible, with no schema change and no migration.
  *
@@ -204,14 +204,10 @@ export function agentMentionHandlesFor(
  * business.
  *
  * **This governs `principal` voice only.** An agent writing in its *own* persona
- * is still attributed as itself — that is the branch above, and it is not
+ * is still attributed as itself — that is the persona branch, and it is not
  * affected. The distinction is the whole point: speaking as itself is the agent
  * saying something; speaking as you is you saying something through it.
  */
-// Annotated `boolean`: a decision recorded as a switch, not a literal the
-// compiler may fold the other branch away on.
-export const PRINCIPAL_VOICE_NAMES_THE_AGENT: boolean = false;
-
 export interface Byline {
   /** The name in the larger type. */
   lead: string;

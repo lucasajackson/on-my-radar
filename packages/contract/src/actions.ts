@@ -294,7 +294,8 @@ function templateReplyNoun(source: {
 }
 
 /**
- * The actions a client should draw, in menu order, already resolved.
+ * The actions a client should draw, in menu order, already resolved. The native client mirrors
+ * this and `gestureActions` in its own contract package; keep the two in step.
  *
  * Blocked actions are included so an interface can render them disabled with
  * their reason; a client that only wants the usable ones filters on `state`.

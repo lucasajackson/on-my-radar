@@ -74,7 +74,6 @@ export type SearchField = (typeof SEARCH_FIELDS)[number];
  * An archive you cannot find by searching is a deletion with extra steps.
  */
 export const IS_VALUES = ['pinned', 'unpinned', 'archived', 'live'] as const;
-export type SearchIsValue = (typeof IS_VALUES)[number];
 
 /** What `has:` can ask about, with the spellings people actually reach for. */
 export const SEARCH_HAS = ['link', 'attachment', 'comment'] as const;
