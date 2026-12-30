@@ -7,12 +7,13 @@
  * outside production carried the SQL, and an agent was told "that failed on the
  * server" about its own typo. Each path below is one that did so.
  */
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './app.js';
 import { createSession, SESSION_COOKIE } from './auth/session.js';
 import { closeDb, getDb, schema } from './db/client.js';
 import { runMigrations } from './db/migrate.js';
-import type { Actor } from './http.js';
+import { errorBody, type Actor } from './http.js';
 import { guard } from './mcp/result.js';
 import { createRadar, setVisibility } from './services/radars.js';
 import { must } from './errors.js';
@@ -69,6 +70,7 @@ describe.skipIf(!hasDatabase)('a malformed id is a 404, never a 500 (real postgr
     const thrown = Object.assign(new Error('Failed query: select …'), {
       cause: Object.assign(new Error('invalid input syntax for type uuid: "nope"'), {
         code: '22P02',
+        routine: 'string_to_uuid',
       }),
     });
     const result = await guard('probe', () => Promise.reject(thrown));
@@ -80,5 +82,23 @@ describe.skipIf(!hasDatabase)('a malformed id is a 404, never a 500 (real postgr
       Promise.reject(Object.assign(new Error('boom'), { cause: { code: '53300' } })),
     );
     expect(other.content[0]?.text).toMatch(/failed on the server/);
+  });
+
+  it('keeps a value of any other type that Postgres cannot read a server fault', async () => {
+    const refusal = async (query: string): Promise<Error> => {
+      try {
+        await getDb().execute(sql.raw(query));
+      } catch (err) {
+        if (err instanceof Error) return err;
+      }
+      throw new Error(`${query} was accepted`);
+    };
+    expect(errorBody(await refusal("select 'nope'::uuid")).status).toBe(404);
+    for (const query of ["select 'x'::integer", "select '{'::jsonb"]) {
+      const err = await refusal(query);
+      expect(errorBody(err).status, query).toBe(500);
+      const result = await guard('probe', () => Promise.reject(err));
+      expect(result.content[0]?.text, query).toMatch(/failed on the server/);
+    }
   });
 });
