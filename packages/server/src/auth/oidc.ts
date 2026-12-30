@@ -35,6 +35,12 @@ export interface OidcProfile {
   /** From the verified ID token. */
   subject: string;
   /**
+   * What userinfo called the person (`sub`, `user_id` or `uid`, the identifiers identities were
+   * once stored under) when that is not the token's `sub`. Used only to say why a sign-in is
+   * refused; it never finds, links or creates anything.
+   */
+  staleKey: string | null;
+  /**
    * The identity key's issuer: the configured `OIDC_ISSUER_URL`, slash-trimmed.
    * Deliberately not the token's `iss`, so the key is stable across discovery.
    */
@@ -467,6 +473,8 @@ export async function exchangeCode(
   if (!subject) throw new OidcError('SSO did not return a subject identifier');
   // A userinfo response about someone else describes nobody here (OpenID Connect Core
   // 5.3.2): drop it whole and use the token's own claims, as when userinfo fails.
+  const oldKey = pickString(userinfo, 'sub', 'user_id', 'uid');
+  const staleKey = oldKey && oldKey !== subject ? oldKey : null;
   const infoSubject = pickString(userinfo, 'sub');
   if (infoSubject && infoSubject !== subject) {
     logger.warn('oidc userinfo named a different subject; using the id_token claims');
@@ -491,6 +499,7 @@ export async function exchangeCode(
 
   return {
     subject,
+    staleKey,
     issuer: configuredIssuer(),
     email,
     emailVerified,

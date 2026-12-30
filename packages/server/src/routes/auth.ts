@@ -670,10 +670,19 @@ async function resolveIdentityUser(
   const existing = await findUserByEmail(normalizeEmail(profile.email));
   if (existing) {
     const [other] = await db
-      .select({ id: schema.identities.id })
+      .select({ id: schema.identities.id, subject: schema.identities.subject })
       .from(schema.identities)
       .where(and(sameIssuer, eq(schema.identities.userId, existing.id)))
       .limit(1);
+    if (other && profile.staleKey && other.subject === profile.staleKey) {
+      // Linked under what userinfo once called the person, which the verified token does not
+      // confirm: say so, and how to get back in, rather than link by the address.
+      logger.warn({ userId: existing.id }, 'oidc sign-in refused: identity keyed by userinfo');
+      return {
+        refusal:
+          'Your SSO account is linked here under an identifier your provider no longer confirms, so this sign-in was refused. Sign in with an emailed code instead; an administrator can remove the old SSO link so SSO signs you in again.',
+      };
+    }
     if (other) {
       logger.warn(
         { userId: existing.id },
@@ -773,11 +782,11 @@ authRoutes.get('/oidc/callback', async (c) => {
   return finishIdentitySignIn(c, 'oidc', profile, stored.next);
 });
 
-/** Who an identity provider says signed in. */
+/** Who an identity provider says signed in. `staleKey` is the core OIDC client's alone. */
 export type IdentityProfile = Pick<
   OidcProfile,
   'subject' | 'issuer' | 'email' | 'emailVerified' | 'name' | 'avatarUrl'
->;
+> & { staleKey?: string | null };
 
 /** A native app started this sign-in: end it with a handoff code for that app (`HANDOFF`). */
 export interface NativeHandoff {
