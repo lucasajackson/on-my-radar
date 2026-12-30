@@ -493,7 +493,13 @@ export const api = {
       get<{ members: MemberDto[]; agents: RadarAgentDto[] }>(`/api/radars/${seg(id)}/members`),
     share: (id: string, email: string, role: string) =>
       post<{
-        share: { status: string; email: string; approved: boolean; inviteUrl: string | null };
+        share: {
+          status: string;
+          email: string;
+          approved: boolean;
+          emailed: boolean;
+          inviteUrl: string | null;
+        };
       }>(`/api/radars/${seg(id)}/members`, { email, role }),
     removeMember: (id: string, userId: string) =>
       del(`/api/radars/${seg(id)}/members/${seg(userId)}`),

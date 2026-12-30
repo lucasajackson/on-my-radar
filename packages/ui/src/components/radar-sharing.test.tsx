@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { MemberDto, RadarDto } from '@onmyradar/contract';
 import { api } from '../lib/api';
 import { SharePanel } from './radar-sharing';
+import type * as Primitives from './primitives';
 import { useMentionCandidates } from './mention-input';
 import { registerFixtureTemplates } from '../__fixtures__/extension-templates';
 
@@ -13,6 +14,13 @@ registerFixtureTemplates();
 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
+}));
+const notified = vi.hoisted(() => [] as string[]);
+vi.mock('./primitives', async (importOriginal) => ({
+  ...(await importOriginal<typeof Primitives>()),
+  notify: (message: string) => {
+    notified.push(message);
+  },
 }));
 
 afterEach(() => {
@@ -43,7 +51,13 @@ it('makes a person just shared with someone the composer can @mention straight a
   vi.spyOn(api.radars, 'share').mockImplementation(async () => {
     shared = true;
     return {
-      share: { status: 'shared', email: ada.email, approved: false, inviteUrl: null },
+      share: {
+        status: 'shared',
+        email: ada.email,
+        approved: false,
+        emailed: true,
+        inviteUrl: null,
+      },
     };
   });
 
@@ -159,4 +173,61 @@ it('warns that a helpdesk shows members every internal note, keeps sharing, and 
   expect(formerLabels.some((label) => label.includes('Publish'))).toBe(false);
   expect(former.host.textContent).toMatch(/was a helpdesk has no public link/);
   await act(async () => former.root.unmount());
+});
+
+it('says an email went out only when the share sent one', async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  const owner = member('u1', 'lucas@example.com', 'owner');
+  vi.spyOn(api.radars, 'members').mockImplementation(async () => ({
+    members: [owner],
+    agents: [],
+  }));
+  let emailed = true;
+  vi.spyOn(api.radars, 'share').mockImplementation(async (_id, email) => ({
+    share: { status: 'invited', email, approved: false, emailed, inviteUrl: 'https://x.test/i' },
+  }));
+  const radar = {
+    id: 'r-invite',
+    isDropBox: false,
+    visibility: 'private',
+    publicSlug: null,
+    allowIndex: false,
+    updatedAt: '2026-09-01T00:00:00Z',
+    access: { canWrite: true, canManage: true },
+  } as unknown as RadarDto;
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <SharePanel radar={radar} onChanged={vi.fn()} />
+      </QueryClientProvider>,
+    ),
+  );
+  const shareTo = async (address: string) => {
+    const input = host.querySelector<HTMLInputElement>('input[type=email]');
+    await act(async () => {
+      if (!input) return;
+      Reflect.set(HTMLInputElement.prototype, 'value', address, input);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const button = Array.from(host.querySelectorAll('button')).find(
+      (b) => b.textContent.trim() === 'Share',
+    );
+    await act(async () => button?.click());
+  };
+
+  notified.length = 0;
+  await shareTo('new@example.com');
+  await vi.waitFor(() =>
+    expect(notified).toContain('Invited new@example.com — we have emailed them a link to join'),
+  );
+  emailed = false;
+  await shareTo('new@example.com');
+  await vi.waitFor(() =>
+    expect(notified).toContain('new@example.com is already invited — no new email was sent'),
+  );
+  await act(async () => root.unmount());
 });
