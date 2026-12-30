@@ -2441,8 +2441,10 @@ describe.skipIf(!hasDatabase)('the Agent Repo v2 (real postgres)', () => {
       for (const actor of [recipient, conn]) {
         expect((await refusal(() => listBriefs(actor, agent.id))).status).toBe(403);
         expect((await refusal(() => getBrief(actor, agent.id, 'facts'))).status).toBe(403);
-        expect((await exportAgent(actor, agent.id)).briefs).toEqual([]);
       }
+      // The person reading it before accepting sees no brief; a connection gets no export at all.
+      expect((await exportAgent(recipient, agent.id)).briefs).toEqual([]);
+      expect((await refusal(() => exportAgent(conn, agent.id))).status).toBe(403);
       await acceptShare(recipient, agent.id);
       expect((await getBrief(conn, agent.id, 'facts')).body).toBe('private until accepted');
     });

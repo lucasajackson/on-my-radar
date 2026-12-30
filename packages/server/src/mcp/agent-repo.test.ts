@@ -24,7 +24,10 @@ import { remember } from '../services/agent-memory.js';
 import {
   acceptShare,
   createRepoAgent,
+  listProfiles,
+  listPromptProposals,
   setAgentEditsLive,
+  setProfile,
   setLocked,
   shareAgent,
 } from '../services/repo-agents.js';
@@ -311,6 +314,98 @@ describe.skipIf(!process.env['DATABASE_URL'])('the Agent Repo over MCP', () => {
     const theirs = await outsider.readResource({ uri: `onmyradar://agents/${shared.id}` });
     expect((theirs.contents[0] as { text: string }).text).toContain('THEIRS');
     expect(own.ref).toBe('twin');
+  });
+
+  it('gives a connection nothing of a share its person has not accepted', async () => {
+    const agent = await createRepoAgent(owner, {
+      name: 'Unread',
+      slug: 'unread',
+      prompt: 'NOT YET ACCEPTED',
+    });
+    await setProfile({ ...owner, viaCookie: true }, agent.id, 'default', {
+      settings: {},
+      addendum: 'NOR THIS',
+    });
+    await shareAgent(owner, agent.id, { email: stranger.user.email, preset: 'use-with-memory' });
+
+    for (const [name, args] of [
+      ['get_agent_prompt', { agent: agent.id }],
+      ['get_agent_profiles', { agent: agent.id }],
+      ['export_agent', { agent: agent.id }],
+      ['agent_recall', { agent: agent.id, query: 'anything' }],
+      ['list_agent_briefs', { agent: agent.id }],
+    ] as const) {
+      const result = await call(outsider, name, args);
+      expect(result.error, name).toBe(true);
+      expect(must(result.content[0]).text, name).toMatch(/have not accepted it yet/);
+    }
+    await expect(outsider.readResource({ uri: `onmyradar://agents/${agent.id}` })).rejects.toThrow(
+      /have not accepted it yet/,
+    );
+    const { resources } = await outsider.listResources();
+    expect(resources.map((r) => r.uri)).not.toContain(`onmyradar://agents/${agent.id}`);
+    const index = await outsider.readResource({ uri: 'onmyradar://agents' });
+    expect((index.contents[0] as { text: string }).text).not.toContain(agent.id);
+
+    // Once accepted, the same connection reads it.
+    await acceptShare(stranger, agent.id);
+    const read = await outsider.readResource({ uri: `onmyradar://agents/${agent.id}` });
+    expect((read.contents[0] as { text: string }).text).toContain('NOT YET ACCEPTED');
+  });
+
+  it('gives a pinned recipient’s connection the profiles they accepted and no waiting changes', async () => {
+    const agent = await createRepoAgent(owner, { name: 'Pinned', slug: 'pinned', prompt: 'V1' });
+    await setProfile({ ...owner, viaCookie: true }, agent.id, 'default', {
+      settings: {},
+      addendum: 'ACCEPTED ADDENDUM',
+    });
+    await setProfile({ ...owner, viaCookie: true }, agent.id, 'codex', {
+      settings: {},
+      addendum: 'CODEX AS ACCEPTED',
+    });
+    await shareAgent(owner, agent.id, { email: stranger.user.email, preset: 'edit' });
+    await acceptShare(stranger, agent.id);
+
+    const before = await load(outsider, { agent: agent.id, harness: 'claude-code' });
+    expect(before.text).toContain('ACCEPTED ADDENDUM');
+
+    // The owner changes the profile after the recipient accepted.
+    await setProfile({ ...owner, viaCookie: true }, agent.id, 'default', {
+      settings: {},
+      addendum: 'CHANGED LATER',
+      expectedRevision: 1,
+    });
+    const after = await load(outsider, { agent: agent.id, harness: 'claude-code' });
+    expect(after.text).not.toContain('CHANGED LATER');
+    expect(after.text).not.toContain('ACCEPTED ADDENDUM');
+    const profiles = json(
+      await call(outsider, 'get_agent_profiles', { agent: agent.id }),
+    ) as Array<{
+      harness: string;
+      addendum: string;
+    }>;
+    expect(profiles.map((p) => [p.harness, p.addendum])).toEqual([['codex', 'CODEX AS ACCEPTED']]);
+    const exported = json(await call(outsider, 'export_agent', { agent: agent.id })) as {
+      profiles: Record<string, unknown>;
+    };
+    expect(Object.keys(exported.profiles)).toEqual(['codex']);
+    // The person still reads every profile, to review the update.
+    expect((await listProfiles(stranger, agent.id)).map((p) => p.addendum).sort()).toEqual([
+      'CHANGED LATER',
+      'CODEX AS ACCEPTED',
+    ]);
+
+    // Changes waiting for the owner are newer than what the recipient runs.
+    await getDb()
+      .insert(schema.repoAgentPromptProposals)
+      .values({ agentId: agent.id, basedOn: 1, body: 'WAITING', authorId: owner.user.id });
+    const connection: Actor = {
+      ...stranger,
+      kind: 'agent',
+      connection: { kind: 'oauth', id: 'omr_agent_repo_outsider', label: null },
+    };
+    await expect(listPromptProposals(connection, agent.id)).rejects.toMatchObject({ status: 403 });
+    expect((await listPromptProposals(stranger, agent.id)).map((p) => p.body)).toEqual(['WAITING']);
   });
 
   it('renders a checkout with hashes and no credential', async () => {
