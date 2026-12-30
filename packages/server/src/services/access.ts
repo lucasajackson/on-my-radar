@@ -1343,73 +1343,69 @@ export async function readersOfRadars(
 ): Promise<RadarReader[]> {
   if (radarIds.length === 0) return [];
 
-  const rows = await db
-    .selectDistinct({
-      id: schema.users.id,
-      name: schema.users.name,
-      email: schema.users.email,
-    })
+  /*
+    A union of one leg per kind of grant, each starting from the radars and reaching only the
+    people that grant names, as `unfencedReadableRadarQuery` does from the person's side. Each
+    leg carries the organization term for its own kind of grant (`orgAllows`); a radar whose
+    owner is closing their account has no readers at all.
+  */
+  const inSet = and(
+    inArray(schema.radars.id, radarIds),
+    sql`omr_account_open(${schema.radars.ownerId})`,
+  );
+  const granted = db
+    .select({ userId: schema.radars.ownerId })
     .from(schema.radars)
-    // Every candidate account against every radar in the set; the predicate
-    // below is what keeps a pair. Expressed as a cross join because the tests
-    // for "can this person read this radar" reference both sides at once and
-    // therefore cannot be an ON clause on `users`.
-    .innerJoin(schema.users, sql`true`)
-    .leftJoin(
-      schema.radarMembers,
-      and(
-        eq(schema.radarMembers.userId, schema.users.id),
-        eq(schema.radarMembers.radarId, schema.radars.id),
-      ),
+    .where(and(inSet, orgAllows(schema.radars.organizationId, schema.radars.ownerId, 'owner')))
+    .union(
+      db
+        .select({ userId: schema.radarMembers.userId })
+        .from(schema.radarMembers)
+        .innerJoin(schema.radars, eq(schema.radars.id, schema.radarMembers.radarId))
+        .where(
+          and(inSet, orgAllows(schema.radars.organizationId, schema.radarMembers.userId, 'direct')),
+        ),
     )
-    // Only a cascading topic widens anything, so the flag is in the join rather
-    // than the predicate — exactly as in `readableRadarIds`. Without this leg a
-    // cascaded member is invisible here while being perfectly able to read the
-    // radar, which is how they came to receive no notifications about it at all.
-    .leftJoin(
-      schema.topics,
-      and(
-        eq(schema.topics.id, schema.radars.topicId),
-        eq(schema.topics.cascade, true),
-        eq(schema.topics.ownerId, schema.radars.ownerId),
-        eq(schema.topics.organizationId, schema.radars.organizationId),
-      ),
-    )
-    .leftJoin(
-      schema.topicMembers,
-      and(
-        eq(schema.topicMembers.topicId, schema.topics.id),
-        eq(schema.topicMembers.userId, schema.users.id),
-      ),
-    )
-    .where(
-      and(
-        inArray(schema.radars.id, radarIds),
-        eq(schema.users.state, 'active'),
-        sql`omr_account_open(${schema.users.id})`,
-        sql`omr_account_open(${schema.radars.ownerId})`,
-        // Each kind of grant, weighed by the organization term for that kind.
-        or(
+    .union(
+      db
+        .select({ userId: schema.topicMembers.userId })
+        .from(schema.radars)
+        // Only a cascading topic of the radar's own owner, in its own organization, widens
+        // anything: a cascaded member is a reader exactly as `getRadarAccess` says.
+        .innerJoin(
+          schema.topics,
           and(
-            eq(schema.users.id, schema.radars.ownerId),
-            orgAllows(schema.radars.organizationId, schema.users.id, 'owner'),
+            eq(schema.topics.id, schema.radars.topicId),
+            eq(schema.topics.cascade, true),
+            eq(schema.topics.ownerId, schema.radars.ownerId),
+            eq(schema.topics.organizationId, schema.radars.organizationId),
           ),
+        )
+        .innerJoin(schema.topicMembers, eq(schema.topicMembers.topicId, schema.topics.id))
+        .where(
           and(
-            sql`${schema.radarMembers.userId} IS NOT NULL`,
-            orgAllows(schema.radars.organizationId, schema.users.id, 'direct'),
-          ),
-          and(
-            sql`${schema.topicMembers.userId} IS NOT NULL`,
-            orgAllows(schema.radars.organizationId, schema.users.id, 'cascade'),
+            inSet,
+            orgAllows(schema.radars.organizationId, schema.topicMembers.userId, 'cascade'),
           ),
         ),
-      ),
-    )
-    // A fixed order: callers go on to lock or write one row per reader (notification
-    // rows, counters), and two fan-outs that visit the same readers in different orders
-    // are how deadlocks happen.
-    .orderBy(schema.users.id);
-  return rows;
+    );
+
+  return (
+    db
+      .select({ id: schema.users.id, name: schema.users.name, email: schema.users.email })
+      .from(schema.users)
+      .where(
+        and(
+          inArray(schema.users.id, granted),
+          eq(schema.users.state, 'active'),
+          sql`omr_account_open(${schema.users.id})`,
+        ),
+      )
+      // A fixed order: callers go on to lock or write one row per reader (notification
+      // rows, counters), and two fan-outs that visit the same readers in different orders
+      // are how deadlocks happen.
+      .orderBy(schema.users.id)
+  );
 }
 
 /* ================================= topics ================================= */
