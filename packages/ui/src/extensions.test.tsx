@@ -3,11 +3,11 @@
  * sections and views; it never takes a core page, section or layout, and must register before
  * the router is built.
  */
-import type { ReactNode } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SPA_ROOT_SEGMENTS } from '@onmyradar/contract';
-import type { FrameShellProps, UiExtension } from './extensions';
+import type { CoreProps, FrameShellProps, Replaceable, UiExtension } from './extensions';
 import { DEFAULT_THEME } from './theme/test-support';
 
 const Page = () => <p>hosted</p>;
@@ -58,6 +58,34 @@ describe('registering', () => {
       [
         { name: 'a', notFound: Page },
         { name: 'b', notFound: Page },
+      ],
+    ],
+    [
+      'a second sign-in page',
+      [
+        { name: 'a', signedOut: Page },
+        { name: 'b', signedOut: Page },
+      ],
+    ],
+    [
+      'a second toast',
+      [
+        { name: 'a', toast: () => true },
+        { name: 'b', toast: () => true },
+      ],
+    ],
+    [
+      'a second Connections',
+      [
+        { name: 'a', replace: { connections: Page } },
+        { name: 'b', replace: { connections: Page } },
+      ],
+    ],
+    [
+      'a second Admin people',
+      [
+        { name: 'a', replace: { adminPeople: Page } },
+        { name: 'b', replace: { adminPeople: Page } },
       ],
     ],
     [
@@ -221,5 +249,49 @@ describe('the signed-in frame', () => {
     registerUiExtensions([{ name: 'hosted', frame: { shell: Shell } }]);
     const Frame = signedInFrame(Core);
     expect(renderToStaticMarkup(<Frame>page</Frame>)).toBe('<div class="shell">page</div>');
+  });
+});
+
+describe("drawn in the core's place", () => {
+  const Own = () => <p>core</p>;
+  const Host = ({ core: C }: CoreProps) => (
+    <div className="host">
+      <C />
+    </div>
+  );
+
+  it.each(['signedOut', 'connections', 'adminPeople'] as const)(
+    "is the core's own %s, unchanged, when nothing is registered for it",
+    async (key) => {
+      const { registerUiExtensions, replaced } = await fresh();
+      registerUiExtensions([{ name: 'a', notFound: Page, replace: {} }]);
+      expect(replaced(key, Own)).toBe(Own);
+    },
+  );
+
+  it.each<[Replaceable, UiExtension]>([
+    ['signedOut', { name: 'hosted', signedOut: Host }],
+    ['connections', { name: 'hosted', replace: { connections: Host } }],
+    ['adminPeople', { name: 'hosted', replace: { adminPeople: Host } }],
+  ])("draws the extension's %s, handed the core's", async (key, extension) => {
+    const { registerUiExtensions, replaced } = await fresh();
+    registerUiExtensions([extension]);
+    const Drawn = replaced(key, Own);
+    expect(renderToStaticMarkup(<Drawn />)).toBe('<div class="host"><p>core</p></div>');
+  });
+
+  it('puts the sign-in page and Admin → People in the route table', async () => {
+    const { registerUiExtensions } = await fresh();
+    const SignIn = () => <p>host sign-in</p>;
+    const People = () => <p>host people</p>;
+    registerUiExtensions([{ name: 'hosted', signedOut: SignIn, replace: { adminPeople: People } }]);
+    const { router } = await import('./router');
+    const routes = router.routesById as Record<string, { options: { component?: ComponentType } }>;
+    const draw = (id: string) => {
+      const Drawn = routes[id]?.options.component;
+      return Drawn ? renderToStaticMarkup(<Drawn />) : '';
+    };
+    expect(draw('/login')).toBe('<p>host sign-in</p>');
+    expect(draw('/_app/admin/people')).toBe('<p>host people</p>');
   });
 });

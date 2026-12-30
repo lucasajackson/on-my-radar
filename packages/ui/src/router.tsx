@@ -79,7 +79,7 @@ const PublicRadarRoute = lazyRouteComponent(
 );
 const RadarRoute = lazyRouteComponent(() => import('./routes/radar'), 'RadarRoute');
 import { RADAR_SETTINGS_SECTIONS } from './lib/radar-settings';
-import { sealUiExtensions, signedInFrame, uiNotFound, uiSlots } from './extensions';
+import { replaced, sealUiExtensions, signedInFrame, uiNotFound, uiSlots } from './extensions';
 import { legacySettingsTarget } from './lib/settings-sections';
 const RadarSettingsRoute = lazyRouteComponent(
   () => import('./routes/radar-settings'),
@@ -244,7 +244,7 @@ const loginRoute = createRoute({
     ...(typeof search['next'] === 'string' ? { next: search['next'] } : {}),
     ...(typeof search['error'] === 'string' ? { error: search['error'] } : {}),
   }),
-  component: LoginRoute,
+  component: replaced('signedOut', LoginRoute),
 });
 
 /**
@@ -627,7 +627,7 @@ const adminOverviewRoute = createRoute({
 const adminPeopleRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: '/people',
-  component: AdminPeopleRoute,
+  component: replaced('adminPeople', AdminPeopleRoute),
 });
 const adminAgentsRoute = createRoute({
   getParentRoute: () => adminRoute,

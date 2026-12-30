@@ -44,7 +44,7 @@ import {
   settingsPath,
   type SettingsSection,
 } from '../lib/settings-sections';
-import { hostOwnsAccountMenu, hostOwnsTheme, uiSlots } from '../extensions';
+import { hostOwnsAccountMenu, hostOwnsTheme, uiReplacement, uiSlots } from '../extensions';
 
 /**
  * The part of a client id that differs between two apps. Every id opens with
@@ -389,6 +389,21 @@ export function DataSettings() {
  * writes as one of your agents, cosigned by you, or writes as you.
  */
 export function ConnectionsSettings() {
+  const Replacement = uiReplacement('connections');
+  return (
+    <div className="flex flex-col gap-8">
+      {Replacement ? <Replacement core={CoreConnections} /> : <CoreConnections />}
+      {uiSlots('connectionsPanels')
+        .flat()
+        .map((Panel, i) => (
+          <Panel key={i} />
+        ))}
+    </div>
+  );
+}
+
+/** The core's own part of Connections, unless an extension draws it (`extensions.ts`). */
+function CoreConnections() {
   const client = useQueryClient();
   const [creating, setCreating] = useState(false);
   const [issued, setIssued] = useState<string | null>(null);
@@ -413,7 +428,7 @@ export function ConnectionsSettings() {
     return <Spinner label="Loading connections" />;
 
   return (
-    <div className="flex flex-col gap-8">
+    <>
       {tokensQuery.error ? (
         <QueryError
           error={tokensQuery.error}
@@ -502,12 +517,6 @@ export function ConnectionsSettings() {
         </details>
       </Section>
 
-      {uiSlots('connectionsPanels')
-        .flat()
-        .map((Panel, i) => (
-          <Panel key={i} />
-        ))}
-
       {creating ? (
         <NewTokenDialog
           onClose={() => setCreating(false)}
@@ -553,7 +562,7 @@ export function ConnectionsSettings() {
           <CopyRow value={issued} />
         </Modal>
       ) : null}
-    </div>
+    </>
   );
 }
 

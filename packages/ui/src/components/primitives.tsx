@@ -68,6 +68,7 @@ import {
   RADAR_ACCENTS,
   type RadarGlyph as GlyphName,
 } from '@onmyradar/contract';
+import { hostShowedToast } from '../extensions';
 import { entry } from '../lib/registry';
 
 /**
@@ -587,6 +588,8 @@ export function notify(
   action?: { label: string; run: () => void },
 ): void {
   const toast: Toast = { id: (toastSeq += 1), message, tone, ...(action ? { action } : {}) };
+  // A host that shows toasts its own way (`extensions.ts`) may take this one.
+  if (hostShowedToast({ message, tone, ...(action ? { action } : {}) })) return;
   for (const listener of listeners) listener(toast);
 }
 
