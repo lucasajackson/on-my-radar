@@ -54,7 +54,7 @@ import {
   type TriageTarget,
 } from '@onmyradar/contract';
 import { ApiError, api } from '../lib/api';
-import { fullTime, hostOf } from '../lib/format';
+import { formatTime, fullTime, hostOf } from '../lib/format';
 import { RelativeTime } from './relative-time';
 import { plainText, renderMarkdown, tagHref } from '../lib/markdown';
 import { BlipAttachments } from './attachments';
@@ -1360,7 +1360,7 @@ function Holders({ blip, assignable }: { blip: BlipDto; assignable: boolean }) {
       {blip.claim ? (
         <span className="instrument">
           claimed by {blip.claim.name ?? 'someone'} until{' '}
-          {new Date(blip.claim.until).toLocaleTimeString([], {
+          {formatTime(blip.claim.until, {
             hour: 'numeric',
             minute: '2-digit',
           })}

@@ -10,6 +10,7 @@ import { guestSupportApi } from '../lib/guest-support';
 import { useDocumentTitle } from '../lib/title';
 import { Mark } from '../components/primitives';
 import { Select } from '../components/select';
+import { formatDateTime } from '../lib/format';
 
 const STORAGE = 'omr-guest-support';
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
@@ -241,7 +242,7 @@ export function GuestSupportRoute() {
           <p className="mt-3 text-sm">
             Expires{' '}
             {data?.expiresAt || credentials.expiresAt
-              ? new Date(data?.expiresAt ?? credentials.expiresAt ?? '').toLocaleString()
+              ? formatDateTime(data?.expiresAt ?? credentials.expiresAt ?? '')
               : '30 days after it was created'}
             . A saved recovery code replaces a lost link and invalidates the previous link. Neither
             works after expiry or revocation.
@@ -290,8 +291,7 @@ export function GuestSupportRoute() {
             {thread.replies.map((item) => (
               <li key={item.id} className="panel p-4">
                 <p className="instrument">
-                  {item.from === 'you' ? 'You' : 'Support'} ·{' '}
-                  {new Date(item.createdAt).toLocaleString()}
+                  {item.from === 'you' ? 'You' : 'Support'} · {formatDateTime(item.createdAt)}
                 </p>
                 <p className="mt-2 whitespace-pre-wrap break-words">{item.body}</p>
               </li>

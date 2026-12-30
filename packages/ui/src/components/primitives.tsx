@@ -70,6 +70,7 @@ import {
 } from '@onmyradar/contract';
 import { hostShowedToast } from '../extensions';
 import { entry } from '../lib/registry';
+import { formatDate } from '../lib/format';
 
 /**
  * Glyph id → icon. A `Record<GlyphName, …>` on purpose: adding a glyph to the
@@ -196,8 +197,8 @@ export function BearingStrip({ timestamps }: { timestamps: string[] }) {
   */
   const legend =
     `${timestamps.length} ${timestamps.length === 1 ? 'blip' : 'blips'} — one tick each, ` +
-    `placed by when it was captured, between ${new Date(first).toLocaleDateString()} and ` +
-    new Date(last).toLocaleDateString();
+    `placed by when it was captured, between ${formatDate(first)} and ` +
+    formatDate(last);
 
   return (
     <div className="bearing" role="img" aria-label={legend} title={legend}>
@@ -256,51 +257,24 @@ const MODAL_WIDTHS: Record<ModalSize, string> = {
   kanban: 'max-w-6xl',
 };
 
-const ModalDepth = createContext(0);
+/** How many modal layers are open around this one; a layer provides its own depth to its children. */
+export const ModalDepth = createContext(0);
 
-export function Modal({
-  title,
-  description,
-  onClose,
-  children,
-  size = 'md',
-  action,
-  footer,
-  fill = false,
-  anchor = 'center',
-  side = false,
-}: {
-  title: string;
-  description?: string | undefined;
-  onClose: () => void;
-  children: ReactNode;
-  /** A shared size; reader provides a full-screen mobile reading surface. */
-  size?: ModalSize;
-  /** A primary control for the header, clear of the keyboard and accessory bar. */
-  action?: ReactNode;
-  /**
-   * The dialog's actions. Rendered outside the scroll area so they stay put
-   * while the body scrolls, and right-aligned by the primitive so that "the
-   * button you press on every visit" is in the same place in every dialog.
-   */
-  footer?: ReactNode;
-  /** Fill the phone screen instead of sitting as a sheet at the bottom of it. */
-  fill?: boolean;
-  /**
-   * `top` for a dialog whose height changes while it is open (rows added and
-   * removed): centred, every row moved the whole dialog, header and all, out
-   * from under the pointer. Anchored, it grows and shrinks downward only.
-   */
-  anchor?: 'center' | 'top';
-  /**
-   * A drawer at the right edge, full height — History beside the prompt it
-   * belongs to, so the document stays in view. Full screen on a phone.
-   */
-  side?: boolean;
-}) {
+const FIRST_FIELD = 'input:not(:disabled):not([type=hidden]), textarea:not(:disabled)';
+
+/**
+ * What makes a layer modal, without its look: Escape closes it, Tab stays inside it, the page
+ * behind it is inert, and focus returns where it was when it closes. On opening, focus goes to the
+ * first element `firstField` matches, else the first control, else the layer. `Modal` is drawn with
+ * it; a full-screen layer with its own bar portals itself to the body and uses it directly, inside
+ * `<ModalDepth.Provider value={depth}>`.
+ */
+export function useModalLayer(
+  panelRef: React.RefObject<HTMLElement | null>,
+  onClose: () => void,
+  { firstField = FIRST_FIELD, preventScroll = false } = {},
+): number {
   const depth = useContext(ModalDepth) + 1;
-  const panelRef = useRef<HTMLDivElement>(null);
-  const descriptionId = useId();
   // Capture before commit: a child's autoFocus runs before this effect.
   const restoreFocusRef = useRef<HTMLElement | null>(
     typeof document === 'undefined' ? null : (document.activeElement as HTMLElement | null),
@@ -363,22 +337,74 @@ export function Modal({
     };
     document.addEventListener('keydown', onKey);
     document.addEventListener('focusin', onFocus);
-    // Prefer the first editable field; keep focus in place across parent renders.
-    const field = panel.querySelector<HTMLElement>(
-      size === 'kanban'
-        ? 'input[id^="title-"]:not(:disabled), textarea[id^="body-"]:not(:disabled)'
-        : 'input:not(:disabled):not([type=hidden]), textarea:not(:disabled)',
-    );
-    // A reading popup must not jump down to its comment composer on opening.
-    // Its editor still focuses the real title/body field when opened for editing.
-    if (isTopmost()) (field ?? controls()[0] ?? panel).focus({ preventScroll: size === 'kanban' });
+    const field = panel.querySelector<HTMLElement>(firstField);
+    if (isTopmost()) (field ?? controls()[0] ?? panel).focus({ preventScroll });
     return () => {
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('focusin', onFocus);
       releaseIsolation();
       if (previousFocus?.isConnected) previousFocus.focus();
     };
-  }, [depth, size]);
+  }, [panelRef, depth, firstField, preventScroll]);
+
+  return depth;
+}
+
+export function Modal({
+  title,
+  description,
+  onClose,
+  children,
+  size = 'md',
+  action,
+  footer,
+  fill = false,
+  anchor = 'center',
+  side = false,
+}: {
+  title: string;
+  description?: string | undefined;
+  onClose: () => void;
+  children: ReactNode;
+  /** A shared size; reader provides a full-screen mobile reading surface. */
+  size?: ModalSize;
+  /** A primary control for the header, clear of the keyboard and accessory bar. */
+  action?: ReactNode;
+  /**
+   * The dialog's actions. Rendered outside the scroll area so they stay put
+   * while the body scrolls, and right-aligned by the primitive so that "the
+   * button you press on every visit" is in the same place in every dialog.
+   */
+  footer?: ReactNode;
+  /** Fill the phone screen instead of sitting as a sheet at the bottom of it. */
+  fill?: boolean;
+  /**
+   * `top` for a dialog whose height changes while it is open (rows added and
+   * removed): centred, every row moved the whole dialog, header and all, out
+   * from under the pointer. Anchored, it grows and shrinks downward only.
+   */
+  anchor?: 'center' | 'top';
+  /**
+   * A drawer at the right edge, full height — History beside the prompt it
+   * belongs to, so the document stays in view. Full screen on a phone.
+   */
+  side?: boolean;
+}) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const descriptionId = useId();
+  // Prefer the first editable field; keep focus in place across parent renders. A reading popup
+  // must not jump down to its comment composer on opening; its editor still focuses the real
+  // title/body field when opened for editing.
+  const depth = useModalLayer(
+    panelRef,
+    onClose,
+    size === 'kanban'
+      ? {
+          firstField: 'input[id^="title-"]:not(:disabled), textarea[id^="body-"]:not(:disabled)',
+          preventScroll: true,
+        }
+      : {},
+  );
 
   return createPortal(
     <ModalDepth.Provider value={depth}>

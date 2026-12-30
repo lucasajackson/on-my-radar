@@ -9,6 +9,7 @@ import {
   type SearchFilterDto,
   type SearchProblem,
 } from '@onmyradar/contract';
+import { formatDate, fullTime } from '../lib/format';
 
 export function SearchBox({
   value,
@@ -285,8 +286,8 @@ export function chipLabel(filter: SearchFilterDto): string {
   const midnight =
     instant.getUTCHours() === 0 && instant.getUTCMinutes() === 0 && instant.getUTCSeconds() === 0;
   const shown = midnight
-    ? instant.toLocaleDateString(undefined, { dateStyle: 'medium', timeZone: 'UTC' })
-    : instant.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    ? formatDate(instant, { dateStyle: 'medium', timeZone: 'UTC' })
+    : fullTime(instant.toISOString());
   return /^\d{4}-\d{2}-\d{2}$/.test(typed) ? shown : `${shown} (${typed})`;
 }
 

@@ -8,6 +8,7 @@ import { type RadarDto, type WebhookDto } from '@onmyradar/contract';
 import { queryKeys } from '../lib/session';
 import { ApiError, api } from '../lib/api';
 import { ConfirmDialog, Section, notify } from './primitives';
+import { formatDate } from '../lib/format';
 
 export function WebhooksPanel({ radar }: { radar: RadarDto }) {
   const client = useQueryClient();
@@ -142,9 +143,7 @@ function WebhookRow({
         </div>
         <div className="instrument mt-0.5 truncate">
           {webhook.deliveryCount} delivered
-          {webhook.lastDeliveryAt
-            ? ` · last ${new Date(webhook.lastDeliveryAt).toLocaleDateString()}`
-            : ''}
+          {webhook.lastDeliveryAt ? ` · last ${formatDate(webhook.lastDeliveryAt)}` : ''}
           {webhook.tags.length > 0 ? ` · ${webhook.tags.map((t) => `#${t}`).join(' ')}` : ''}
           {` · ${webhook.format}`}
         </div>

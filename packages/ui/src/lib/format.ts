@@ -16,14 +16,28 @@ export function relativeTime(iso: string): string {
     // into "24h" — a unit's own upper bound, which the next unit exists to say.
     if (elapsed < limit) return `${Math.floor(elapsed / divisor)}${suffix}`;
   }
-  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return formatDate(iso, { month: 'short', day: 'numeric' });
 }
 
 export function fullTime(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
+  return formatDateTime(iso, { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+type When = string | number | Date;
+
+/** A date in the reader's locale; `options` say which parts, else the locale's short date. */
+export function formatDate(at: When, options?: Intl.DateTimeFormatOptions): string {
+  return new Date(at).toLocaleDateString(undefined, options);
+}
+
+/** A date and time in the reader's locale; `options` say which parts, else the locale's own. */
+export function formatDateTime(at: When, options?: Intl.DateTimeFormatOptions): string {
+  return new Date(at).toLocaleString(undefined, options);
+}
+
+/** A time of day in the reader's locale; `options` say which parts. */
+export function formatTime(at: When, options?: Intl.DateTimeFormatOptions): string {
+  return new Date(at).toLocaleTimeString(undefined, options);
 }
 
 export function fileSize(bytes: number): string {
