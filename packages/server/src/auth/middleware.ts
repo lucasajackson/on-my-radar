@@ -93,8 +93,8 @@ function cookieOriginAllowed(c: Context): boolean {
 }
 
 /** A live session, with a still-waitlisted person let in once signup is open. */
-async function resolveSession(token: string) {
-  const session = await resolveStoredSession(token);
+async function resolveSession(token: string, mayRenew: boolean) {
+  const session = await resolveStoredSession(token, { mayRenew });
   if (session?.user.state === 'pending') session.user = await admitOnOpenSignup(session.user);
   return session;
 }
@@ -104,8 +104,17 @@ async function resolveSession(token: string) {
  * or as a bearer token. A refused one is revoked and its cookie cleared, so the request goes on
  * as signed out.
  */
+/**
+ * A renewed session is handed its cookie again, so it renews only on API and OAuth responses,
+ * never on a page or an asset that a shared cache may keep.
+ */
+function mayRenewOn(c: Context<AppEnv>): boolean {
+  const path = c.req.path;
+  return path.startsWith('/api/') || path.startsWith('/oauth/');
+}
+
 async function liveSession(c: Context<AppEnv>, token: string) {
-  const session = await resolveSession(token);
+  const session = await resolveSession(token, mayRenewOn(c));
   if (!session || !hasHook('refuseSession')) return session;
   const refusal = await hookRefusal(
     'refuseSession',

@@ -93,7 +93,11 @@ export interface ResolvedSession {
 }
 
 /** Returns null for an unknown, expired, or orphaned token. */
-export async function resolveSession(token: string): Promise<ResolvedSession | null> {
+export async function resolveSession(
+  token: string,
+  /** False where the response may be publicly cached: the expiry stays put and no cookie is set. */
+  { mayRenew = true }: { mayRenew?: boolean } = {},
+): Promise<ResolvedSession | null> {
   const rows = await getDb()
     .select({ session: schema.sessions, user: schema.users })
     .from(schema.sessions)
@@ -114,13 +118,13 @@ export async function resolveSession(token: string): Promise<ResolvedSession | n
   //
   // Every session renews here, on a sliding window: past the halfway mark the
   // expiry is pushed out again, and a browser is handed the cookie again with
-  // it (`attachActor`). Without this a person in daily use would be signed out
+  // it (`attachActor`), on API and OAuth responses only. Without this a person in daily use would be signed out
   // on the thirtieth day for no reason they could see. An abandoned session
   // still expires on schedule, because nothing renews a session that stops
   // authenticating.
   const now = new Date();
   const ttlMs = SESSION_TTL_DAYS * 24 * 60 * 60 * 1000;
-  const renew = row.session.expiresAt.getTime() - now.getTime() < ttlMs / 2;
+  const renew = mayRenew && row.session.expiresAt.getTime() - now.getTime() < ttlMs / 2;
 
   void getDb()
     .update(schema.sessions)

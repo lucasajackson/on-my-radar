@@ -59,6 +59,19 @@ describe.skipIf(!process.env['DATABASE_URL'])('browser session renewal (real pos
     );
   });
 
+  it('renews only on API and OAuth responses, never on an asset', async () => {
+    const issued = await sessionExpiring(SESSION_TTL_DAYS / 2 - 1);
+    const before = await expiry(issued.id);
+    const asset = await app.request('/assets/index-abc123.js', {
+      headers: { cookie: `${SESSION_COOKIE}=${issued.token}` },
+    });
+    expect(asset.headers.get('set-cookie')).toBeNull();
+    expect((await expiry(issued.id)).getTime()).toBe(before.getTime());
+
+    const api = await request(issued.token);
+    expect(api.headers.get('set-cookie') ?? '').toContain(`${SESSION_COOKIE}=${issued.token}`);
+  });
+
   it('leaves a session short of halfway, and its cookie, alone', async () => {
     const issued = await sessionExpiring(SESSION_TTL_DAYS / 2 + 1);
     const before = await expiry(issued.id);
