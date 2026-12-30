@@ -1,6 +1,9 @@
 import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
+import { Worker } from 'node:worker_threads';
 import { convert } from 'html-to-text';
 import { SaxesParser } from 'saxes';
+import { must } from '../errors.js';
 
 export const MAX_FEED_BYTES = 2 * 1024 * 1024;
 export interface FeedEntry {
@@ -15,13 +18,118 @@ export interface ParsedFeed {
   entries: FeedEntry[];
 }
 
-function legacyIdentityText(value: string): string {
+/** What rss-parser-worker.ts receives as workerData. */
+export interface FeedParserWorkerData {
+  xml: string;
+  base: string;
+}
+/** What rss-parser-worker.ts posts back: the feed, or why it could not be read. */
+export type FeedParserWorkerResult = { feed: ParsedFeed } | { error: string };
+
+// Generous: an ordinary feed at the size limit reads in seconds, and the
+// deadline is there for the document that would otherwise never finish.
+const PARSE_DEADLINE_MS = 60_000;
+
+/**
+ * `parseFeed` on a disposable thread, stopped at a deadline.
+ *
+ * A feed is up to 2 MiB of somebody else's markup, read by parsers this project
+ * does not own, and how long a document keeps them busy is the document's
+ * choice. On a thread of its own the process that polls goes on with everything
+ * else meanwhile, and a document that is not read in time is a failed poll like
+ * any other. The thread is the same disposable kind email-parser.ts uses.
+ */
+export async function parseFeedWithin(
+  xml: string,
+  base: string,
+  deadlineMs = PARSE_DEADLINE_MS,
+): Promise<ParsedFeed> {
+  const source = import.meta.url.endsWith('.ts');
+  const url = new URL(
+    source ? './rss-parser-worker.ts' : './rss-parser-worker.js',
+    import.meta.url,
+  );
+  const options = {
+    workerData: { xml, base } satisfies FeedParserWorkerData,
+    resourceLimits: { maxOldGenerationSizeMb: 128, maxYoungGenerationSizeMb: 16 },
+    execArgv: [],
+  };
+  // Source runs use tsx's explicit import API; deployed workers execute built JS directly.
+  const worker = source
+    ? new Worker(
+        `require(${JSON.stringify(createRequire(import.meta.url).resolve('tsx/esm/api'))}).tsImport(${JSON.stringify(url.href)}, ${JSON.stringify(import.meta.url)})`,
+        { ...options, eval: true },
+      )
+    : new Worker(url, options);
+  let deadline: NodeJS.Timeout | undefined;
+  try {
+    return await new Promise<ParsedFeed>((resolve, reject) => {
+      const unreadable = () => reject(new Error('Feed could not be read'));
+      deadline = setTimeout(() => reject(new Error('Feed took too long to read')), deadlineMs);
+      worker.once('error', unreadable);
+      worker.once('exit', unreadable);
+      worker.once('message', (result: FeedParserWorkerResult) => {
+        if ('error' in result) reject(new Error(result.error));
+        else resolve(result.feed);
+      });
+    });
+  } finally {
+    clearTimeout(deadline);
+    await worker.terminate();
+  }
+}
+
+/**
+ * Replace every tag that `open` begins, up to the first `>` after it.
+ *
+ * One pass, left to right: each step starts where the last one ended, so the
+ * cost follows the text's length whatever the text holds.
+ */
+function replaceTags(value: string, open: RegExp, replacement: string): string {
+  const parts: string[] = [];
+  let kept = 0;
+  for (let match = open.exec(value); match; match = open.exec(value)) {
+    const end = value.indexOf('>', open.lastIndex);
+    // No tag closes after this point, so none of the remaining ones can either.
+    if (end === -1) break;
+    parts.push(value.slice(kept, match.index), replacement);
+    kept = open.lastIndex = end + 1;
+  }
+  parts.push(value.slice(kept));
+  return parts.join('');
+}
+
+/** Remove each `<script>` and `<style>` element, up to its own closing tag. */
+function dropScriptAndStyle(value: string): string {
+  const parts: string[] = [];
+  let kept = 0;
+  const open = /<(script|style)\b/gi;
+  // A name with no closing tag ahead has none ahead of any later opening either.
+  const unclosed = new Set<string>();
+  for (let match = open.exec(value); match; match = open.exec(value)) {
+    const name = must(match[1]).toLowerCase();
+    if (unclosed.has(name)) continue;
+    const tagEnd = value.indexOf('>', open.lastIndex);
+    if (tagEnd === -1) break;
+    const close = new RegExp(`</${name}\\s*>`, 'gi');
+    close.lastIndex = tagEnd + 1;
+    if (!close.exec(value)) {
+      unclosed.add(name);
+      continue;
+    }
+    parts.push(value.slice(kept, match.index));
+    kept = open.lastIndex = close.lastIndex;
+  }
+  parts.push(value.slice(kept));
+  return parts.join('');
+}
+
+export function legacyIdentityText(value: string): string {
   // Keep the fallback identity stable for already imported items without GUIDs
   // or URLs. Presentation improvements must not make those entries import again.
-  return value
-    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
-    .replace(/<\/?(?:p|div|br|li|h[1-6])\b[^>]*>/gi, '\n')
-    .replace(/<[^>]*>/g, '')
+  const withoutCode = dropScriptAndStyle(value);
+  const withBreaks = replaceTags(withoutCode, /<\/?(?:p|div|br|li|h[1-6])\b/gi, '\n');
+  return replaceTags(withBreaks, /</g, '')
     .replace(/&nbsp;/gi, ' ')
     .replace(/&amp;/gi, '&')
     .replace(/&lt;/gi, '<')

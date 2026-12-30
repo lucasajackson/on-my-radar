@@ -21,7 +21,7 @@ import {
   unsafeUrlMessage,
   vetPublicUrl,
 } from './public-request.js';
-import { MAX_FEED_BYTES, parseFeed } from './rss-parser.js';
+import { MAX_FEED_BYTES, parseFeedWithin } from './rss-parser.js';
 import { must } from '../errors.js';
 
 type FeedRow = typeof schema.radarFeeds.$inferSelect;
@@ -200,6 +200,10 @@ export async function updateFeed(
         : {}),
       nextPollAt: new Date(),
       leasedUntil: null,
+      // An edit starts the feed afresh. A poll of the old revision that is
+      // still running can no longer write, so it cannot take back the attempt
+      // it counted when it began.
+      failures: 0,
       revision: sql`${schema.radarFeeds.revision} + 1`,
     })
     .where(and(eq(schema.radarFeeds.id, row.id), isNull(schema.radarFeeds.removedAt)))
@@ -284,6 +288,17 @@ export async function pollFeed(feedId: string, signal?: AbortSignal): Promise<vo
       ),
     );
   if (!feed || !feed.enabled || feed.removedAt) return;
+  // The same back-off whether the poll reports its failure or never returns.
+  const retryAt = () =>
+    new Date(Date.now() + Math.min(POLL_MS * 2 ** Math.min(feed.failures, 5), 24 * 60 * 60_000));
+  // Counted before anything of the feed's is fetched or read, and taken back
+  // only by a poll that completes. A poll that takes the process down with it
+  // has then still been counted, and its feed waits its turn like any other
+  // failing feed instead of coming up first again the moment the lease lapses.
+  await getDb()
+    .update(schema.radarFeeds)
+    .set({ failures: sql`${schema.radarFeeds.failures} + 1`, nextPollAt: retryAt() })
+    .where(and(eq(schema.radarFeeds.id, feed.id), eq(schema.radarFeeds.revision, feed.revision)));
   try {
     const [user] = await getDb()
       .select()
@@ -313,7 +328,7 @@ export async function pollFeed(feedId: string, signal?: AbortSignal): Promise<vo
         );
       return;
     }
-    const parsed = parseFeed(response.body, response.url);
+    const parsed = await parseFeedWithin(response.body, response.url);
     // Missing dates cannot demonstrate membership of a requested finite history window.
     const candidates = parsed.entries.filter(
       (e) => !feed.importAfter || (e.publishedAt && e.publishedAt >= feed.importAfter),
@@ -427,10 +442,8 @@ export async function pollFeed(feedId: string, signal?: AbortSignal): Promise<vo
         lastPolledAt: new Date(),
         leasedUntil: null,
         lastError: (err instanceof Error ? err.message : 'Feed could not be read').slice(0, 500),
-        failures: sql`${schema.radarFeeds.failures} + 1`,
-        nextPollAt: new Date(
-          Date.now() + Math.min(POLL_MS * 2 ** Math.min(feed.failures, 5), 24 * 60 * 60_000),
-        ),
+        // The attempt was counted when the poll began.
+        nextPollAt: retryAt(),
       })
       .where(and(eq(schema.radarFeeds.id, feedId), eq(schema.radarFeeds.revision, feed.revision)));
   }
