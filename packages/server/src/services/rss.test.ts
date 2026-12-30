@@ -428,6 +428,57 @@ describe.skipIf(!process.env['DATABASE_URL'])('feed capture (real PostgreSQL)', 
     expect(await pollDueFeed()).toBe(1);
     expect(await countBlips()).toBe(1);
   });
+  it('counts a poll before it reads anything, so a poll that never ends still backs off', async () => {
+    const feed = await createFeed(actor, radarId, {
+      url: 'https://feed.test/hangs',
+      lookback: 'forever',
+    });
+    let answer: (status: number) => void = () => undefined;
+    transport.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => (answer = (status) => resolve({ status, headers: {}, body: '' }))),
+    );
+    const read = async () =>
+      must(
+        (
+          await getDb().select().from(schema.radarFeeds).where(eq(schema.radarFeeds.id, feed.id))
+        )[0],
+      );
+    const polling = pollDueFeed();
+    await vi.waitFor(() => expect(transport).toHaveBeenCalledTimes(1));
+    // The poll is still running, and has already been counted.
+    let row = await read();
+    expect(row.failures).toBe(1);
+    expect(row.nextPollAt.getTime() - Date.now()).toBeGreaterThan(14 * 60_000);
+    // The process dies here: nothing more is written, and the lease runs out.
+    await getDb()
+      .update(schema.radarFeeds)
+      .set({ leasedUntil: new Date(Date.now() - 1_000) })
+      .where(eq(schema.radarFeeds.id, feed.id));
+    expect(await pollDueFeed()).toBe(0);
+    expect(transport).toHaveBeenCalledTimes(1);
+
+    // A poll that does report its failure is counted once, not twice.
+    answer(500);
+    await polling;
+    row = await read();
+    expect(row.failures).toBe(1);
+    expect(row.lastError).toMatch(/HTTP 500/);
+
+    // Each further failure waits twice as long.
+    transport.mockResolvedValueOnce({ status: 500, headers: {}, body: '' });
+    await pollFeed(feed.id);
+    row = await read();
+    expect(row.failures).toBe(2);
+    expect(row.nextPollAt.getTime() - Date.now()).toBeGreaterThan(29 * 60_000);
+
+    // And a poll that completes clears the count.
+    transport.mockResolvedValueOnce(response(xml([{ id: 'recovered' }])));
+    await pollFeed(feed.id);
+    row = await read();
+    expect(row.failures).toBe(0);
+    expect(row.lastError).toBeNull();
+  });
   it('stops capturing at shutdown and leaves the rest as a released continuation', async () => {
     const feed = await createFeed(actor, radarId, {
       url: 'https://feed.test/shutdown',

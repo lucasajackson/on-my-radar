@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_FEED_BYTES, parseFeed } from './rss-parser.js';
+import { MAX_FEED_BYTES, legacyIdentityText, parseFeed, parseFeedWithin } from './rss-parser.js';
 
 describe('bounded RSS/Atom parsing', () => {
   it('decodes named and numeric HTML entities once without changing fallback dedupe identities', () => {
@@ -54,6 +54,72 @@ describe('bounded RSS/Atom parsing', () => {
     expect(() => parseFeed(' '.repeat(MAX_FEED_BYTES + 1), 'https://x.test')).toThrow(/2 MiB/);
     expect(() => parseFeed('<html/>', 'https://x.test')).toThrow(/RSS/);
   });
+});
+
+describe('the fallback identity of an item with no id or link', () => {
+  it('reads exactly as it always has, so imported items are not imported again', () => {
+    // Expected values are the output of the expressions this scan replaced.
+    for (const [input, identity] of [
+      [
+        '<p>One</p><div class="x">Two<br/>Three</div><h2>Four</h2><h7>Five</h7>',
+        'One\n\nTwo\nThree\n\nFour\nFive',
+      ],
+      ['<script>a</script>b<STYLE >c</style >d<script>never closed', 'bdnever closed'],
+      ['a < b > c <b>bold</b> <scripts>x</scripts> &amp;lt; &nbsp;end', 'a  c bold x <  end'],
+      ['<style>x</script>y</style>z<script src="u"></SCRIPT\n>w', 'zw'],
+      ['tail <p unclosed', 'tail <p unclosed'],
+    ])
+      expect(legacyIdentityText(must(input))).toBe(identity);
+  });
+
+  it('takes time in proportion to the text, whatever the text holds', () => {
+    const size = 256 * 1024;
+    for (const text of [
+      '<'.repeat(size),
+      '<p '.repeat(size / 3),
+      '<script>'.repeat(size / 8),
+      '<style>x</script>'.repeat(size / 16),
+    ]) {
+      const started = performance.now();
+      legacyIdentityText(text);
+      expect(performance.now() - started).toBeLessThan(500);
+    }
+  });
+});
+
+describe('reading a feed on its own thread', () => {
+  const slowFeed = `<rss><channel><item><guid>slow</guid><description><![CDATA[<ul>${'<li>item'.repeat(180_000)}]]></description></item></channel></rss>`;
+
+  it('returns what parseFeed returns', async () => {
+    const xml =
+      '<rss><channel><title>Thread</title><item><guid>one</guid><title>First</title><link>/a</link></item></channel></rss>';
+    expect(await parseFeedWithin(xml, 'https://feed.test')).toEqual(
+      parseFeed(xml, 'https://feed.test'),
+    );
+  });
+
+  it("gives the owner parseFeed's own reason when the document is refused", async () => {
+    await expect(
+      parseFeedWithin('<!DOCTYPE rss [<!ENTITY x "y">]><rss/>', 'https://x.test'),
+    ).rejects.toThrow(/DTD/);
+    await expect(parseFeedWithin('<html/>', 'https://x.test')).rejects.toThrow(/RSS/);
+  });
+
+  it('stops a document that takes too long, and the caller goes on meanwhile', async () => {
+    let ticks = 0;
+    const tick = setInterval(() => (ticks += 1), 50);
+    const started = Date.now();
+    try {
+      await expect(parseFeedWithin(slowFeed, 'https://x.test', 3_000)).rejects.toThrow(
+        'Feed took too long to read',
+      );
+    } finally {
+      clearInterval(tick);
+    }
+    expect(Date.now() - started).toBeLessThan(10_000);
+    // The caller's own timers kept firing while the document was being read.
+    expect(ticks).toBeGreaterThan(20);
+  }, 20_000);
 });
 import { createHash } from 'node:crypto';
 import { must } from '../errors.js';
