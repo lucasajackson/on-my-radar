@@ -13,7 +13,15 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -44,6 +52,7 @@ import {
   run,
   run as run0,
   secretToolStore,
+  storeWithRetry,
 } from '../agent-setup/omr-agent.mjs';
 
 const AGENT_ID = '11111111-2222-4333-8444-555555555555';
@@ -1912,4 +1921,106 @@ test('pointer: whatever path the server names, credentials go to its /mcp', () =
   assert.equal(p.mcpUrl, 'https://onmyradar.io/mcp');
   assert.equal(parseServer('https://onmyradar.io/a/b?c=d').mcpUrl, 'https://onmyradar.io/mcp');
   assert.equal(parseServer('http://localhost:3500').mcpUrl, 'http://localhost:3500/mcp');
+});
+
+test('use: reads and writes only a plain .omr/agent.json, never through a link', async () => {
+  const fake = await fakeServer();
+  const box = sandbox(fake.origin, null);
+  await loggedIn(fake, box);
+  const elsewhere = join(box.home, 'elsewhere.json');
+  writeFileSync(elsewhere, "somebody else's file\n");
+  const linked = join(box.home, 'linked-file');
+  mkdirSync(join(linked, '.omr'), { recursive: true });
+  symlinkSync(elsewhere, join(linked, '.omr', 'agent.json'));
+  const linkedDir = join(box.home, 'linked-dir');
+  mkdirSync(linkedDir);
+  mkdirSync(join(box.home, 'other-folder'));
+  symlinkSync(join(box.home, 'other-folder'), join(linkedDir, '.omr'));
+  for (const ws of [linked, linkedDir]) {
+    const stdout = capture();
+    const stderr = capture();
+    const code = await run(
+      [
+        'use',
+        '--agent',
+        AGENT_ID,
+        '--harness',
+        'claude-code',
+        '--server',
+        `${fake.origin}/mcp`,
+        '--yes',
+      ],
+      { env: box.env, cwd: ws, stdout, stderr },
+    );
+    assert.notEqual(code, 0);
+    assert.match(stderr.text(), /symbolic link/);
+    assert.equal(stdout.text(), '', 'nothing of the other file is shown');
+  }
+  assert.equal(readFileSync(elsewhere, 'utf8'), "somebody else's file\n");
+  assert.ok(!existsSync(join(box.home, 'other-folder', 'agent.json')));
+  await fake.close();
+});
+
+test('a refreshed login is saved before use, asking a failing store again', async () => {
+  let tries = 0;
+  const flaky = {
+    set: async () => {
+      tries += 1;
+      if (tries < 3) throw new Error('keychain busy');
+    },
+  };
+  await storeWithRetry(flaky, 'https://onmyradar.io', { access_token: 'a' });
+  assert.equal(tries, 3);
+  const broken = { set: async () => Promise.reject(new Error('keychain gone')) };
+  await assert.rejects(
+    storeWithRetry(broken, 'https://onmyradar.io', { access_token: 'a' }),
+    /could not be saved \(keychain gone\)/,
+  );
+});
+
+test('login over SSH uses the browser step, printed, when the server has no device grant', async () => {
+  const fake = await fakeServer();
+  const box = sandbox(fake.origin);
+  let opened = 0;
+  const chunks = [];
+  const stderr = {
+    write: (text) => {
+      chunks.push(text);
+      // The person opens the printed address in a browser elsewhere.
+      const url = /https?:\/\/\S+\/oauth\/authorize\S*/.exec(text)?.[0];
+      if (url) browserApproves(url);
+    },
+  };
+  const code = await run(['login', '--server', `${fake.origin}/mcp`], {
+    env: { ...box.env, SSH_CONNECTION: '10.0.0.1 22 10.0.0.2 22' },
+    cwd: box.home,
+    stdout: capture(),
+    stderr,
+    open: () => (opened += 1),
+  });
+  assert.equal(code, 0, chunks.join(''));
+  assert.equal(opened, 0, 'nothing is opened on the remote machine');
+  assert.ok(await box.store.get(fake.origin));
+  await fake.close();
+});
+
+test('OMR_AGENT_BOOT=off: boot loads nothing and stops nothing, in the CLI and the shim', async () => {
+  const box = sandbox('https://onmyradar.io', { server: 'https://onmyradar.io/mcp' });
+  const stdout = capture();
+  const code = await run(['boot', '--harness', 'claude-code'], {
+    env: { ...box.env, OMR_AGENT_BOOT: 'off' },
+    cwd: box.ws,
+    stdout,
+    stderr: capture(),
+  });
+  assert.equal(code, 0);
+  assert.equal(stdout.text(), '');
+  const { dir, path } = shimDir(18);
+  const r = spawnSync('/bin/sh', [join(dir, 'omr-boot'), 'claude-code', '1/4'], {
+    cwd: box.ws,
+    env: { PATH: path, HOME: tmpdir(), OMR_AGENT_BOOT: 'off' },
+    input: '',
+  });
+  assert.equal(r.status, 0);
+  assert.equal(r.stdout.toString(), '');
 });

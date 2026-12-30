@@ -26,6 +26,7 @@ import { createServer } from 'node:http';
 import {
   chmodSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -41,7 +42,7 @@ import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
-export const VERSION = '0.4.1';
+export const VERSION = '0.4.2';
 /** Boot refuses to run on anything older; the shim checks first. */
 export const MIN_NODE_MAJOR = 22;
 /**
@@ -687,6 +688,23 @@ async function withLock(dir, fn, { sleep = defaultSleep, signal } = {}) {
 const fresh = (record, now = Date.now()) =>
   record !== null && Number(record.expires_at) - REFRESH_SKEW_MS > now;
 
+/** `store.set`, tried up to three times before the failure is reported. */
+export async function storeWithRetry(store, origin, record, attempts = 3) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await store.set(origin, record);
+    } catch (err) {
+      if (attempt >= attempts) {
+        throw new BootError(
+          'store',
+          `the new login for ${origin} could not be saved (${err instanceof Error ? err.message : 'store failed'})`,
+          'fix the token store, then run omr-agent login',
+        );
+      }
+    }
+  }
+}
+
 /**
  * A usable access token for `origin`, refreshing it if it is about to expire.
  *
@@ -732,8 +750,10 @@ export async function accessToken(origin, deps) {
           'run omr-agent login',
         );
       }
+      // The refresh token just sent is spent, so the new one is kept before anything uses it,
+      // and a store that fails once is asked again: presenting the spent one later ends the login.
       const next = recordFrom(current.client_id, body);
-      await store.set(origin, next);
+      await storeWithRetry(store, origin, next);
       return next.access_token;
     },
     { signal },
@@ -1413,6 +1433,7 @@ export const BOOT_SHIM = `#!/bin/sh
 #   omr-boot <harness> <k/n> [boot flags...]
 #   omr-boot guard-memory
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+[ "$OMR_AGENT_BOOT" = off ] && [ "$1" != guard-memory ] && exit 0
 need=${MIN_NODE_MAJOR}
 major=$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null)
 case "$major" in ''|*[!0-9]*) major=0 ;; esac
@@ -2082,6 +2103,16 @@ export async function useAgent(opts, io) {
     throw new BootError('use', 'the server sent no usable .omr/agent.json for that agent');
   }
   const path = join(cwd, '.omr', 'agent.json');
+  // The pointer is read and written as itself: a link would show, and overwrite, another file.
+  for (const part of [dirname(path), path]) {
+    if (existsSync(part) && lstatSync(part).isSymbolicLink()) {
+      throw new BootError(
+        'use',
+        `${part} is a symbolic link; omr-agent reads and writes only a plain .omr/agent.json`,
+        'replace the link with a plain file or folder, then run omr-agent use again',
+      );
+    }
+  }
   const current = existsSync(path) ? readFileSync(path, 'utf8') : '';
   const next = pointer.endsWith('\n') ? pointer : `${pointer}\n`;
   if (current === next) {
@@ -2133,7 +2164,9 @@ const HELP = `omr-agent ${VERSION} — load an On My Radar agent before a sessio
   omr-agent guard-memory   (PreToolUse hook: advisory guard against local memory writes)
 
 Credentials go only to ${DEFAULT_ORIGIN} unless OMR_ALLOWED_SERVERS adds an
-origin. Tokens live in the OS keychain (OMR_TOKEN_STORE=file for a 0600 file).`;
+origin, and only to its /mcp. Tokens live in the OS keychain (OMR_TOKEN_STORE=file
+for a 0600 file). OMR_AGENT_BOOT=off in your own environment turns boot off: no
+agent loads and the session starts as usual.`;
 
 /**
  * The server a command acts on. \`login\` never reads the workspace pointer:
@@ -2163,6 +2196,8 @@ export async function run(argv, io = {}) {
   } = io;
   const { command, flags } = parseArgs(argv);
   const say = (text) => stderr.write(text.endsWith('\n') ? text : `${text}\n`);
+  // A person's own switch, in their own environment: no agent loads, and nothing stops the session.
+  if (command === 'boot' && env.OMR_AGENT_BOOT === 'off') return 0;
   const nodeMajor = Number(String(io.nodeVersion ?? process.versions.node).split('.')[0]);
   if (!(nodeMajor >= MIN_NODE_MAJOR)) {
     const message = `omr-agent needs Node.js ${MIN_NODE_MAJOR} or newer; this is Node.js ${io.nodeVersion ?? process.versions.node}. Install Node.js ${MIN_NODE_MAJOR} or newer.`;
@@ -2292,15 +2327,20 @@ export async function run(argv, io = {}) {
       case 'login': {
         const target = targetFor(flags, cwd, env, { usePointer: false });
         const store = io.store ?? (await selectStore(env));
+        // Over SSH the device grant is used when the server offers it; otherwise the browser
+        // step is printed rather than opened, as with --no-browser.
+        const ssh = flags.device === undefined && Boolean(env.SSH_CONNECTION);
         const device =
-          flags.device === true || (flags.device === undefined && Boolean(env.SSH_CONNECTION));
+          flags.device === true ||
+          (ssh &&
+            Boolean((await discover(target.origin, fetchImpl)).device_authorization_endpoint));
         say(`Logging this machine in to ${target.origin}.`);
         const record = device
           ? await loginDevice(target.origin, { fetchImpl, log: say })
           : await loginLoopback(target.origin, {
               fetchImpl,
               log: say,
-              open: flags['no-browser'] ? () => {} : (io.open ?? openBrowser),
+              open: flags['no-browser'] || ssh ? () => {} : (io.open ?? openBrowser),
             });
         await store.set(target.origin, record);
         say(`Logged in to ${target.origin}. The token is in the ${store.kind}.`);
