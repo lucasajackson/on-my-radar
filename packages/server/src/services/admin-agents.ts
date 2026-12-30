@@ -19,7 +19,7 @@ import {
 } from '@onmyradar/contract';
 import { REFRESH_TOKEN_TTL_MS } from '../auth/lifetimes.js';
 import { getDb, schema } from '../db/client.js';
-import { badRequest, forbidden, notFound, type Actor } from '../http.js';
+import { actsAsAdmin, badRequest, forbidden, notFound, type Actor } from '../http.js';
 import { recordAudit } from './audit.js';
 import { assertHumanDecision } from './access.js';
 import { decodeCursor, encodeCursor } from './cursor.js';
@@ -29,7 +29,7 @@ const PAGE = 100;
 
 function assertAdmin(actor: Actor): void {
   assertHumanDecision(actor, 'The admin console is for a signed-in admin.');
-  if (!actor.user.isAdmin) throw forbidden('Admins only');
+  if (!actsAsAdmin(actor)) throw forbidden('Admins only');
 }
 
 /** A pair of text keys: the last row's creation time as Postgres wrote it (microseconds), and its id. */
