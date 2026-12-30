@@ -186,7 +186,6 @@ authRoutes.get('/session', async (c) => {
     await afterSignIn(account.user, account.created);
     const { token } = await createSession(account.user, {
       userAgent: c.req.header('user-agent') ?? null,
-      ip: clientIp(c),
     });
     setSessionCookie(c, token);
     return c.json({ user: userDto(account.user) });
@@ -246,7 +245,7 @@ authRoutes.post('/request-code', async (c) => {
 
   let issued: { code: string; expiresAt: Date };
   try {
-    issued = await issueLoginCode(input.email, ip, ip ? networkOf(ip) : null);
+    issued = await issueLoginCode(input.email, ip ? networkOf(ip) : null);
   } catch (err) {
     if (err instanceof RateLimitedError) {
       throw tooManyRequests(
@@ -352,7 +351,6 @@ async function finishSignIn(
   try {
     session = await createSession(user, {
       userAgent: c.req.header('user-agent') ?? null,
-      ip: clientIp(c),
       ...(input.client ? { client: input.client } : {}),
       ...(input.label ? { label: input.label } : {}),
       ...(input.passwordHash ? { passwordHash: input.passwordHash } : {}),
@@ -855,7 +853,6 @@ async function finishIdentitySignIn(
   }
   const { id, token } = await createSession(user, {
     userAgent: c.req.header('user-agent') ?? null,
-    ip: clientIp(c),
   });
   if (onSession) await onSession(id);
   setSessionCookie(c, token);

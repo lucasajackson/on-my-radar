@@ -135,7 +135,6 @@ function retryAfter(windowStartedAt: Date): number {
  */
 export async function issueLoginCode(
   email: string,
-  requestIp: string | null,
   network: string | null = null,
 ): Promise<IssuedCode> {
   const normalized = normalizeEmail(email);
@@ -193,7 +192,6 @@ export async function issueLoginCode(
       codeHash: hashSecret(code),
       attempts: carried?.attempts ?? 0,
       expiresAt,
-      requestIp,
     });
   });
 
