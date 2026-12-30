@@ -681,8 +681,6 @@ export const api = {
     get: (id: string) => get<{ blip: BlipDto }>(`/api/blips/${seg(id)}`),
     decide: (id: string, decision: 'accept' | 'reject' | 'repeal') =>
       post<{ filed: string[] }>(`/api/blips/${seg(id)}/decide`, { decision }),
-    reminder: (id: string) =>
-      get<{ reminder: BlipDto['reminder'] }>(`/api/blips/${seg(id)}/reminder`),
     setReminder: (id: string, leadMinutes: 0 | 60 | 1440) =>
       put<{ reminder: BlipDto['reminder'] }>(`/api/blips/${seg(id)}/reminder`, { leadMinutes }),
     removeReminder: (id: string) => del(`/api/blips/${seg(id)}/reminder`),
@@ -729,8 +727,6 @@ export const api = {
   },
 
   comments: {
-    update: (id: string, body: string) =>
-      patch<{ comment: CommentDto }>(`/api/comments/${seg(id)}`, { body }),
     remove: (id: string) => del(`/api/comments/${seg(id)}`),
     /** Release a pending reply to the client: the hash of exactly what was read. */
     release: (id: string, bodySha256: string) =>
