@@ -29,7 +29,7 @@ import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { AGENT_REPO, VOICE_BY_AS, type AgentDto, type Voice } from '@onmyradar/contract';
 import { getDb, schema, type Db } from '../db/client.js';
 import { badRequest, conflict, forbidden, notFound, type Actor } from '../http.js';
-import { getRepoAgentAccess, orgAllows, reachableAgentQuery } from './access.js';
+import { agentFenceOf, getRepoAgentAccess, orgAllows, reachableAgentQuery } from './access.js';
 import { SESSION_CONNECTION_REFUSAL } from './agent-memory.js';
 
 export type AgentRow = typeof schema.agents.$inferSelect;
@@ -175,7 +175,11 @@ export async function writeAsAgent(
   }
   const access = await getRepoAgentAccess(session.agentId, actor);
   if (!access)
-    throw badRequest('The agent that session was opened for is no longer shared with you.');
+    throw badRequest(
+      (await agentFenceOf(actor))
+        ? 'This connection is limited to selected radars, so it runs only the agent it is limited by; that session is for another.'
+        : 'The agent that session was opened for is no longer shared with you.',
+    );
   if (access.agent.archivedAt) throw conflict(`'${access.agent.slug}' is archived.`);
   if (!access.owner && !access.recipient) {
     throw forbidden(`Accept '${access.agent.slug}' in On My Radar before running it.`);

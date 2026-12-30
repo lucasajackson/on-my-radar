@@ -710,33 +710,41 @@ describe.skipIf(!process.env['DATABASE_URL'])('an agent limited to selected rada
     expect((await rest(scopedPat, `/api/radars/${withheld}`)).status).toBe(404);
   });
 
-  it('widening: loading a wider agent through the limited connection sheds nothing', async () => {
-    // `wide` is `all`. A limited connection loads it and writes as it: the limit rides along.
-    const loaded = await scoped.callTool({ name: 'load_agent', arguments: { agent: wideId } });
-    const blocks = loaded.content as Content;
-    expect(loaded.isError, blocks[0]?.text).not.toBe(true);
-    const { session } = JSON.parse(must(must(blocks[blocks.length - 1]).text)) as {
+  it('widening: a session opened before the limit sheds nothing, and a limited connection loads no other agent', async () => {
+    // A person's own sign-in loads `wide` (which is `all`) first, then the limited agent.
+    const client = await connect((await oauthFor(null, 'omr_widening_app')).access);
+    const wide = await client.callTool({ name: 'load_agent', arguments: { agent: wideId } });
+    const wideBlocks = wide.content as Content;
+    expect(wide.isError, wideBlocks[0]?.text).not.toBe(true);
+    const { session } = JSON.parse(must(must(wideBlocks[wideBlocks.length - 1]).text)) as {
       session: string;
     };
-    const refused = await call(scoped, 'create_blip', {
-      radarId: withheld,
-      body: 'as wide',
-      session,
-    });
-    expect(refused.error).toBe(true);
-    expect(refused.text).toMatch(NOT_FOUND);
-    const allowed = await call(scoped, 'create_blip', {
-      radarId: granted,
-      body: 'as wide',
-      session,
-    });
-    expect(allowed.error, allowed.text).toBe(false);
-    // The same session on an unscoped connection is unaffected by anyone's limit.
+    expect(
+      (await client.callTool({ name: 'load_agent', arguments: { agent: scopedId } })).isError,
+    ).not.toBe(true);
+    // The session for `wide` no longer writes anywhere: the connection runs only `scoped` now.
+    for (const radarId of [withheld, granted]) {
+      const refused = await call(client, 'create_blip', { radarId, body: 'as wide', session });
+      expect(refused.error, radarId).toBe(true);
+      expect(refused.text).toMatch(/limited to selected radars/);
+    }
+    // And loading `wide` again is refused.
+    const again = await call(client, 'load_agent', { agent: wideId });
+    expect(again.error).toBe(true);
+    expect(again.text).toMatch(/limited to selected radars/);
+    expect((await call(scoped, 'load_agent', { agent: wideId })).error).toBe(true);
+
+    // The same agent on an unscoped connection is unaffected by anyone's limit.
     const wideClient = await connect((await oauthFor(null, 'omr_wide_app')).access);
-    const wide = await wideClient.callTool({ name: 'load_agent', arguments: { agent: wideId } });
-    const wideBlocks = wide.content as Content;
+    const unlimited = await wideClient.callTool({
+      name: 'load_agent',
+      arguments: { agent: wideId },
+    });
+    const unlimitedBlocks = unlimited.content as Content;
     const wideSession = (
-      JSON.parse(must(must(wideBlocks[wideBlocks.length - 1]).text)) as { session: string }
+      JSON.parse(must(must(unlimitedBlocks[unlimitedBlocks.length - 1]).text)) as {
+        session: string;
+      }
     ).session;
     expect(
       (
@@ -747,6 +755,105 @@ describe.skipIf(!process.env['DATABASE_URL'])('an agent limited to selected rada
         })
       ).error,
     ).toBe(false);
+  });
+
+  it('the Agent Repo: a limited connection reaches only the agent it runs as', async () => {
+    const sessionOf = (result: Awaited<ReturnType<Client['callTool']>>) =>
+      (JSON.parse(must((result.content as Content).at(-1)?.text)) as { session: string }).session;
+    const controlSession = sessionOf(
+      await control.callTool({ name: 'load_agent', arguments: { agent: wideId } }),
+    );
+    const canary = await call(control, 'agent_remember', {
+      agent: wideId,
+      session: controlSession,
+      mode: 'create',
+      type: 'project',
+      name: 'wide-canary',
+      description: 'canary',
+      body: 'zebra-wide-canary from the withheld radar',
+    });
+    expect(canary.error, canary.text).toBe(false);
+    const loaded = await scoped.callTool({ name: 'load_agent', arguments: { agent: scopedId } });
+    expect(loaded.isError).not.toBe(true);
+    const session = sessionOf(loaded);
+
+    // Refused: every tool that names another agent, read or write.
+    const other: Array<[string, Record<string, unknown>]> = [
+      ['load_agent', { agent: wideId }],
+      ['agent_recall', { agent: wideId, query: 'zebra' }],
+      ['export_agent', { agent: wideId }],
+      ['get_agent_prompt', { agent: wideId }],
+      ['get_agent_profiles', { agent: wideId }],
+      ['list_agent_briefs', { agent: wideId }],
+      ['get_agent_brief', { agent: wideId, name: 'none' }],
+      ['agent_activity', { agent: wideId }],
+      ['checkout_agent', { agent: wideId, harness: 'codex' }],
+      [
+        'agent_remember',
+        {
+          agent: wideId,
+          session,
+          mode: 'create',
+          type: 'project',
+          name: 'x',
+          description: 'x',
+          body: 'x',
+        },
+      ],
+      [
+        'update_agent_brief',
+        { agent: wideId, session, name: 'b', description: 'd', body: 'b', note: 'n' },
+      ],
+    ];
+    for (const [tool, args] of other) {
+      const refused = await call(scoped, tool, args);
+      expect(refused.error, tool).toBe(true);
+      expect(refused.text, tool).toMatch(NOT_FOUND);
+      expect(refused.text, tool).not.toContain('zebra-wide-canary');
+    }
+    const listed = data(await call(scoped, 'list_agents')) as Array<{ id: string }>;
+    expect(listed.map((a) => a.id)).toEqual([scopedId]);
+    const index = await scoped.readResource({ uri: 'onmyradar://agents' });
+    expect(JSON.stringify(index)).not.toContain(wideId);
+    // REST answers the same.
+    const restList = (await (await rest(scopedPat, '/api/repo-agents')).json()) as {
+      agents: Array<{ id: string }>;
+    };
+    expect(restList.agents.map((a) => a.id)).toEqual([scopedId]);
+    for (const path of ['', '/memories', '/export', '/briefs'])
+      expect((await rest(scopedPat, `/api/repo-agents/${wideId}${path}`)).status, path).toBe(404);
+
+    // Allowed: the agent it runs as, over both transports.
+    const own: Array<[string, Record<string, unknown>]> = [
+      ['agent_recall', { agent: scopedId, query: 'anything' }],
+      ['export_agent', { agent: scopedId }],
+      ['get_agent_prompt', { agent: scopedId }],
+      ['list_agent_briefs', { agent: scopedId }],
+      [
+        'agent_remember',
+        {
+          agent: scopedId,
+          session,
+          mode: 'create',
+          type: 'project',
+          name: 'own-note',
+          description: 'own',
+          body: 'mine',
+        },
+      ],
+    ];
+    for (const [tool, args] of own) {
+      const ok = await call(scoped, tool, args);
+      expect(ok.error, `${tool}: ${ok.text}`).toBe(false);
+    }
+    expect((await rest(scopedPat, `/api/repo-agents/${scopedId}`)).status).toBe(200);
+
+    // An unlimited connection of the same person reaches both, the canary included.
+    const controlList = data(await call(control, 'list_agents')) as Array<{ id: string }>;
+    expect(controlList.map((a) => a.id)).toEqual(expect.arrayContaining([scopedId, wideId]));
+    const recalled = await call(control, 'agent_recall', { agent: wideId, query: 'zebra' });
+    expect(recalled.text).toContain('zebra-wide-canary');
+    expect((await rest(widePat, `/api/repo-agents/${scopedId}`)).status).toBe(200);
   });
 
   it('a recipient running a shared limited agent is held to its limit, and to their own access', async () => {
@@ -833,9 +940,9 @@ describe.skipIf(!process.env['DATABASE_URL'])('an agent limited to selected rada
     expect(search.text).not.toContain('withheld');
     expect((await call(client, 'read_radar', { radarId: granted })).error).toBe(false);
 
-    // Loading a wider agent afterwards sheds nothing.
+    // Another agent is now out of reach, so nothing wider can be loaded.
     const wide = await client.callTool({ name: 'load_agent', arguments: { agent: wideId } });
-    expect(wide.isError).not.toBe(true);
+    expect(wide.isError).toBe(true);
     expect((await call(client, 'read_radar', { radarId: withheld })).error).toBe(true);
 
     // The owner lifting the limit lifts it for the connection; narrowing it again narrows it.

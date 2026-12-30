@@ -1758,6 +1758,7 @@ export async function getRepoAgentAccess(
     )
     .limit(1);
   if (!agent) return null;
+  if (await outsideAgentFence(actor, agent.id, db)) return null;
   const shares =
     agent.ownerId === userId
       ? []
@@ -1798,6 +1799,27 @@ export async function getRepoAgentAccess(
 }
 
 /**
+ * A connection limited to selected radars reaches only the agents it runs as (those in
+ * `Actor.radarFence`), in the Agent Repo as everywhere else. Another agent's prompt, memory
+ * and briefs routinely quote radars the limit withholds, so to such a connection every other
+ * agent is not there at all, the same 404 as a radar outside the limit. An unlimited
+ * connection and a person in the browser reach every agent they could before.
+ */
+async function outsideAgentFence(actor: Actor, agentId: string, db: AccessDb): Promise<boolean> {
+  if (!actor.radarFence?.length || actor.radarFence.includes(agentId)) return false;
+  return (await agentFenceOf(actor, db)) !== null;
+}
+
+/** The agents a connection limited to selected radars may reach, or null when it is not limited. */
+export async function agentFenceOf(
+  actor: Actor,
+  db: AccessDb = getDb(),
+): Promise<readonly string[] | null> {
+  if (!actor.radarFence?.length) return null;
+  return (await fenceCaps(actor, [], db)) === null ? null : actor.radarFence;
+}
+
+/**
  * Why a bare slug found nothing, when the answer is "it is shared with you
  * under someone else's name". Only agents the caller can already reach are
  * named, so this discloses nothing.
@@ -1808,6 +1830,8 @@ async function missingRepoAgent(
   db: AccessDb,
 ): Promise<string> {
   const plain = 'Agent not found';
+  if (actor && (await agentFenceOf(actor, db)))
+    return `${plain}. This connection is limited to selected radars, so it reaches only the agent it runs as.`;
   if (!actor || UUID_PATTERN.test(idOrSlug) || parseSharedAgentRef(idOrSlug)) return plain;
   const rows = await db
     .select({ email: schema.users.email })

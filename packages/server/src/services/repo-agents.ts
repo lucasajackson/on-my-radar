@@ -96,6 +96,7 @@ import {
   decideAgentAccess,
   readableRadarIdsFor,
   orgStandings,
+  agentFenceOf,
   reachableAgentQuery,
   unfencedReadableTopicQuery,
   requireRepoAgent,
@@ -369,12 +370,15 @@ export async function listRepoAgents(
   const userId = actor.user.id;
   const view = options.view ?? 'mine';
   const db = getDb();
+  // A connection limited to selected radars lists only the agents it runs as (`getRepoAgentAccess`).
+  const fence = await agentFenceOf(actor, db);
   const agents = await db
     .select()
     .from(schema.repoAgents)
     .where(
       and(
         sql`${schema.repoAgents.id} IN (${reachableAgentQuery(userId)})`,
+        fence ? inArray(schema.repoAgents.id, [...fence]) : undefined,
         view === 'mine' ? eq(schema.repoAgents.ownerId, userId) : undefined,
         view === 'shared' ? ne(schema.repoAgents.ownerId, userId) : undefined,
         view === 'archived'
