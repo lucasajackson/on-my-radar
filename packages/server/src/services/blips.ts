@@ -100,6 +100,7 @@ import { assertUploadable, headObject, isIssuedAttachmentKey } from './storage.j
 import { cleanupStorageKeys } from './storage-cleanup.js';
 import { emailSummary } from './email-summary.js';
 import { unfurl } from './unfurl.js';
+import { previewImagePath } from './preview-images.js';
 import {
   assertAdrAcceptable,
   assertCharterReady,
@@ -315,7 +316,13 @@ function toBlipDto(
     title: row.title,
     body: row.body,
     url: row.url,
-    preview: row.preview ?? null,
+    // The preview names its image by the host's URL; readers load this server's copy.
+    preview: row.preview
+      ? {
+          ...row.preview,
+          imageUrl: row.preview.imageUrl ? previewImagePath(row.id, row.preview.imageUrl) : null,
+        }
+      : null,
     ...(extras.previewPending ? { previewPending: true as const } : {}),
     tags: row.tags,
     pinned: row.pinned,

@@ -15,6 +15,7 @@ import {
   bigint,
   bigserial,
   boolean,
+  customType,
   index,
   integer,
   jsonb,
@@ -697,6 +698,20 @@ export const attachments = pgTable(
     uniqueIndex('attachments_object_key_key').on(t.objectKey),
   ],
 );
+
+const bytea = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
+
+/** A link preview's image, fetched and re-encoded here so readers never load it from its host. */
+export const linkPreviewImages = pgTable('link_preview_images', {
+  blipId: uuid('blip_id')
+    .primaryKey()
+    .references(() => blips.id, { onDelete: 'cascade' }),
+  sourceUrl: text('source_url').notNull(),
+  /** Null, with `bytes`, when the image could not be read. */
+  contentType: text('content_type'),
+  bytes: bytea('bytes'),
+  fetchedAt: ts('fetched_at').notNull().defaultNow(),
+});
 
 /**
  * A comment on a blip. `radarId` is denormalised from the blip so a comment can
@@ -1598,6 +1613,7 @@ export const ALL_TABLE_NAMES = [
   'blips',
   'blip_emails',
   'attachments',
+  'link_preview_images',
   'blip_comments',
   'blip_reactions',
   'blip_relations',

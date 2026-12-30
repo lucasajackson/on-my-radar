@@ -211,6 +211,10 @@ export interface LinkPreviewDto {
   title: string | null;
   description: string | null;
   siteName: string | null;
+  /**
+   * Relative API path to this server's copy of the linked page's image, never
+   * the third-party URL: readers load it from here, under the blip's read access.
+   */
   imageUrl: string | null;
   fetchedAt: string;
 }

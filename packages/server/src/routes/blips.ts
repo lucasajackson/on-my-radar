@@ -36,6 +36,7 @@ import { resolveIdempotencyKey, withHeaderKey } from '../services/idempotency.js
 import { setReaction } from '../services/reactions.js';
 import { getAttachmentUrl } from '../services/attachment-access.js';
 import { readAttachmentImage } from '../services/attachment-image.js';
+import { PREVIEW_IMAGE_CACHE, readPreviewImage } from '../services/preview-images.js';
 import { claimBlip, updateBlip } from '../services/blips.js';
 import { listBlipRevisions } from '../services/blip-history.js';
 import { deleteWebhook, rotateWebhookSecret, updateWebhook } from '../services/webhooks.js';
@@ -251,6 +252,16 @@ attachmentRoutes.get('/:id/image', async (c) => {
   return c.body(new Uint8Array(image.bytes), 200, {
     'Content-Type': image.mimeType,
     'Cache-Control': 'private, no-store',
+    'X-Content-Type-Options': 'nosniff',
+  });
+});
+
+/** The link preview's image, this server's copy of it (services/preview-images.ts). */
+blipRoutes.get('/:id/preview-image', async (c) => {
+  const image = await readPreviewImage(requireActor(c), c.req.param('id'));
+  return c.body(new Uint8Array(image.bytes), 200, {
+    'Content-Type': image.contentType,
+    'Cache-Control': PREVIEW_IMAGE_CACHE,
     'X-Content-Type-Options': 'nosniff',
   });
 });

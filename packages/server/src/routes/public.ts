@@ -17,6 +17,11 @@ import { listBlips, liveExpr } from '../services/blips.js';
 import { listComments } from '../services/comments.js';
 import { getRadarDto } from '../services/radars.js';
 import { narrowBlip } from '../services/redaction.js';
+import {
+  PREVIEW_IMAGE_CACHE,
+  previewImage,
+  publicPreviewImagePath,
+} from '../services/preview-images.js';
 import { createDownloadUrl } from '../services/storage.js';
 
 export const publicRoutes = new Hono<AppEnv>();
@@ -33,12 +38,19 @@ export const publicRoutes = new Hono<AppEnv>();
  * route requires membership.
  */
 function redactBlip(blip: BlipDto, publicSlug: string): BlipDto {
+  const narrowed = narrowBlip(blip);
   return {
-    ...narrowBlip(blip),
+    ...narrowed,
     attachments: blip.attachments.map((a) => ({
       ...a,
       href: `/api/public/radars/${publicSlug}/attachments/${a.id}`,
     })),
+    preview: narrowed.preview?.imageUrl
+      ? {
+          ...narrowed.preview,
+          imageUrl: publicPreviewImagePath(narrowed.preview.imageUrl, publicSlug, blip.id),
+        }
+      : narrowed.preview,
   };
 }
 
@@ -132,6 +144,33 @@ publicRoutes.get('/radars/:slug/blips/:blipId/comments', async (c) => {
   // Already narrowed inside `listComments`, which decides it from the access.
   const page = await listComments(null, rows[0].id, query, slug);
   return c.json({ items: page.items, nextCursor: page.nextCursor });
+});
+
+/** A live public blip's preview image, this server's copy of it, like the private route. */
+publicRoutes.get('/radars/:slug/blips/:blipId/preview-image', async (c) => {
+  const access = await requirePublicRadar(c.req.param('slug'));
+  const [blip] = await getDb()
+    .select({ preview: schema.blips.preview })
+    .from(schema.blips)
+    .where(
+      and(
+        eq(schema.blips.id, c.req.param('blipId')),
+        // A slug reaches only its own radar's live blips, as the thread route above.
+        eq(schema.blips.radarId, access.radar.id),
+        liveExpr,
+      ),
+    )
+    .limit(1);
+  if (!blip) throw notFound('Blip not found');
+  const image = blip.preview?.imageUrl
+    ? await previewImage(c.req.param('blipId'), blip.preview.imageUrl)
+    : null;
+  if (!image) throw notFound('This blip has no preview image');
+  return c.body(new Uint8Array(image.bytes), 200, {
+    'Content-Type': image.contentType,
+    'Cache-Control': PREVIEW_IMAGE_CACHE,
+    'X-Content-Type-Options': 'nosniff',
+  });
 });
 
 publicRoutes.get('/radars/:slug/attachments/:attachmentId', async (c) => {
