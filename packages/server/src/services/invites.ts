@@ -312,9 +312,10 @@ export function mayBypassWaitlist(actor: Actor): boolean {
 /**
  * The share emails one person may send: 30 at once, refilling at 70 a day, so
  * never more than 100 in any 24 hours. A `daily:` bucket, which the idle sweep
- * keeps for a day (`purgeIdleBuckets`).
+ * keeps for a day (`purgeIdleBuckets`), leasing one token at a time: every
+ * email costs exactly one.
  */
-export const SHARE_MAIL_BUDGET = { perMinute: 70 / (24 * 60), burst: 30 };
+export const SHARE_MAIL_BUDGET = { perMinute: 70 / (24 * 60), burst: 30, lease: 1 };
 export const SHARE_MAIL_PER_DAY = 100;
 
 /** How old a pending invitation is before sharing it again at the same role sends it again. */
