@@ -305,6 +305,34 @@ export async function testSubscription(actor: Actor, radarId: string, id: string
   kickSubscriptionDeliveries();
 }
 
+const LOST_ACCESS =
+  'Paused: the person who created this webhook can no longer write to this radar. ' +
+  'Resume it once they can again, or delete it and create a new one.';
+
+/** Pauses a webhook whose creator lost write access, with a reason its managers can read. */
+async function pauseForLostAccess(
+  subscriptionId: string,
+  job: { id: string; payload: SubscriptionPayload; attempts: number },
+): Promise<void> {
+  await getDb().transaction(async (tx) => {
+    await tx.insert(schema.subscriptionAttempts).values({
+      subscriptionId,
+      eventId: job.payload.id,
+      event: job.payload.event,
+      attempt: job.attempts,
+      status: null,
+      error: LOST_ACCESS,
+    });
+    await tx
+      .update(schema.radarSubscriptions)
+      .set({ enabled: false, lastError: LOST_ACCESS })
+      .where(eq(schema.radarSubscriptions.id, subscriptionId));
+    await tx
+      .delete(schema.subscriptionDeliveries)
+      .where(eq(schema.subscriptionDeliveries.subscriptionId, subscriptionId));
+  });
+}
+
 /** No network happens while a database transaction is open. Leases survive process loss. */
 export async function drainSubscriptionDeliveries(): Promise<number> {
   const claimed = await getDb().execute<{
@@ -324,32 +352,40 @@ export async function drainSubscriptionDeliveries(): Promise<number> {
     .from(schema.radarSubscriptions)
     .innerJoin(schema.users, eq(schema.users.id, schema.radarSubscriptions.createdBy))
     .where(eq(schema.radarSubscriptions.id, job.subscription_id));
-  let allowed = Boolean(row?.subscription.enabled && row.user.state === 'active');
-  if (row && allowed) {
+  let allowed = Boolean(row?.subscription.enabled);
+  // The webhook delivers with its creator's access. Losing it pauses the webhook where its
+  // managers see it, instead of dropping each event unseen.
+  let creatorRefused = allowed && row?.user.state !== 'active';
+  if (row && allowed && !creatorRefused) {
     try {
       await requireRadar(
         row.subscription.radarId,
         { user: row.user, kind: 'webhook', webhookId: row.subscription.id },
         'write',
       );
-      const blipId = job.payload.blip?.['id'];
-      if (typeof blipId === 'string') {
-        const [current] = await getDb()
-          .select({ radarId: schema.blips.radarId })
-          .from(schema.blips)
-          .where(eq(schema.blips.id, blipId));
-        if (
-          current &&
-          current.radarId !== row.subscription.radarId &&
-          job.payload.event !== 'blip.deleted'
-        )
-          allowed = false;
-      }
     } catch (error) {
       if (error instanceof ApiError && (error.status === 403 || error.status === 404))
-        allowed = false;
+        creatorRefused = true;
       else throw error;
     }
+  }
+  if (row && creatorRefused) {
+    await pauseForLostAccess(row.subscription.id, job);
+    return 1;
+  }
+  const blipId = job.payload.blip?.['id'];
+  if (row && allowed && typeof blipId === 'string') {
+    const [current] = await getDb()
+      .select({ radarId: schema.blips.radarId })
+      .from(schema.blips)
+      .where(eq(schema.blips.id, blipId));
+    // A blip that has moved to another radar is no longer this webhook's to announce.
+    if (
+      current &&
+      current.radarId !== row.subscription.radarId &&
+      job.payload.event !== 'blip.deleted'
+    )
+      allowed = false;
   }
   if (!allowed || !row) {
     await getDb()

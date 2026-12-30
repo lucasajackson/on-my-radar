@@ -283,6 +283,8 @@ describe.skipIf(!process.env['DATABASE_URL'])('outbound subscriptions (Postgres)
       .update(schema.users)
       .set({ state: 'active' })
       .where(eq(schema.users.id, owner.user.id));
+    expect(must((await listSubscriptions(owner, radarId))[0]).enabled).toBe(false);
+    await updateSubscription(owner, radarId, sub.id, true);
     await createBlip(owner, radarId, { title: 'Revoked' });
     const [other] = await getDb()
       .insert(schema.users)
@@ -297,6 +299,17 @@ describe.skipIf(!process.env['DATABASE_URL'])('outbound subscriptions (Postgres)
       .values({ radarId, userId: owner.user.id, role: 'viewer' });
     await drainAll();
     expect(publicRequest).not.toHaveBeenCalled();
+    // The radar's manager sees the webhook paused, and why, instead of one that never fires.
+    const manager: Actor = { user: must(other), kind: 'user' };
+    const [paused] = await listSubscriptions(manager, radarId);
+    expect(paused).toMatchObject({ enabled: false });
+    expect(must(paused).lastError).toContain('can no longer write to this radar');
+    const history = await listSubscriptionDeliveries(manager, radarId, sub.id);
+    expect(history[0]?.error).toContain('can no longer write to this radar');
+    expect(await queued(sub.id)).toEqual([]);
+    // Paused, it queues nothing more.
+    await createBlip(manager, radarId, { title: 'After the pause' });
+    expect(await queued(sub.id)).toEqual([]);
     await getDb().delete(schema.radars).where(eq(schema.radars.id, radarId));
     expect(await queued(sub.id)).toEqual([]);
     expect(
