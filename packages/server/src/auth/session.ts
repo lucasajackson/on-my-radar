@@ -38,7 +38,6 @@ export async function createSession(
   user: UserRow,
   meta: {
     userAgent?: string | null;
-    ip?: string | null;
     client?: SessionClient;
     label?: string | null;
     /**
@@ -73,7 +72,6 @@ export async function createSession(
         userId: user.id,
         tokenHash: hashSecret(token),
         userAgent: meta.userAgent?.slice(0, 400) ?? null,
-        ip: meta.ip ?? null,
         client: meta.client ?? 'web',
         label: meta.label?.slice(0, 120) ?? null,
         expiresAt,

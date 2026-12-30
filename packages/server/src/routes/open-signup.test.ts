@@ -128,6 +128,42 @@ describe.skipIf(!process.env['DATABASE_URL'])('open signup (isolated postgres)',
     expect(radars.some((r) => !r.isDropBox)).toBe(true);
   });
 
+  it('keeps no client address with the sign-in code or the session', async () => {
+    const email = fresh();
+    const ip = { 'cf-connecting-ip': '203.0.113.7' };
+    const requested = await app.request('/api/auth/request-code', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...ip },
+      body: JSON.stringify({ email }),
+    });
+    expect(requested.status).toBe(200);
+    await vi.waitFor(() => expect(sent.some((m) => m.to === email)).toBe(true));
+    const code = /\b(\d{6})\b/.exec(sent.filter((m) => m.to === email).at(-1)?.text ?? '')?.[1];
+    const challenge = requested.headers.getSetCookie().find((c) => c.startsWith('omr_login='));
+    const verified = await app.request('/api/auth/verify-code', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        cookie: challenge?.split(';')[0] ?? '',
+        ...ip,
+      },
+      body: JSON.stringify({ email, code }),
+    });
+    expect(verified.status).toBe(200);
+    const codes = await getDb()
+      .select({ requestIp: schema.loginCodes.requestIp })
+      .from(schema.loginCodes)
+      .where(eq(schema.loginCodes.email, email));
+    expect(codes.length).toBeGreaterThan(0);
+    expect(codes.every((row) => row.requestIp === null)).toBe(true);
+    const user = await userBy(email);
+    const sessions = await getDb()
+      .select({ ip: schema.sessions.ip })
+      .from(schema.sessions)
+      .where(eq(schema.sessions.userId, user?.id ?? ''));
+    expect(sessions).toEqual([{ ip: null }]);
+  });
+
   it('has no billing or plan surface, even for an active signed-in account', async () => {
     const { cookie } = await signIn(fresh());
     for (const path of ['/api/billing', '/api/billing/usage', '/api/plans', '/api/admin/plans']) {

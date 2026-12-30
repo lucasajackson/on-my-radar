@@ -236,6 +236,7 @@ export const loginCodes = pgTable(
     attempts: integer('attempts').notNull().default(0),
     expiresAt: ts('expires_at').notNull(),
     consumedAt: ts('consumed_at'),
+    /** No longer written; older rows may still hold an address until a later migration drops it. */
     requestIp: text('request_ip'),
     createdAt: ts('created_at').notNull().defaultNow(),
   },
@@ -327,6 +328,7 @@ export const sessions = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     tokenHash: text('token_hash').notNull(),
     userAgent: text('user_agent'),
+    /** No longer written; older rows may still hold an address until a later migration drops it. */
     ip: text('ip'),
     /**
      * Which client holds this session. 'web' is the only one issued a cookie;
