@@ -2390,7 +2390,7 @@ export function buildMcpServer(principal: Actor): McpServer {
       description:
         'Without feedId: subscribe an owned physical radar to a public RSS/Atom url with a ' +
         'lookback (forever/year/month/week/day). Only entries the feed still supplies can ' +
-        'import; finite windows omit undated entries. Imports run asynchronously, ' +
+        'import; finite windows set aside the undated entries already there and import later ones. Imports run asynchronously, ' +
         'deduplicate across polls and re-adds, and respect feed size and capture budgets. ' +
         'With feedId (from list_feeds): pause/resume with enabled, or change its lookback; ' +
         'existing blips stay and the url cannot change. Requires radars:manage and radar ' +

@@ -274,6 +274,8 @@ async function fetchFeed(feed: FeedRow) {
 }
 /** How an entry the feed saw but did not import is recorded beside the imported ones. */
 const setAside = (hash: string) => createHash('sha256').update(`set aside\n${hash}`).digest('hex');
+/** Recorded once a feed's undated history has been set aside, so it is done once per feed. */
+const UNDATED_HISTORY_TAKEN = createHash('sha256').update('undated history taken').digest('hex');
 class DuplicateEntry extends Error {}
 class SourceChanged extends Error {}
 
@@ -336,7 +338,12 @@ export async function pollFeed(feedId: string, signal?: AbortSignal): Promise<vo
     );
     // Everything this feed has recorded for these entries: imported, or set aside.
     const recorded = new Set<string>();
-    const hashes = [...new Set(parsed.entries.flatMap((e) => [e.hash, setAside(e.hash)]))];
+    const hashes = [
+      ...new Set([
+        UNDATED_HISTORY_TAKEN,
+        ...parsed.entries.flatMap((e) => [e.hash, setAside(e.hash)]),
+      ]),
+    ];
     // Bound SQL parameter count independently from the XML/entry limits.
     for (let offset = 0; offset < hashes.length; offset += 500) {
       const batch = hashes.slice(offset, offset + 500);
@@ -349,11 +356,13 @@ export async function pollFeed(feedId: string, signal?: AbortSignal): Promise<vo
         recorded.add(row.hash);
     }
     // An undated entry cannot show that it falls inside a finite history window.
-    // The feed's first successful read sets aside every undated entry it finds,
-    // as the history it is; one that first appears in a later read was published
-    // since, and is imported like any new entry.
-    const firstRead = !feed.lastSuccessAt;
+    // The first read that sets undated entries aside takes every undated entry it
+    // finds as the history it is, and records that it has; one that first appears
+    // in a later read was published since, and is imported like any new entry. A
+    // feed that was read before this record existed is set aside on its next read.
+    const firstRead = !recorded.has(UNDATED_HISTORY_TAKEN);
     const setAsideNow = new Set<string>();
+    if (feed.importAfter && firstRead) setAsideNow.add(UNDATED_HISTORY_TAKEN);
     const candidates = parsed.entries.filter((e) => {
       if (recorded.has(e.hash)) return false;
       if (!feed.importAfter) return true;
