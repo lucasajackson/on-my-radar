@@ -1,5 +1,6 @@
 /** Explicit REST-to-MCP coverage. The test requires classification of every new route. */
 import { z } from 'zod';
+import { installedExtensions } from '../extensions/registry.js';
 import { boundary } from './result.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 
@@ -1018,6 +1019,24 @@ export const capabilityGuide = {
   endpoints: endpointCoverage,
 };
 
+/** The core's routes, then each installed extension's, as their own coverage classifies them. */
+export function allEndpointCoverage(): Array<{ route: string; tool?: string; reason?: string }> {
+  return [
+    ...endpointCoverage,
+    ...installedExtensions().flatMap((extension) =>
+      (extension.routes ?? []).map((route) => ({
+        route: `${extension.name}:${route.root ? route.path : `/api/v1${route.path}`}`,
+        ...route.coverage,
+      })),
+    ),
+  ];
+}
+
+/** What list_capabilities and `onmyradar://capabilities` answer, extensions' routes included. */
+function guide() {
+  return { ...capabilityGuide, endpoints: allEndpointCoverage() };
+}
+
 export function registerCapabilities(server: McpServer): void {
   server.registerTool(
     'list_capabilities',
@@ -1035,13 +1054,14 @@ export function registerCapabilities(server: McpServer): void {
     },
     ({ section }) => {
       // `endpoints` stays an array in both: the summary sends none and says where the rest is.
+      const full = guide();
       const body =
         section === 'endpoints'
-          ? { endpoints: capabilityGuide.endpoints }
+          ? { endpoints: full.endpoints }
           : {
-              ...capabilityGuide,
+              ...full,
               endpoints: [],
-              more: `${capabilityGuide.endpoints.length} REST routes are mapped; pass section "endpoints" for them.`,
+              more: `${full.endpoints.length} REST routes are mapped; pass section "endpoints" for them.`,
             };
       return { content: [{ type: 'text' as const, text: JSON.stringify(body) }] };
     },
@@ -1052,9 +1072,7 @@ export function registerCapabilities(server: McpServer): void {
     { title: 'Application capabilities', mimeType: 'application/json' },
     (uri) =>
       boundary('resource capabilities', () => ({
-        contents: [
-          { uri: uri.href, mimeType: 'application/json', text: JSON.stringify(capabilityGuide) },
-        ],
+        contents: [{ uri: uri.href, mimeType: 'application/json', text: JSON.stringify(guide()) }],
       })),
   );
 }

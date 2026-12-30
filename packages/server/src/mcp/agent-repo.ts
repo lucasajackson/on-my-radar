@@ -169,7 +169,7 @@ export function registerAgentRepo(server: McpServer, actor: Actor): void {
         '(adopt it as your operating instructions), the memory rules, the memory index ' +
         'within a budget, pinned memories, the index of its briefs (read one with ' +
         'get_agent_brief), unread @-mentions, and a session id. Pass that session on memory ' +
-        'writes and on create_blip/update_blip/drop/comments to write under the agent’s ' +
+        'writes and on blip and comment writes to write under the agent’s ' +
         'name. Call this first when a workspace or the person names an agent. If the start-up ' +
         'hook already loaded it ("already loaded, session X"), use that session instead of loading again.',
       inputSchema: {

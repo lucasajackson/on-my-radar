@@ -87,6 +87,7 @@ import {
   type BlipHolderDto,
   type BlipReminderDto,
   type ExternalMarking,
+  type NotificationKind,
 } from '@onmyradar/contract';
 import {
   decideAdr,
@@ -309,6 +310,28 @@ const REACTION_HELP = `Marks: ${Object.entries(BLIP_REACTIONS)
   .map(([id, r]) => `'${id}' ${r.emoji} (${r.label})`)
   .join(', ')}.`;
 
+/** One phrase per notification kind; a new kind does not compile until it is described here. */
+const NOTIFICATION_KIND_PHRASES: Record<NotificationKind, string> = {
+  comment: 'a remark on their blip or in a thread they are in',
+  mention: 'they were addressed by name',
+  reaction: 'a mark on their blip',
+  share: 'a radar was shared with them',
+  blip: 'something landed on a radar, usually a webhook delivery',
+  topic_share: 'an array was shared with them',
+  topic_cascade: 'an array they hold now shares its radars too',
+  email_received: 'an email was captured',
+  due: 'a blip they set a date on is due',
+  reply_pending: 'a reply to a client waits for their release',
+  charter_orphaned: 'a charter save removed the words their ADR amends',
+  subscription_failed: 'an outbound webhook stopped delivering',
+  decision: 'someone asked them to decide on a card',
+  decision_answered: 'a decision they asked for was answered',
+};
+
+const NOTIFICATION_KIND_HELP = `Only one kind: ${NOTIFICATION_KINDS.map(
+  (kind) => `'${kind}' (${NOTIFICATION_KIND_PHRASES[kind]})`,
+).join(', ')}.`;
+
 const TEMPLATE_HELP =
   'The radar’s template; describe_templates lists them. The drop box takes only its ' + 'own.';
 
@@ -379,7 +402,7 @@ export function buildMcpServer(principal: Actor): McpServer {
           .enum([...RADAR_TEMPLATE_IDS] as [string, ...string[]])
           .optional()
           .describe(
-            'Only radars on this template, across every array — e.g. "helpdesk" lists every client helpdesk',
+            'Only radars on this template, across every array — e.g. "kanban" lists every board',
           ),
       },
       annotations: { readOnlyHint: true },
@@ -2263,22 +2286,16 @@ export function buildMcpServer(principal: Actor): McpServer {
     {
       title: 'List notifications',
       description:
-        'What happened on the user’s radars while they were away: comments on their blips ' +
-        'and in threads they are in, reactions to their blips, radars shared with them, ' +
-        'inbound webhook deliveries. Each line is a rendered sentence; events of the same ' +
-        'kind on the same blip fold into one with a `count`.',
+        'What happened on the user’s radars while they were away: comments, mentions, ' +
+        'reactions, shares, decisions and the rest (`kind` lists every one). Each line is a ' +
+        'rendered sentence; events of the same kind on the same blip fold into one with a `count`.',
       inputSchema: {
         unreadOnly: z
           .boolean()
           .optional()
           .describe('Only what is still outstanding. Usually what you want (default false)'),
         radarId: z.string().optional().describe('Narrow to one radar'),
-        kind: z
-          .enum(NOTIFICATION_KINDS)
-          .optional()
-          .describe(
-            "'comment', 'reaction', 'share' (a radar was given to them) or 'blip' (something landed)",
-          ),
+        kind: z.enum(NOTIFICATION_KINDS).optional().describe(NOTIFICATION_KIND_HELP),
         box: z
           .enum(NOTIFICATION_BOXES)
           .optional()

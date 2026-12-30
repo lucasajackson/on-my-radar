@@ -42,4 +42,4 @@ The agent surface. A stateless Streamable HTTP endpoint at `/mcp` that builds an
 
 ## 5. Known gaps and unverified facts
 
-- The live tool count was not measured; a static count of `registerTool(` calls in October 2026 finds 99 distinct names (77 in `server.ts`, 1 in `capabilities.ts`, 21 in `agent-repo.ts`).
+- The core's tool names are `docs/mcp-tools.json`, held to the live list by `mcp/tool-names.test.ts`; an extension's tools come on top.
