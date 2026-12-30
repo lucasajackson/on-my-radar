@@ -9,7 +9,7 @@ import {
 import type { RadarDto, TopicDto, UserDto } from '@onmyradar/contract';
 import { useNavigate } from '@tanstack/react-router';
 import { ApiError, api } from './api';
-import { CHARTER_DRAFTS, forgetDrafts } from './drafts';
+import { forgetAllDrafts } from './drafts';
 import { notify } from '../components/primitives';
 
 export const queryKeys = {
@@ -92,14 +92,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     staleTime: 30_000,
     retry: false,
   });
-  // What this browser kept for one person (unsaved charter text) is not for the next: when the
-  // signed-in account goes (signed out, expired) or becomes another, it goes with it.
+  // What this browser kept for one person (unsent capture text, unsaved charter text) is not for
+  // the next: when the signed-in account goes (signed out, expired) or becomes another, it goes.
   const seen = useRef<string | null | undefined>(undefined);
   const me = query.data ? (query.data.user?.id ?? null) : undefined;
   useEffect(() => {
     if (me === undefined) return;
     if (seen.current !== undefined && seen.current !== null && seen.current !== me)
-      forgetDrafts(CHARTER_DRAFTS);
+      forgetAllDrafts();
     seen.current = me;
   }, [me]);
 
@@ -181,7 +181,7 @@ export function useSignOut(): () => Promise<void> {
       notify(err instanceof ApiError ? err.message : 'Could not sign out. Try again.', 'error');
       return;
     }
-    forgetDrafts(CHARTER_DRAFTS);
+    forgetAllDrafts();
     client.clear();
     // Signed in through a method that signs out at its provider too: a top-level POST there,
     // which ends on that provider's own page. Only a same-origin auth path is followed.

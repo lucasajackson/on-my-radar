@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ApiError, api } from './api';
+import { readDraft, writeDraft } from './drafts';
 import { queryKeys, useSignOut } from './session';
 
 const navigate = vi.fn();
@@ -42,6 +43,16 @@ it('forgets the cached user before going to /login, so login cannot bounce back'
   const client = await signOutWith(async () => ({ ok: true }));
   expect(client.getQueryData(queryKeys.session)).toBeUndefined();
   expect(navigate).toHaveBeenCalledWith({ to: '/login' });
+});
+
+it('forgets every unsent draft in the tab, capture and charter alike', async () => {
+  writeDraft('quick-drop', 'typed before signing out');
+  writeDraft('radar:r1', 'half a thought');
+  writeDraft('charter-draft:u1:r1', '{"markdown":"x"}');
+  await signOutWith(async () => ({ ok: true }));
+  expect(readDraft('quick-drop')).toBe('');
+  expect(readDraft('radar:r1')).toBe('');
+  expect(readDraft('charter-draft:u1:r1')).toBe('');
 });
 
 it('stays put, still signed in, when the server did not end the session', async () => {

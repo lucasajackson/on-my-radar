@@ -78,6 +78,14 @@ export function forgetDrafts(prefix: string): void {
   }
 }
 
+/**
+ * Drop every draft this tab keeps, capture text and charter text alike. None of
+ * it is keyed by person, so none of it is for whoever signs in next.
+ */
+export function forgetAllDrafts(): void {
+  forgetDrafts('');
+}
+
 /** Whether a draft outlives a reload here, or only a navigation. */
 export function draftsPersist(): boolean {
   return storage() !== null;
