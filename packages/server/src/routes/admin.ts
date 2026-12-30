@@ -14,6 +14,7 @@ import {
   activateUser,
   ensureDefaultWorkspace,
   findUserById,
+  setAdminRole,
   suspendAccount,
 } from '../auth/accounts.js';
 import { revokeAllSessions } from '../auth/session.js';
@@ -148,6 +149,34 @@ adminRoutes.post('/users/:id', async (c) => {
    * is not an approval, and it must not send "you are in" to somebody who has
    * been in for months.
    */
+  if (input.action === 'make_admin' || input.action === 'remove_admin') {
+    const isAdmin = input.action === 'make_admin';
+    if (target.id === admin.user.id && !isAdmin) {
+      throw badRequest('You cannot remove your own admin role; another admin can.');
+    }
+    const updated = await setAdminRole(target.id, isAdmin);
+    if (!updated) {
+      throw conflict(
+        target.state !== 'active'
+          ? `Only an active account can have its admin role changed; this one is ${target.state}.`
+          : isAdmin
+            ? 'That account is already an admin.'
+            : 'That account is not an admin.',
+      );
+    }
+    await recordAudit(admin, `user.${input.action}`, 'user', updated.id, {
+      email: updated.email,
+    });
+    return c.json({
+      user: {
+        id: updated.id,
+        email: updated.email,
+        state: updated.state,
+        isAdmin: updated.isAdmin,
+      },
+    });
+  }
+
   if (input.action === 'approve') {
     if (target.state !== 'pending') {
       throw conflict(`Only a waitlisted account can be approved; this one is ${target.state}.`);

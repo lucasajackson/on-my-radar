@@ -202,39 +202,75 @@ export async function activateUser(
   return true;
 }
 
-/** Suspensions take this lock, so two cannot each leave the other as the last admin. */
-const SUSPEND_LOCK = 'omr/admin/suspend';
+/**
+ * Suspensions and admin-role changes take this lock, so two cannot each leave the other as the
+ * last admin. The key keeps its first name so that a running older replica takes the same lock.
+ */
+const ADMIN_COUNT_LOCK = 'omr/admin/suspend';
+type Tx = Parameters<Parameters<ReturnType<typeof getDb>['transaction']>[0]>[0];
+
+export const LAST_ADMIN_MESSAGE =
+  'That is the last active admin. Make another active account an admin first (Admin, People, Make admin).';
 
 /**
- * Suspend a waiting or active account, unless that leaves On My Radar without an active admin.
- * The check and the update are one transaction under a try-lock on suspensions: two admins
- * suspending each other at once would otherwise each count the other as still active. A busy
- * lock is a 409 `busy` and the caller retries; it is never waited on, because a waiter would
- * hold a pooled connection the holder may need. Returns the account as it now is, or undefined
- * when it was not waiting or active (the caller says so). Revoking sessions and the audit row
- * stay with the caller.
+ * One transaction under a try-lock on admin changes, refusing anything that would leave On My
+ * Radar without an active admin: two admins acting on each other at once would otherwise each
+ * count the other as still active. A busy lock is a 409 `busy` and the caller retries; it is
+ * never waited on, because a waiter would hold a pooled connection the holder may need.
  */
-export async function suspendAccount(userId: string): Promise<UserRow | undefined> {
+async function withAdminCount<T>(
+  userId: string,
+  busy: string,
+  change: (tx: Tx) => Promise<T>,
+): Promise<T> {
   return getDb().transaction(async (tx) => {
     const lock = await tx.execute<{ held: boolean }>(
-      sql`SELECT pg_try_advisory_xact_lock(hashtext(${SUSPEND_LOCK})) AS held`,
+      sql`SELECT pg_try_advisory_xact_lock(hashtext(${ADMIN_COUNT_LOCK})) AS held`,
     );
-    if (lock.rows[0]?.held !== true)
-      throw new ApiError(409, 'busy', 'Another suspension is being made; try again.');
+    if (lock.rows[0]?.held !== true) throw new ApiError(409, 'busy', busy);
     const counted = await tx.execute<{ target: boolean | null; admins: number }>(sql`
       SELECT (SELECT is_admin AND state = 'active' FROM users WHERE id = ${userId}::uuid) AS target,
              (SELECT count(*)::int FROM users WHERE is_admin AND state = 'active') AS admins`);
     const [row] = counted.rows;
-    if (row?.target && row.admins <= 1)
-      throw new ApiError(
-        409,
-        'last_admin',
-        'That is the last active admin; make someone else an admin first.',
-      );
+    if (row?.target && row.admins <= 1) throw new ApiError(409, 'last_admin', LAST_ADMIN_MESSAGE);
+    return change(tx);
+  });
+}
+
+/**
+ * Suspend a waiting or active account, unless that leaves On My Radar without an active admin.
+ * Returns the account as it now is, or undefined when it was not waiting or active (the caller
+ * says so). Revoking sessions and the audit row stay with the caller.
+ */
+export async function suspendAccount(userId: string): Promise<UserRow | undefined> {
+  return withAdminCount(userId, 'Another suspension is being made; try again.', async (tx) => {
     const [updated] = await tx
       .update(schema.users)
       .set({ state: 'suspended', updatedAt: new Date() })
       .where(and(eq(schema.users.id, userId), inArray(schema.users.state, ['pending', 'active'])))
+      .returning();
+    return updated;
+  });
+}
+
+/**
+ * Give an active account the admin role, or take it away, unless taking it leaves On My Radar
+ * without an active admin. `ADMIN_EMAILS` only decides the role of an account when it is
+ * created; after that this is the way to change it. Returns the account as it now is, or
+ * undefined when it is not active or already has that role (the caller says so).
+ */
+export async function setAdminRole(userId: string, isAdmin: boolean): Promise<UserRow | undefined> {
+  return withAdminCount(userId, 'Another admin change is being made; try again.', async (tx) => {
+    const [updated] = await tx
+      .update(schema.users)
+      .set({ isAdmin, updatedAt: new Date() })
+      .where(
+        and(
+          eq(schema.users.id, userId),
+          eq(schema.users.state, 'active'),
+          eq(schema.users.isAdmin, !isAdmin),
+        ),
+      )
       .returning();
     return updated;
   });
