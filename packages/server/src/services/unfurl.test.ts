@@ -292,6 +292,35 @@ describe('unfurl', () => {
     expect(preview?.imageUrl).toBeNull();
   });
 
+  it('reads a page of unclosed tags in time proportional to its size', async () => {
+    dns.set('slow.example', [{ address: '93.184.216.34', family: 4 }]);
+    const size = 128 * 1024;
+    routes.set('http://slow.example/', {
+      status: 200,
+      headers: { 'content-type': 'text/html' },
+      body:
+        '<meta property="og:title" content="Still read">' +
+        '<title>x'.repeat(size / 16) +
+        '<meta '.repeat(size / 12) +
+        '<title '.repeat(size / 14),
+    });
+
+    const started = performance.now();
+    const preview = await unfurl('http://slow.example/');
+    expect(performance.now() - started).toBeLessThan(1_000);
+    expect(preview?.title).toBe('Still read');
+  });
+
+  it('falls back to the first closed <title> within 500 characters', async () => {
+    dns.set('titles.example', [{ address: '93.184.216.34', family: 4 }]);
+    routes.set('http://titles.example/', {
+      status: 200,
+      headers: { 'content-type': 'text/html' },
+      body: `<title>${'x'.repeat(600)}</title><title lang="en">  Second\n  title </title>`,
+    });
+    expect((await unfurl('http://titles.example/'))?.title).toBe('Second title');
+  });
+
   it('reports a non-HTML document as a bare site name rather than scraping it', async () => {
     dns.set('files.example', [{ address: '93.184.216.34', family: 4 }]);
     routes.set('http://files.example/report.pdf', {
