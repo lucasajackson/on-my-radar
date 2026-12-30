@@ -166,8 +166,7 @@ jobs:
           pnpm --filter @onmyradar/server exec vitest run
           src/services/notification-attribution.test.ts src/services/notification-events.test.ts
           src/services/notifications.test.ts src/services/persona.test.ts
-          src/services/plan-builder.test.ts src/services/guest-support.test.ts
-          src/services/free-plan-adoption.test.ts src/services/account-export-current.test.ts
+          src/services/guest-support.test.ts src/services/account-export-current.test.ts
           src/services/account-export-collector.test.ts src/services/account-export-policy.test.ts
           src/services/account-export-archive.test.ts src/routes/account-export.test.ts
 

@@ -77,9 +77,7 @@ and worker settings (for example rate-limit tuning).
 `pnpm --filter @onmyradar/loadtest seed` seeds an already migrated database by
 itself (`LOADTEST_PG_URL`, optional `LOADTEST_OUT`).
 
-## CI
+## Running it
 
-`.gitlab/loadtest.yml` defines a `loadtest` job: manual on any pipeline, or
-scheduled when the schedule sets `LOADTEST_SCHEDULE=1`. It is never a merge
-gate (`allow_failure: true`, `needs: []`). It needs a runner that allows
-docker-in-docker and runs everything inside the job.
+No CI job runs the load test: it is run by hand, as above, when a change could
+affect throughput. It needs Docker on the machine that runs it.
