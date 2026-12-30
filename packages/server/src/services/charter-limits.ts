@@ -18,7 +18,7 @@ import { env } from '../env.js';
 import { ApiError, tooManyRequests, type Actor } from '../http.js';
 import { logger } from '../logger.js';
 import { countRateLimited } from '../metrics.js';
-import { takeToken } from './token-bucket.js';
+import { takeToken, type BucketSpec } from './token-bucket.js';
 
 /** The writer a bucket belongs to: user, connection and agent, as `writerOf` names them. */
 const writerKey = (actor: Actor): string =>
@@ -29,11 +29,7 @@ const writerKey = (actor: Actor): string =>
   ].join('|');
 
 /** Charges one bucket; a refusal is the 429, a limiter that cannot be reached lets the write through. */
-async function charge(
-  key: string,
-  spec: { perMinute: number; burst: number },
-  message: string,
-): Promise<void> {
+async function charge(key: string, spec: BucketSpec, message: string): Promise<void> {
   try {
     const taken = await takeToken(key, spec);
     if (!taken.ok) {
@@ -73,7 +69,8 @@ export async function chargeCharterSeal(actor: Actor, radarId: string): Promise<
   if (!config.RATE_LIMIT_ENABLED) return;
   await charge(
     `charter-seal:${radarId}:${writerKey(actor)}`,
-    { perMinute: config.CHARTER_SEAL_PER_MINUTE, burst: config.CHARTER_SEAL_BURST },
+    // Slow enough that a forfeited lease would cost more than one seal: one token at a time.
+    { perMinute: config.CHARTER_SEAL_PER_MINUTE, burst: config.CHARTER_SEAL_BURST, lease: 1 },
     `Sealing versions of this charter is limited to ${config.CHARTER_SEAL_PER_MINUTE} a minute for one writer. Save with checkpoint false (or wait) and retry.`,
   );
 }

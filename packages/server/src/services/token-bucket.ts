@@ -19,6 +19,10 @@
  *
  * That is the only process-local state here, and it is a cache of what the database
  * already granted: losing it (a restart) costs a caller at most one lease.
+ *
+ * A slow bucket must lease one (`lease: 1`): one that refills by fewer than a lease's worth
+ * of tokens in `LEASE_TTL_MS` would charge a caller who comes back after the lease is gone a
+ * whole lease for one request.
  */
 import { sql } from 'drizzle-orm';
 import { getDb } from '../db/client.js';
@@ -27,6 +31,8 @@ import { env } from '../env.js';
 export interface BucketSpec {
   perMinute: number;
   burst: number;
+  /** Tokens a replica takes at a time; `RATE_LIMIT_LEASE` unless set. A slow bucket sets 1. */
+  lease?: number;
 }
 
 export type TakeResult = { ok: true } | { ok: false; retryAfterSeconds: number };
@@ -88,7 +94,7 @@ async function takeInTurn(key: string, spec: BucketSpec, now: number): Promise<T
 }
 
 async function fetchLease(key: string, spec: BucketSpec, now: number): Promise<TakeResult> {
-  const want = Math.max(1, Math.min(env().RATE_LIMIT_LEASE, spec.burst));
+  const want = Math.max(1, Math.min(spec.lease ?? env().RATE_LIMIT_LEASE, spec.burst));
   const ratePerSecond = spec.perMinute / 60;
   const available = sql`least(${spec.burst}::float8, b.tokens + greatest(0, extract(epoch FROM now() - b.refilled_at)) * ${ratePerSecond}::float8)`;
   const granted = sql`floor(least(${want}::float8, ${available}))`;

@@ -33,6 +33,7 @@ describe.skipIf(!process.env['DATABASE_URL'])('share emails (real PostgreSQL)', 
         ...process.env,
         DATABASE_URL: url.toString(),
         RATE_LIMIT_ENABLED: on ? 'true' : 'false',
+        RATE_LIMIT_LEASE: '5',
       }),
     );
 
@@ -189,6 +190,34 @@ describe.skipIf(!process.env['DATABASE_URL'])('share emails (real PostgreSQL)', 
     await purgeIdleBuckets();
     const gone = await getDb().execute(sql`SELECT 1 FROM rate_limit_buckets WHERE key = ${key}`);
     expect(gone.rows).toHaveLength(0);
+  });
+
+  it('charges one token per email, however far apart the shares are', async () => {
+    useLimits(true);
+    const owner = await person('spaced');
+    const radar = await createRadar(owner, { name: 'Spaced' });
+    // Each share comes after a replica's lease of tokens has gone.
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() });
+    try {
+      for (let i = 0; i < SHARE_MAIL_BUDGET.burst; i++) {
+        vi.setSystemTime(Date.now() + 6_000);
+        await shareRadar(owner, radar.id, address(`spaced${i}`), 'viewer');
+      }
+      vi.setSystemTime(Date.now() + 6_000);
+      await expect(
+        shareRadar(owner, radar.id, address('spaced-over'), 'viewer'),
+      ).rejects.toMatchObject({ status: 429 });
+    } finally {
+      vi.useRealTimers();
+    }
+    // About 21 minutes refills one token at 70 a day.
+    await getDb().execute(
+      sql`UPDATE rate_limit_buckets SET refilled_at = refilled_at - interval '21 minutes' WHERE key = ${`daily:share-mail:${owner.user.id}`}`,
+    );
+    resetTokenBucketsForTesting();
+    const later = address('spaced-later');
+    await shareRadar(owner, radar.id, later, 'viewer');
+    expect(await mailTo(later)).toBe(1);
   });
 
   it('charges only the shares that send an email', async () => {

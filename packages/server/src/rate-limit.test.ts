@@ -115,6 +115,23 @@ describe.skipIf(!hasDatabase)('the token bucket', () => {
     expect(results.filter((r) => r.ok).length).toBeLessThanOrEqual(10);
     expect(results.filter((r) => r.ok).length).toBeGreaterThanOrEqual(1);
   });
+
+  it('a bucket that leases one is charged one per call, however far apart the calls', async () => {
+    useEnv({ RATE_LIMIT_LEASE: '5' });
+    const key = `test:${unique()}`;
+    // The charter seal budget's shape: 30 a minute, a burst of 15.
+    const spec = { perMinute: 30, burst: 15, lease: 1 };
+    let now = Date.now();
+    for (let i = 0; i < 15; i++) {
+      // Each call comes after any lease would have gone.
+      now += 6_000;
+      expect((await takeToken(key, spec, now)).ok).toBe(true);
+    }
+    const left = await getDb().execute<{ tokens: number }>(
+      sql`SELECT tokens FROM rate_limit_buckets WHERE key = ${key}`,
+    );
+    expect(Number(left.rows[0]?.tokens)).toBeLessThan(1);
+  });
 });
 
 describe.skipIf(!hasDatabase)('the token bucket under a burst of first requests', () => {
