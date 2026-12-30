@@ -87,7 +87,9 @@ import {
 } from './invites.js';
 import { activateUser } from '../auth/accounts.js';
 import {
+  assertMayFileInto,
   assertRadarMayJoinTopic,
+  assertTopicHasRoom,
   detachRadarFromForeignTopic,
   setRadarTopic,
   toTopicSummary,
@@ -797,13 +799,17 @@ export async function createRadar(actor: Actor, input: CreateRadarInput): Promis
   // capturing into the drop box, which is the cheapest capture path there is.
   await requireScope(actor, 'write', 'create a radar');
   // Creating straight into a topic is one call, but it is the same act as
-  // `setRadarTopic` and gets the same check: you must be able to manage the
-  // topic, or anyone could file a radar into somebody else's cascading group.
+  // `setRadarTopic` and gets the same checks: `manage` on the topic, its owner
+  // owning the radar, a person's decision for a cascading topic others are in,
+  // the topic's room, and one organization.
   const topic = input.topicId ? await requireTopic(input.topicId, actor, 'manage') : null;
+  if (topic)
+    await assertMayFileInto(actor, topic.topic, { name: input.name, ownerId: actor.user.id });
   const [radar] = await withUniqueSlug(input.name, 'radars_owner_slug_key', (slug) =>
     getDb().transaction(async (tx) => {
       await lockOwner(tx, actor.user.id);
-      return tx
+      if (topic) await assertTopicHasRoom(tx, topic.topic.id);
+      const inserted = await tx
         .insert(schema.radars)
         .values({
           ownerId: actor.user.id,
@@ -831,6 +837,13 @@ export async function createRadar(actor: Actor, input: CreateRadarInput): Promis
             : {}),
         })
         .returning();
+      // The new radar takes its owner's organization; a topic grants within its own only.
+      if (topic && inserted[0] && inserted[0].organizationId !== topic.topic.organizationId)
+        throw badRequest(
+          `"${input.name}" would belong to a different organization from "${topic.topic.name}". ` +
+            'A radar can only go in an array of the organization it is in.',
+        );
+      return inserted;
     }),
   );
   if (!radar) throw new Error('radar insert returned no row');
