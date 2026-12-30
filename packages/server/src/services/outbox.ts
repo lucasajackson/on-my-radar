@@ -129,7 +129,9 @@ async function claim(limit: number, onlyId?: string, leaseSeconds = LEASE_SECOND
       WHERE run_after <= now()
         AND kind IN (${registeredKinds()})
         ${onlyId ? sql`AND id = ${onlyId}` : sql``}
-      ORDER BY run_after
+      -- Link previews are a nicety that may wait seconds on somebody else's server, and a feed
+      -- import queues one per item: they are claimed after every other due job, not before it.
+      ORDER BY (kind = 'unfurl'), run_after
       LIMIT ${limit}
       FOR UPDATE SKIP LOCKED
     ), claimed AS (

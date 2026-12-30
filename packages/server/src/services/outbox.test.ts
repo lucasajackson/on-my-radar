@@ -74,6 +74,20 @@ describe.skipIf(!hasDatabase)('the outbox', () => {
     expect(await getDb().select().from(schema.outbox)).toHaveLength(0);
   });
 
+  it('claims every other due job before a link preview, whichever was queued first', async () => {
+    const ran: string[] = [];
+    registerOutboxHandler('unfurl', async () => void ran.push('unfurl'));
+    registerOutboxHandler('notification', async () => void ran.push('notification'));
+    for (let i = 0; i < 5; i += 1)
+      await enqueue(getDb(), 'unfurl', { blipId: `b${i}`, url: 'https://example.com' });
+    await enqueue(getDb(), 'notification', { notificationId: 'n' });
+
+    expect(await drainDue(5)).toBe(5);
+    expect(ran.filter((kind) => kind === 'notification')).toHaveLength(1);
+    expect(await drainDue(5)).toBe(1);
+    expect(ran.filter((kind) => kind === 'unfurl')).toHaveLength(5);
+  });
+
   /**
    * Two drainers, one job, one run. The claim is `FOR UPDATE SKIP LOCKED`
    * pushing `run_after` forward, so the loser sees nothing due — asserted as a
