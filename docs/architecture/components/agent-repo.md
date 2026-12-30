@@ -1,6 +1,6 @@
 # Component: M21 Agents
 
-Status: Draft · Version 0.1 · As built at `origin/main` 2c4905d
+Status: Draft · Version 0.1 · Written from the code in October 2026
 
 ## 1. Responsibility
 
@@ -60,5 +60,4 @@ An agent is one identity owned by a person: a slug, a versioned prompt, per-tool
 
 ## 5. Known gaps and unverified facts
 
-- `docs/ARCHITECTURE.md` says 17 tools and `docs/AGENT_REPO.md` says 13; the code registers 21.
 - The header comment on `persona.test.ts` says the write sites are asserted by grep; no such grep assertion was found.

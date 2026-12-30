@@ -1,6 +1,6 @@
 # Contract: Contract package (build and import)
 
-Status: Draft · Version 1.0 · Owner (OMR side): M25 Contract package · Owner (other side): M24 API edge; M26 Web UI; the phone suite · Provider ref verified against: `packages/contract/package.json` and `.gitlab-ci.yml` at `2c4905d`
+Status: Draft · Version 1.0 · Owner (OMR side): M25 Contract package · Owner (other side): M24 API edge; M26 Web UI; the phone suite · Provider ref verified against: `packages/contract/package.json` and `.github/workflows/ci.yml` at `1da464c4`
 
 ## 1. Scope
 

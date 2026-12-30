@@ -1,10 +1,10 @@
 # Component: M27 iOS client
 
-Status: Draft · Version 0.1 · As built at `origin/main` 2c4905d
+Status: Draft · Version 0.2 · Written from the code in October 2026; the app itself was not read
 
 ## 1. Responsibility
 
-The native SwiftUI client (iOS 26, Liquid Glass, Swift 6.2) in its own repository, `lucas/on-my-radar-ios`. It is a peer client of `/api/v1`: it signs in with the emailed code, holds a device session as a bearer token in the Keychain, registers for APNs through this server, and mirrors the contract by vendoring a generated snapshot.
+The native SwiftUI client in its own repository. It is a peer client of `/api/v1`: it signs in with the emailed code, holds a device session as a bearer token in the Keychain, registers for APNs through this server, and mirrors the contract by vendoring a generated snapshot.
 
 **Depends on:** M24 (`/api/v1`), M1 (device sessions), M10 (push registration), M25 (the snapshot).
 
@@ -21,7 +21,7 @@ The native SwiftUI client (iOS 26, Liquid Glass, Swift 6.2) in its own repositor
 
 | Owned                             | Kind      | Notes                               |
 | --------------------------------- | --------- | ----------------------------------- |
-| `lucas/on-my-radar-ios`           | elsewhere | Repository (the operator's GitLab)  |
+| `on-my-radar-ios`                 | elsewhere | The app's own repository            |
 | `Packages/OMRContract`            | elsewhere | Mirrored enums, registries and DTOs |
 | `Packages/OMRAPI`                 | elsewhere | Endpoints, session store, Keychain  |
 | `contract/contract-snapshot.json` | elsewhere | Vendored snapshot of M25            |
@@ -29,12 +29,10 @@ The native SwiftUI client (iOS 26, Liquid Glass, Swift 6.2) in its own repositor
 ## 3. Interface
 
 - **Server side:** the device-session routes of M1, `/api/v1`, the push routes of M10 and the association file in `app.ts`.
-- Design reference: `docs/NATIVE.md` and `docs/NATIVE-PUSH-PLAN.md`.
 
 ## 4. Failure and degradation
 
 ## 5. Known gaps and unverified facts
 
-- TestFlight status is unverified: `docs/ARCHITECTURE.md` says 0.4.0(4) is available, the iOS README says 0.5.0(5) was accepted on 2026-09-20, and the iOS repository's roadmap says 0.6.0 (6) on 2026-10-29 in the copies available locally.
-- Whether APNs delivery has been verified on a physical device is not recorded; the server's APNs keys may not be installed (see M10).
-- This component's source was read for its README and roadmap line only.
+- The app's release state, and whether APNs delivery has been verified on a physical device, are recorded in the iOS repository, not here.
+- Only the server side of this component is described from code in this repository.

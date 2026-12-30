@@ -419,7 +419,7 @@ A client-facing template (`clientFacing`) is the one kind with a client side: it
 public, and every lane names one of six fixed `clientStatus` values, so a lane
 an agent renames can never change what a client reads. It may be shared with
 internal collaborators, who see its internal notes; never with a client.
-`docs/HELPDESK.md` is the full design.
+Its routes and full design are not part of the core; see `docs/architecture/components/helpdesk-integrations.md` for what the core keeps.
 
 Reading list still costs **no view code**, and that is the honest form of the
 old claim: a template whose distinctions are order, capture and card facets is

@@ -1,6 +1,6 @@
 # Contract: Guest support visitors (capability API)
 
-Status: Draft · Version 1.0 · Owner (OMR side): M19 Support intake · Owner (other side): Guest support visitors (signed-out people using a capability token) · Provider ref verified against: `routes/guest-support.ts` and `services/guest-support.ts` at `2c4905d`
+Status: Draft · Version 1.0 · Owner (OMR side): M19 Support intake · Owner (other side): Guest support visitors (signed-out people using a capability token) · Provider ref verified against: `routes/guest-support.ts` and `services/guest-support.ts` in October 2026
 
 ## 1. Scope
 
@@ -28,4 +28,4 @@ A capability token and a recovery code, each stored as a SHA-256 hash, expiry at
 
 ## 6. Known gaps and unverified facts
 
-- Launch gates are listed in `docs/SUPPORT.md` and are not restated here.
+- None recorded.

@@ -1,6 +1,6 @@
 # Contract: Webhook senders (capture URLs)
 
-Status: Draft · Version 1.0 · Owner (OMR side): M5 Blips and capture · Owner (other side): Webhook senders (scripts and services the radar owner connects) · Provider ref verified against: `services/webhooks.ts` and `routes/hooks.ts` at `2c4905d`
+Status: Draft · Version 1.0 · Owner (OMR side): M5 Blips and capture · Owner (other side): Webhook senders (scripts and services the radar owner connects) · Provider ref verified against: `services/webhooks.ts` and `routes/hooks.ts` in October 2026
 
 ## 1. Scope
 

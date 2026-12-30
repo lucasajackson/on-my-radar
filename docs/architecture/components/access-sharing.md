@@ -1,6 +1,6 @@
 # Component: M3 Access, sharing and audit
 
-Status: Draft · Version 0.1 · As built at `origin/main` 2c4905d
+Status: Draft · Version 0.1 · Written from the code in October 2026
 
 ## 1. Responsibility
 
@@ -53,4 +53,4 @@ The single authorization function and what feeds it: radar and topic membership,
 
 ## 5. Known gaps and unverified facts
 
-- `docs/ARCHITECTURE.md` lists two actor kinds and says webhooks have none; the code has five.
+- None recorded.

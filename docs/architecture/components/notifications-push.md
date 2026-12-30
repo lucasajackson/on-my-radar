@@ -1,6 +1,6 @@
 # Component: M10 Notifications and push
 
-Status: Draft · Version 0.1 · As built at `origin/main` 2c4905d
+Status: Draft · Version 0.1 · Written from the code in October 2026
 
 ## 1. Responsibility
 
@@ -57,6 +57,6 @@ Turns domain events into coalesced per-user notification rows and delivers them:
 ## 5. Known gaps and unverified facts
 
 - Whether production has the APNs or VAPID keys installed is not knowable from this repository; the push secret is mounted by the chart.
-- `docs/NATIVE.md` lists `APNS_KEY_ID`, `APNS_PRIVATE_KEY`, `APNS_ENVIRONMENT` and `FCM_SERVICE_ACCOUNT_JSON`; the code uses per-environment key pairs and has no FCM. `docs/DEPLOY.md` matches the code.
+- APNs takes one key pair per environment (`APNS_PRODUCTION_*`, `APNS_SANDBOX_*` in `.env.example`); there is no FCM.
 - `NOTIFICATIONS.pushFailureLimit` is declared in the contract and unused; `push_subscriptions.failure_count` is only ever set to 0.
 - `subscription_failed` is inserted directly and has no email or push.

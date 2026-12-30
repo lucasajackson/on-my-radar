@@ -1,6 +1,6 @@
 # Component: M19 Support intake
 
-Status: Draft · Version 0.1 · As built at `origin/main` 2c4905d
+Status: Draft · Version 0.1 · Written from the code in October 2026
 
 ## 1. Responsibility
 
@@ -43,4 +43,4 @@ Two ways to reach the same private helpdesk queue: native support from a signed-
 
 ## 5. Known gaps and unverified facts
 
-- `docs/SUPPORT.md` was read only for its headings; the launch gates it lists are not restated.
+- None recorded.

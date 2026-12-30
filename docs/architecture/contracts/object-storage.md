@@ -1,6 +1,6 @@
 # Contract: Object storage (S3 API, Cloudflare R2)
 
-Status: Draft · Version 1.0 · Owner (OMR side): M12 Storage and attachments · Owner (other side): Object storage (Cloudflare R2 in production, any S3-compatible service elsewhere) · Provider ref verified against: `services/storage.ts` at `2c4905d`; AWS SDK `@aws-sdk/client-s3` 3.1118.0
+Status: Draft · Version 1.0 · Owner (OMR side): M12 Storage and attachments · Owner (other side): Object storage (Cloudflare R2 in production, any S3-compatible service elsewhere) · Provider ref verified against: `services/storage.ts` in October 2026; AWS SDK `@aws-sdk/client-s3` 3.1118.0
 
 ## 1. Scope
 

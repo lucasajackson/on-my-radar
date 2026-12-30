@@ -1,29 +1,31 @@
-# Contract: Cloudflare edge (DNS, tunnel, TLS)
+# Contract: Cloudflare edge (client address and request ids)
 
-Status: Draft · Version 1.0 · Owner (OMR side): M28 Release and deploy · Owner (other side): Cloudflare (the public hostname, a cloudflared tunnel to Traefik) · Provider ref verified against: `docs/ARCHITECTURE.md` at `2c4905d`
+Status: Draft · Version 1.1 · Owner (OMR side): M24 API edge · Owner (other side): Cloudflare (or whichever proxy the operator puts in front) · Provider ref verified against: `packages/server/src/env.ts` and `packages/server/src/app.ts` at `1da464c4`
 
 ## 1. Scope
 
-Cloudflare terminates the public hostname and forwards through a `cloudflared` tunnel to Traefik in the cluster. Both app origins answer `no-cache` and Cloudflare treats them as dynamic; `docs/ARCHITECTURE.md` says the chart sets `Vary: Cookie` on both `/` routes; that chart is outside this repository and was not verified. The UI image defaults to `no-cache` (`packages/ui/deploy/nginx.conf`) and the API sends `no-cache` for `index.html`.
+What the API assumes about the proxy in front of it. The defaults are Cloudflare's; an operator behind another proxy changes one setting. How a deployment routes its hostname to the app is the operator's and is not described here.
 
 ## 2. Auth
 
-The tunnel credential is the platform's. The app trusts the client address from `TRUSTED_IP_HEADER` (default `cf-connecting-ip`) for rate limits and request ids use `cf-ray`.
+None. The app trusts the client address from the header named by `TRUSTED_IP_HEADER` (default `cf-connecting-ip`) for sign-in and other per-network limits. Anyone can forge that header when the app is not behind Cloudflare, so `.env.example` and the chart tell the operator to name their own proxy's header.
 
 ## 3. Operations
 
-| Operation | Shape                         | Effect | Notes                                                                                       |
-| --------- | ----------------------------- | ------ | ------------------------------------------------------------------------------------------- |
-| Route     | hostname to tunnel to Traefik | —      | Path rules at Traefik split the marketing site, the API and the UI (`02-system-context.md`) |
+| Operation  | Shape                                        | Effect | Notes                                                  |
+| ---------- | -------------------------------------------- | ------ | ------------------------------------------------------ |
+| Client IP  | `TRUSTED_IP_HEADER`                          | read   | Default `cf-connecting-ip`                             |
+| Request id | `cf-ray` when present, else a random UUID    | read   | `app.ts`; logged and returned with errors              |
+| Caching    | `Cache-Control: no-cache` on the SPA's shell | —      | The API and the UI image both send it for `index.html` |
 
 ## 4. Errors and refusals
 
-- None recorded in this repository.
+- None: a missing header falls back (no client address, a random request id).
 
 ## 5. Idempotency, versioning and limits
 
-- Pages `/r/<slug>` are served by the API so their metadata can come from the database.
+- Pages `/r/<slug>` are served by the API so their metadata can come from the database; a cache in front must not share them across cookies.
 
 ## 6. Known gaps and unverified facts
 
-- The tunnel and DNS configuration are outside this repository.
+- Nothing checks at boot that `TRUSTED_IP_HEADER` matches the proxy actually in front.

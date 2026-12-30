@@ -1,6 +1,6 @@
 # Contract: Resend (transactional email)
 
-Status: Draft · Version 1.0 · Owner (OMR side): M10 Notifications and push · Owner (other side): Resend (third party) · Provider ref verified against: `services/mail.ts` at `2c4905d`
+Status: Draft · Version 1.0 · Owner (OMR side): M10 Notifications and push · Owner (other side): Resend (third party) · Provider ref verified against: `services/mail.ts` in October 2026
 
 ## 1. Scope
 
@@ -26,4 +26,4 @@ Outbound transactional mail: sign-in codes (sent directly), waitlist and approva
 
 ## 6. Known gaps and unverified facts
 
-- Delivery to a person's inbox was confirmed in production on 2026-09-19 (`docs/ARCHITECTURE.md`); no later check was made.
+- Delivery to a person's inbox depends on the operator's sending domain and is not checked by the code.

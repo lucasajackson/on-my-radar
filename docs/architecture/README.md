@@ -1,8 +1,10 @@
 # On My Radar architecture
 
-Status: Draft · Version 0.1 · As built at `origin/main` 2c4905d (2026-10-29)
+Status: Draft · Version 0.2 · Reviewed at `1da464c4` (2026-12-30)
 
 This folder describes On My Radar **as it is built**, not as it should be. Every statement was read from the code, the migrations or the repo history; the file, constraint or test that enforces it is named next to it. Where a document and the code disagree, the code is what this folder follows and the disagreement is listed under the component's known gaps.
+
+The pages were first written from the code in October 2026, before this repository's public history begins. Version 0.2 removed what has since left the core (the hosted release pipeline and its Fleet rollout, the helpdesk portal API) and corrected the statements found false; a page's Status line names a commit only where the whole page was rechecked against it. `scripts/docs-paths.test.mjs` fails when a page names a repository path that does not exist.
 
 It is imported into an Architecture radar on onmyradar.io (the template's own dogfood) with `packages/server/scripts/import-architecture.ts`, so that changes to OMR's architecture are tracked as ADRs on that radar. The folder is shaped for that importer, in the same way as Commander's `docs/architecture`.
 

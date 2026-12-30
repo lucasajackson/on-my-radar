@@ -1,6 +1,6 @@
 # Component: M1 Identity and sessions
 
-Status: Draft · Version 0.1 · As built at `origin/main` 2c4905d
+Status: Draft · Version 0.2 · Written from the code in October 2026
 
 ## 1. Responsibility
 
@@ -37,7 +37,7 @@ Decides who is signed in. It issues and checks the emailed one-time code, runs t
 | `waitlist_requests`                        | table |                                                             |
 | `packages/server/src/auth/codes.ts`        | file  | Code issue, verify, rate windows                            |
 | `packages/server/src/auth/crypto.ts`       | file  | HMAC hashing of tokens and codes, domain-separated signing  |
-| `packages/server/src/auth/oidc.ts`         | file  | OIDC SSO client: discovery, token exchange, userinfo        |
+| `packages/server/src/auth/oidc.ts`         | file  | OIDC SSO client: discovery, token exchange, ID token check  |
 | `packages/server/src/auth/accounts.ts`     | file  | Account creation and the initial-state policy               |
 | `packages/server/src/auth/session.ts`      | file  | Session issue, resolve, revoke, cookie options              |
 | `packages/server/src/auth/middleware.ts`   | file  | `attachActor`: resolves the `Actor` for every request       |
@@ -56,15 +56,14 @@ Decides who is signed in. It issues and checks the emailed one-time code, runs t
 
 - **Routes (`/api/auth`):** `GET /config`, `GET /session`, `POST /request-code`, `POST /verify-code`, `POST /handoff`, `POST /password/login`, `POST /password/reset`, `PUT /password`, `GET /oidc/start`, `GET /oidc/callback`, `POST /logout`, `PATCH /profile`, `GET /sessions`, `DELETE /sessions/:id`. `POST /api/waitlist` is unauthenticated and returns 202. Admin approval is `GET /api/admin/users` and `POST /api/admin/users/:id` in `routes/admin.ts` (hosted by M24).
 - **MCP tools:** none. Every auth route is classified human-only in `mcp/capabilities.ts`.
-- **Configuration:** `SESSION_SECRET` (at least 32 characters), session lifetime 30 days (the constant `SESSION_TTL_DAYS` in `packages/contract/src/domain.ts`, not an env variable), `SIGNUP_MODE` (`open` or `waitlist`, default `waitlist`), `ADMIN_EMAILS`, `AUTO_APPROVE_EMAILS`, `TRUSTED_IP_HEADER` default `cf-connecting-ip`, `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_PROVIDER_NAME`, `OIDC_SCOPES`, `OIDC_TOKEN_AUTH_METHOD`, `OIDC_USE_PKCE`, `OIDC_HTTP_TIMEOUT_MS`, `SINGLE_USER_EMAIL`, `PASSWORD_LOGIN_ENABLED`.
+- **Configuration:** `SESSION_SECRET` (at least 32 characters), session lifetime 30 days (the constant `SESSION_TTL_DAYS` in `packages/contract/src/domain.ts`, not an env variable), `SIGNUP_MODE` (`open` or `waitlist`, default `open`), `ADMIN_EMAILS`, `AUTO_APPROVE_EMAILS`, `TRUSTED_IP_HEADER` default `cf-connecting-ip`, `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_PROVIDER_NAME`, `OIDC_SCOPES`, `OIDC_TOKEN_AUTH_METHOD`, `OIDC_USE_PKCE`, `OIDC_HTTP_TIMEOUT_MS`, `OIDC_TRUST_IDP_EMAIL`, `OIDC_ALLOW_MISSING_NONCE`, the explicit `OIDC_*_ENDPOINT` and `OIDC_JWKS_URI`, `SINGLE_USER_EMAIL`, `PASSWORD_LOGIN_ENABLED`, `MAIL_PROVIDER`.
 
 ## 4. Failure and degradation
 
-- Without OIDC configuration `/api/auth/oidc/start` answers 400 "SSO is not configured" and code login is the only way in. Without `RESEND_API_KEY`, production throws on the code email and other environments log and skip.
+- Without OIDC configuration `/api/auth/oidc/start` answers 400 "SSO is not configured" and code login is the only way in. With no mail provider (`MAIL_PROVIDER`, or `RESEND_API_KEY` alone), production throws on the code email; other environments use the console provider, which returns the code in the API response for the login screen (`mailProvider` in `env.ts`).
 - A rate limit that cannot be charged fails the request; it never falls open.
 
 ## 5. Known gaps and unverified facts
 
-- `identities (provider, subject)` is inserted at sign-in and never read; accounts are matched by email (`routes/auth.ts`).
-- SSO identity is read from userinfo but falls back to unsigned id_token claims when userinfo fails, and no `email_verified` check exists (`auth/oidc.ts`). `docs/DESIGN.md` section 13 describes only userinfo.
+- SSO finds the account by `identities (provider, issuer, subject)` from the verified ID token; an email address attaches a first identity only when the provider verified it (`email_verified`, or `OIDC_TRUST_IDP_EMAIL`), and an address already linked to another subject is refused (`resolveIdentityUser` in `routes/auth.ts`; `auth/oidc.test.ts`). `docs/DESIGN.md` section 13 describes the older userinfo-only flow.
 - The comment at `env.ts` says `SESSION_SECRET` signs cookies; the cookie is an opaque token and the secret only keys its stored hash.

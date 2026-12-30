@@ -1,6 +1,6 @@
 # Contract: Feed publishers (RSS and Atom)
 
-Status: Draft · Version 1.0 · Owner (OMR side): M15 RSS feeds · Owner (other side): Feed publishers (any public website serving RSS or Atom) · Provider ref verified against: `services/rss.ts` and `services/rss-parser.ts` at `2c4905d`
+Status: Draft · Version 1.0 · Owner (OMR side): M15 RSS feeds · Owner (other side): Feed publishers (any public website serving RSS or Atom) · Provider ref verified against: `services/rss.ts` and `services/rss-parser.ts` in October 2026
 
 ## 1. Scope
 

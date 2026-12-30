@@ -56,7 +56,7 @@ createdAt and updatedAt. `changes` is null except on updates.
 `client` (released). The body is sent whatever the visibility, because a
 subscription is the owner's own pipe: a receiver that forwards anything to a
 client must filter on `visibility === 'client'` itself, and the W&W client
-portal is never a subscription receiver (`docs/HELPDESK.md` §5.4, §7.5). A
+portal is never a subscription receiver. A
 release later is not an event here: a reply created as `client_pending` is not
 re-sent when it is released. The portal's own events (slice 4) carry releases.
 

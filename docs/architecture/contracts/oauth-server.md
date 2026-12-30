@@ -1,6 +1,6 @@
 # Contract: AI agents (OAuth authorization server)
 
-Status: Draft · Version 1.0 · Owner (OMR side): M2 Credentials and OAuth · Owner (other side): AI agents (remote MCP clients that register themselves) · Provider ref verified against: `routes/oauth.ts` at `2c4905d`; clients seen in comments: claude.ai and LM Studio
+Status: Draft · Version 1.0 · Owner (OMR side): M2 Credentials and OAuth · Owner (other side): AI agents (remote MCP clients that register themselves) · Provider ref verified against: `routes/oauth.ts` in October 2026; clients seen in comments: claude.ai and LM Studio
 
 ## 1. Scope
 
