@@ -9,7 +9,7 @@ import { and, eq } from 'drizzle-orm';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../app.js';
-import { suspendAccount } from '../auth/accounts.js';
+import { setAdminRole, suspendAccount } from '../auth/accounts.js';
 import { createSession, SESSION_COOKIE } from '../auth/session.js';
 import { closeDb, getDb, schema } from '../db/client.js';
 import { runMigrations } from '../db/migrate.js';
@@ -195,5 +195,91 @@ describe.skipIf(!process.env['DATABASE_URL'])('suspending an admin (isolated pos
         .where(and(eq(schema.users.isAdmin, true), eq(schema.users.state, 'active')));
       expect(active, `round ${round}`).toHaveLength(1);
     }
+  });
+
+  describe('the admin role', () => {
+    const isAdminOf = async (id: string) =>
+      (await getDb().select().from(schema.users).where(eq(schema.users.id, id)))[0]?.isAdmin;
+
+    it('an admin makes an active account an admin, and removes the role again', async () => {
+      const a = await user('active', true);
+      const b = await user('active', false);
+      await onlyAdmins(a.id);
+      const cookie = await cookieOf(a);
+      const made = await suspend(cookie, b.id, 'make_admin');
+      expect(made.status).toBe(200);
+      expect(await made.json()).toMatchObject({ user: { id: b.id, isAdmin: true } });
+      expect(await isAdminOf(b.id)).toBe(true);
+      // The new admin can use the admin API at once.
+      expect((await suspend(await cookieOf(b), a.id, 'remove_admin')).status).toBe(200);
+      expect(await isAdminOf(a.id)).toBe(false);
+      const audit = await getDb()
+        .select()
+        .from(schema.auditLog)
+        .where(
+          and(eq(schema.auditLog.subjectId, b.id), eq(schema.auditLog.action, 'user.make_admin')),
+        );
+      expect(audit).toHaveLength(1);
+    });
+
+    it('refuses anyone who is not an admin, and nothing changes', async () => {
+      const a = await user('active', true);
+      const plain = await user('active', false);
+      await onlyAdmins(a.id);
+      const cookie = await cookieOf(plain);
+      expect((await suspend(cookie, plain.id, 'make_admin')).status).toBe(403);
+      expect((await suspend(cookie, a.id, 'remove_admin')).status).toBe(403);
+      expect(await isAdminOf(plain.id)).toBe(false);
+      expect(await isAdminOf(a.id)).toBe(true);
+    });
+
+    it('never removes the last active admin, and never your own role', async () => {
+      const a = await user('active', true);
+      await onlyAdmins(a.id);
+      const err = await setAdminRole(a.id, false).then(
+        () => null,
+        (e: unknown) => e as ApiError,
+      );
+      expect(err).toMatchObject({ status: 409, code: 'last_admin' });
+      expect(err?.message).toMatch(/Make another active account an admin first/);
+      expect(await isAdminOf(a.id)).toBe(true);
+      const b = await user('active', true);
+      const own = await suspend(await cookieOf(a), a.id, 'remove_admin');
+      expect(own.status).toBe(400);
+      expect(await isAdminOf(a.id)).toBe(true);
+      expect(await isAdminOf(b.id)).toBe(true);
+    });
+
+    it('gives the role only to an active account', async () => {
+      const a = await user('active', true);
+      await onlyAdmins(a.id);
+      const cookie = await cookieOf(a);
+      for (const state of ['pending', 'suspended'] as const) {
+        const other = await user(state, false);
+        expect((await suspend(cookie, other.id, 'make_admin')).status, state).toBe(409);
+        expect(await isAdminOf(other.id), state).toBe(false);
+      }
+    });
+
+    it('leaves one active admin when the last two remove each other at once', async () => {
+      for (let round = 0; round < 12; round += 1) {
+        const a = await user('active', true);
+        const b = await user('active', true);
+        await onlyAdmins(a.id, b.id);
+        const results = await Promise.allSettled([
+          setAdminRole(a.id, false),
+          setAdminRole(b.id, false),
+        ]);
+        expect(
+          results.filter((r) => r.status === 'fulfilled'),
+          `round ${round}`,
+        ).toHaveLength(1);
+        const active = await getDb()
+          .select({ id: schema.users.id })
+          .from(schema.users)
+          .where(and(eq(schema.users.isAdmin, true), eq(schema.users.state, 'active')));
+        expect(active, `round ${round}`).toHaveLength(1);
+      }
+    });
   });
 });

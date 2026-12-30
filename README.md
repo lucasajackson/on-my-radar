@@ -41,7 +41,7 @@ Put TLS in front (Caddy, nginx, a tunnel) and set, in the environment or an `.en
 - Mail, because sign-in codes and password resets are emailed: `MAIL_PROVIDER=smtp` and `SMTP_URL=smtp://user:password@smtp.example.com:587` (STARTTLS is required; `smtps://` works too). Also `MAIL_FROM`, an address your relay may send from: most reject the default `noreply@<your host>`. A relay with a private CA needs `NODE_EXTRA_CA_CERTS=/path/ca.pem` in the container.
 - How people sign in: `PASSWORD_LOGIN_ENABLED=true` for email and password (12+ characters, reset by an emailed code; people with no password yet set one in Settings), and/or the `OIDC_*` group for a single sign-on provider. The emailed code always works too.
 - `TRUSTED_IP_HEADER=x-real-ip`, with your proxy setting that header to the client's address. Sign-in limits are per network, and the default header (`cf-connecting-ip`) can be forged by anyone when you are not behind Cloudflare.
-- `ADMIN_EMAILS` for the admin screen, and `SIGNUP_MODE=waitlist` if you do not want strangers creating accounts.
+- `ADMIN_EMAILS` for the admin screen (it makes an account an admin when the account is created; after that, an admin changes who is one in Admin, People), and `SIGNUP_MODE=waitlist` if you do not want strangers creating accounts.
 
 Password sign-in never creates an account; the first sign-in of a new person is the emailed code. Anyone can lock an address's password sign-in for a day by guessing wrongly 20 times; the code and SSO still work.
 

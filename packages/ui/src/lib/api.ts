@@ -1,4 +1,5 @@
 import type {
+  AdminUserAction,
   ArchitectureAdrDto,
   ArchitectureBoundaryDto,
   ArchitectureContractDto,
@@ -1057,7 +1058,7 @@ export const api = {
       get<{ users: AdminUserDto[]; counts: Record<string, number> }>(
         `/api/admin/users${state ? `?state=${encodeURIComponent(state)}` : ''}`,
       ),
-    act: (id: string, action: 'approve' | 'suspend' | 'reinstate') =>
+    act: (id: string, action: AdminUserAction) =>
       post<{ user: { id: string; state: string } }>(`/api/admin/users/${seg(id)}`, { action }),
     /** Every model in the catalog, hidden and deprecated included. */
     models: () => get<{ models: ModelCatalogEntryDto[] }>('/api/admin/models'),

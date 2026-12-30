@@ -5,8 +5,8 @@
 import { QueryError } from '../components/query-error';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, ShieldOff, UserCheck } from 'lucide-react';
-import type { AdminUserDto, UserState } from '@onmyradar/contract';
+import { Check, ShieldMinus, ShieldOff, ShieldPlus, UserCheck } from 'lucide-react';
+import type { AdminUserAction, AdminUserDto, UserState } from '@onmyradar/contract';
 import { ApiError, api } from '../lib/api';
 import { fullTime, relativeTime } from '../lib/format';
 import { WaitlistNote } from '../components/waitlist-note';
@@ -15,6 +15,33 @@ import { ConfirmDialog, Empty, Spinner, notify } from '../components/primitives'
 import { useDocumentTitle } from '../lib/title';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+const DONE: Record<AdminUserAction, string> = {
+  approve: 'approved — they have been emailed',
+  suspend: 'suspended',
+  reinstate: 'reinstated',
+  make_admin: 'is now an admin',
+  remove_admin: 'is no longer an admin',
+};
+
+/** The acts here that change what a person can do straight away ask first. */
+const CONFIRM = {
+  suspend: {
+    title: (email: string) => `Suspend ${email}?`,
+    label: 'Suspend',
+    body: 'Every session they hold ends at once, and they cannot use On My Radar until you reinstate them. Their radars and blips stay as they are.',
+  },
+  make_admin: {
+    title: (email: string) => `Make ${email} an admin?`,
+    label: 'Make admin',
+    body: 'They can approve, suspend and reinstate accounts, change who is an admin, and see every agent and token on this instance.',
+  },
+  remove_admin: {
+    title: (email: string) => `Remove ${email} as an admin?`,
+    label: 'Remove admin',
+    body: 'They keep their account, radars and blips, and lose access to Admin at once.',
+  },
+} as const;
 
 const TABS: Array<{ key: UserState | 'all'; label: string }> = [
   { key: 'pending', label: 'Waiting' },
@@ -31,7 +58,10 @@ export function AdminPeopleRoute() {
   // Per account, so a double click cannot approve twice — which sent a second
   // welcome email or came back as an error toast about a state already left.
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
-  const [suspending, setSuspending] = useState<AdminUserDto | null>(null);
+  const [confirming, setConfirming] = useState<{
+    account: AdminUserDto;
+    action: keyof typeof CONFIRM;
+  } | null>(null);
 
   const query = useQuery({
     queryKey: queryKeys.adminUsers(tab === 'all' ? undefined : tab),
@@ -43,19 +73,13 @@ export function AdminPeopleRoute() {
     return <Empty title="Admins only" hint="This screen is for account administrators." />;
   }
 
-  const act = async (id: string, action: 'approve' | 'suspend' | 'reinstate', email: string) => {
+  const act = async (id: string, action: AdminUserAction, email: string) => {
     if (pending.has(id)) return;
     setPending((current) => new Set(current).add(id));
     try {
       await api.admin.act(id, action);
       await client.invalidateQueries({ queryKey: ['admin-users'] });
-      notify(
-        action === 'approve'
-          ? `${email} approved — they have been emailed`
-          : action === 'suspend'
-            ? `${email} suspended`
-            : `${email} reinstated`,
-      );
+      notify(`${email} ${DONE[action]}`);
     } catch (err) {
       notify(err instanceof ApiError ? err.message : 'That did not work', 'error');
     } finally {
@@ -117,7 +141,8 @@ export function AdminPeopleRoute() {
         <ul className="panel divide-y divide-[color:var(--omr-line)]">
           {query.data?.users.map((account) => (
             <li key={account.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-              <div className="min-w-0 flex-1">
+              {/* Wide enough to read the address; the actions wrap below it on a phone. */}
+              <div className="min-w-[14rem] flex-1">
                 <div className="truncate text-[14px]">
                   {account.name ?? account.email}
                   {/* The name they gave the form, beside the address it came
@@ -156,7 +181,26 @@ export function AdminPeopleRoute() {
                   <button
                     className="btn"
                     disabled={pending.has(account.id)}
-                    onClick={() => setSuspending(account)}
+                    onClick={() =>
+                      setConfirming({
+                        account,
+                        action: account.isAdmin ? 'remove_admin' : 'make_admin',
+                      })
+                    }
+                  >
+                    {account.isAdmin ? (
+                      <ShieldMinus className="h-4 w-4" />
+                    ) : (
+                      <ShieldPlus className="h-4 w-4" />
+                    )}
+                    {account.isAdmin ? 'Remove admin' : 'Make admin'}
+                  </button>
+                ) : null}
+                {account.state === 'active' && account.id !== user.id ? (
+                  <button
+                    className="btn"
+                    disabled={pending.has(account.id)}
+                    onClick={() => setConfirming({ account, action: 'suspend' })}
                   >
                     <ShieldOff className="h-4 w-4" />
                     Suspend
@@ -178,19 +222,17 @@ export function AdminPeopleRoute() {
         </ul>
       )}
 
-      {/* The one act here that takes something away from a person straight
-          away — every session they hold ends — and it was a single click. */}
-      {suspending ? (
+      {confirming ? (
         <ConfirmDialog
-          title={`Suspend ${suspending.email}?`}
-          confirmLabel="Suspend"
-          danger
-          body="Every session they hold ends at once, and they cannot use On My Radar until you reinstate them. Their radars and blips stay as they are."
-          onClose={() => setSuspending(null)}
+          title={CONFIRM[confirming.action].title(confirming.account.email)}
+          confirmLabel={CONFIRM[confirming.action].label}
+          danger={confirming.action !== 'make_admin'}
+          body={CONFIRM[confirming.action].body}
+          onClose={() => setConfirming(null)}
           onConfirm={() => {
-            const account = suspending;
-            setSuspending(null);
-            void act(account.id, 'suspend', account.email);
+            const { account, action } = confirming;
+            setConfirming(null);
+            void act(account.id, action, account.email);
           }}
         />
       ) : null}

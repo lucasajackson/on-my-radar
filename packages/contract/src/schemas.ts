@@ -1174,8 +1174,11 @@ export interface WaitlistResponseDto {
 /* -------------------------------- admin -------------------------------- */
 
 export const adminUserActionSchema = z.object({
-  action: z.enum(['approve', 'suspend', 'reinstate']),
+  /** `make_admin` and `remove_admin` set the admin role of an active account. */
+  action: z.enum(['approve', 'suspend', 'reinstate', 'make_admin', 'remove_admin']),
 });
+
+export type AdminUserAction = z.infer<typeof adminUserActionSchema>['action'];
 
 export type RequestCodeInput = z.infer<typeof requestCodeSchema>;
 export type SmartFilterInput = z.infer<typeof smartFilterSchema>;
