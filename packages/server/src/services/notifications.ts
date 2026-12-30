@@ -293,6 +293,9 @@ function isSelfAddressed(recipient: Recipient, actor: Actor): boolean {
     : recipient.agentId === actor.agent?.agentId;
 }
 
+/** How many deliveries of one event start straight away; the worker takes the rest. */
+export const INLINE_DELIVERY_KICKS = 3;
+
 /**
  * The one write path.
  *
@@ -489,8 +492,11 @@ async function fanOut(event: FanOut): Promise<void> {
         .where(eq(schema.outbox.id, event.eventJobId));
     }
   });
-  // Kicks run after commit; durable rows remain for the worker if a kick is lost.
-  for (const job of jobs) void drainOne(job).catch(() => undefined);
+  // Kicks run after commit; durable rows remain for the worker if a kick is lost. Only the first
+  // few are kicked from here: each may hold a mail or push call open for seconds, and a radar
+  // with many members would otherwise start that many at once in this process. The worker
+  // delivers the rest.
+  for (const job of jobs.slice(0, INLINE_DELIVERY_KICKS)) void drainOne(job).catch(() => undefined);
 }
 
 /**

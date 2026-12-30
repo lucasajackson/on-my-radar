@@ -18,25 +18,20 @@ export async function emailOpen(email: string): Promise<boolean> {
   );
   return result.rows[0]?.open === true;
 }
-/** Hold the recipient fence until the bounded provider send settles. Closure
- * waits for an already admitted send; it cannot recall provider-accepted mail. */
+/**
+ * Send to an address only while the account behind it, if there is one, is open.
+ *
+ * Checked just before the send and released at once: a provider call takes
+ * seconds, and a pooled connection held for it is one every other request
+ * waits for. A message already handed to the provider cannot be recalled in
+ * either case.
+ */
 export async function withOpenRecipient(email: string, send: () => Promise<void>): Promise<void> {
-  await getDb().transaction(async (tx) => {
-    const [user] = await tx
-      .select({ id: schema.users.id })
-      .from(schema.users)
-      .where(eq(schema.users.email, normalizeEmail(email)))
-      .limit(1);
-    if (user) {
-      const fence = await tx.execute(
-        sql`SELECT user_id FROM account_lifecycle_fences WHERE user_id=${user.id}::uuid FOR SHARE`,
-      );
-      if (!fence.rows.length) throw new Error('Account admission fence is missing');
-      const result = await tx.execute<{ open: boolean }>(
-        sql`SELECT omr_account_open(${user.id}::uuid) AS open`,
-      );
-      if (result.rows[0]?.open !== true) return;
-    }
-    await send();
-  });
+  const [user] = await getDb()
+    .select({ id: schema.users.id })
+    .from(schema.users)
+    .where(eq(schema.users.email, normalizeEmail(email)))
+    .limit(1);
+  if (user && !(await accountOpen(user.id))) return;
+  await send();
 }
