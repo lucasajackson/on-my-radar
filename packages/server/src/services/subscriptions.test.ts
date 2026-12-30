@@ -70,7 +70,9 @@ describe.skipIf(!process.env['DATABASE_URL'])('outbound subscriptions (Postgres)
     await runMigrations();
   }, 30000);
   beforeEach(async () => {
-    vi.mocked(publicRequest).mockReset().mockResolvedValue({ status: 204, headers: {}, body: '' });
+    vi.mocked(publicRequest)
+      .mockReset()
+      .mockResolvedValue({ status: 204, headers: {}, body: '', bytes: Buffer.alloc(0) });
     const [user] = await getDb()
       .insert(schema.users)
       .values({
@@ -243,7 +245,12 @@ describe.skipIf(!process.env['DATABASE_URL'])('outbound subscriptions (Postgres)
   it('retries with stable ids, fresh signatures and bounded backoff, then pauses and notifies', async () => {
     const sub = await subscribe();
     await createBlip(owner, radarId, { title: 'Retry' });
-    vi.mocked(publicRequest).mockResolvedValue({ status: 500, headers: {}, body: '' });
+    vi.mocked(publicRequest).mockResolvedValue({
+      status: 500,
+      headers: {},
+      body: '',
+      bytes: Buffer.alloc(0),
+    });
     const [initial] = await queued(sub.id);
     for (let attempt = 1; attempt <= 6; attempt++) {
       await getDb()

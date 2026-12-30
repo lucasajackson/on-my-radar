@@ -164,11 +164,58 @@ function link(value: string, base: string): string | null {
   }
 }
 
-/** Strict XML, no DTD/custom entities, fixed byte and nesting limits. */
+/** The encoding a byte-order mark names, if the bytes start with one. */
+function bomEncoding(bytes: Buffer): string | null {
+  if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) return 'utf-8';
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return 'utf-16be';
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return 'utf-16le';
+  return null;
+}
+
+/**
+ * A feed's bytes as text, in the encoding it declares: a byte-order mark, then
+ * the `charset` of its Content-Type, then the `encoding` of its XML declaration,
+ * then UTF-8. A label this runtime does not know reads as UTF-8.
+ */
+export function decodeFeed(bytes: Buffer, contentType?: string): string {
+  const fromHeader = /;\s*charset\s*=\s*"?([\w.:-]+)"?/i.exec(contentType ?? '')?.[1];
+  const fromDeclaration = /^<\?xml\s[^>]*?\bencoding\s*=\s*["']([\w.:-]+)["']/.exec(
+    bytes.toString('latin1', 0, 256),
+  )?.[1];
+  const label = bomEncoding(bytes) ?? fromHeader ?? fromDeclaration ?? 'utf-8';
+  const decoder = decoderFor(label);
+  return decoder.encoding === 'windows-1252' ? windows1252(bytes) : decoder.decode(bytes);
+}
+
+function decoderFor(label: string) {
+  try {
+    return new TextDecoder(label);
+  } catch {
+    return new TextDecoder('utf-8');
+  }
+}
+
+/** windows-1252's characters at 0x80–0x9F; the rest of the range is ISO-8859-1's. */
+const WINDOWS_1252_HIGH = '€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f' + '\u0090‘’“”•–—˜™š›œ\u009džŸ';
+
+/**
+ * Every ISO-8859-1 and windows-1252 label reads as windows-1252 (the WHATWG
+ * Encoding Standard), but this runtime's decoder for it maps 0x80–0x9F to
+ * control characters instead of the quotes and dashes feeds put there.
+ */
+function windows1252(bytes: Buffer): string {
+  return bytes
+    .toString('latin1')
+    .replace(/[\x80-\x9f]/g, (c) => WINDOWS_1252_HIGH[c.charCodeAt(0) - 0x80] ?? c);
+}
+
+/**
+ * Strict XML, fixed byte and nesting limits. A document type declaration, and
+ * with it every custom entity, is refused by the parser itself; markup that
+ * merely mentions one inside CDATA or escaped text is ordinary content.
+ */
 export function parseFeed(xml: string, base: string): ParsedFeed {
   if (Buffer.byteLength(xml) > MAX_FEED_BYTES) throw new Error('Feed exceeds the 2 MiB limit');
-  if (/<!DOCTYPE|<!ENTITY/i.test(xml))
-    throw new Error('Feed DTDs and custom entities are not supported');
   const parser = new SaxesParser({ xmlns: true });
   const stack: Array<{ name: string; text: string }> = [];
   const entries: FeedEntry[] = [];
