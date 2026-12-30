@@ -20,20 +20,19 @@ import { notFound, type Actor } from '../http.js';
 import { logger } from '../logger.js';
 import { requireRadar } from './access.js';
 import { publicRequest } from './public-request.js';
+import { IMAGE_DECODE_LIMITS } from './image-decode-limits.js';
 
 export const PREVIEW_IMAGE_LIMITS = {
+  ...IMAGE_DECODE_LIMITS,
   /** Largest image read from the host. */
   bytes: 5 * 1024 * 1024,
-  pixels: 40_000_000,
   /** The copy kept fits inside this square. */
   side: 1200,
   fetchMs: 8_000,
-  decodeSeconds: 5,
   redirects: 3,
   /** How long an image that could not be read is left before it is tried again. */
   retryMs: 24 * 60 * 60_000,
-  /** Fetches at once in this process, and how many more may wait their turn. */
-  running: 4,
+  /** Fetches and decodes at once in this process (`inFlight`), and how many more may wait. */
   waiting: 64,
 } as const;
 
@@ -105,9 +104,9 @@ const inProgress = new Map<string, Promise<PreviewImage | null>>();
 let running = 0;
 const queue: Array<() => void> = [];
 
-/** At most `running` fetches at once; past `waiting` more, the reader gets no image this time. */
+/** At most `inFlight` fetches at once; past `waiting` more, the reader gets no image this time. */
 async function inTurn(work: () => Promise<PreviewImage | null>): Promise<PreviewImage | null> {
-  if (running >= PREVIEW_IMAGE_LIMITS.running) {
+  if (running >= PREVIEW_IMAGE_LIMITS.inFlight) {
     if (queue.length >= PREVIEW_IMAGE_LIMITS.waiting) return null;
     // A finishing fetch hands its slot straight to the next in line.
     await new Promise<void>((resolve) => queue.push(resolve));
@@ -177,18 +176,29 @@ async function fetchImage(sourceUrl: string): Promise<PreviewImage | null> {
 
 /**
  * A still raster image as a WebP inside the size square. Anything sharp cannot
- * read as one of the common photo formats (an SVG, a PDF, a TIFF) is refused,
- * and nothing of the original file but its first frame's pixels is kept.
+ * read as one of the common photo formats (an SVG, a PDF, a TIFF) is refused, and so is an
+ * image past the shared decode limits: over 8 megapixels, more than four channels, or more
+ * than 8 bits a channel. Nothing of the original file but its first frame's pixels is kept.
  */
 async function reencode(bytes: Buffer): Promise<Buffer> {
   const image = sharp(bytes, {
     failOn: 'error',
     limitInputPixels: PREVIEW_IMAGE_LIMITS.pixels,
+    limitInputChannels: PREVIEW_IMAGE_LIMITS.channels,
     animated: false,
   });
   try {
-    const { format } = await image.metadata();
+    const { format, width, height, depth } = await image.metadata();
     if (!READABLE_FORMATS.has(format)) throw new Error(`unsupported image: ${format}`);
+    if (
+      !width ||
+      !height ||
+      width > PREVIEW_IMAGE_LIMITS.dimension ||
+      height > PREVIEW_IMAGE_LIMITS.dimension ||
+      width * height > PREVIEW_IMAGE_LIMITS.pixels ||
+      depth !== 'uchar'
+    )
+      throw new Error('image outside the decode limits');
     return await image
       .timeout({ seconds: PREVIEW_IMAGE_LIMITS.decodeSeconds })
       .rotate()
