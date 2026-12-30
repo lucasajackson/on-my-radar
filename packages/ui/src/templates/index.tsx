@@ -113,7 +113,7 @@ export interface Pane {
   contained?: boolean;
   rail?: boolean;
 }
-const WIDE = 'max-w-[var(--radar-max)]';
+const WIDE = 'max-w-[var(--omr-page-wide,var(--radar-max))]';
 const PANES: Record<CoreLayout, Pane> = {
   stream: { measure: WIDE, contained: true, rail: true },
   log: { measure: WIDE, contained: true },

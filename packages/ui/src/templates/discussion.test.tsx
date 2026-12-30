@@ -171,7 +171,7 @@ it('says so, and shows no other thread, when the named one is not in this radar'
 
 it('a template declares its own pane; an unknown layout is read as a stream', () => {
   expect(paneFor('discussion')).toEqual({
-    measure: 'max-w-[var(--radar-max)]',
+    measure: 'max-w-[var(--omr-page-wide,var(--radar-max))]',
     contained: true,
     rail: false,
   });
@@ -180,9 +180,10 @@ it('a template declares its own pane; an unknown layout is read as a stream', ()
   expect(paneFor('timeline')).toEqual(paneFor('stream'));
 });
 
-it('every layout fills up to --radar-max; only reading-list-shaped ones rail, only the popup-bearing ones are not contained', () => {
+it('every layout fills up to --radar-max unless the theme sets page-wide; only reading-list-shaped ones rail, only the popup-bearing ones are not contained', () => {
   const layouts = ['stream', 'log', 'board', 'architecture', 'discussion'] as const;
-  for (const layout of layouts) expect(paneFor(layout).measure).toBe('max-w-[var(--radar-max)]');
+  for (const layout of layouts)
+    expect(paneFor(layout).measure).toBe('max-w-[var(--omr-page-wide,var(--radar-max))]');
   expect(layouts.filter((layout) => paneFor(layout).rail)).toEqual(['stream']);
   expect(layouts.filter((layout) => !paneFor(layout).contained)).toEqual(['board', 'architecture']);
 });

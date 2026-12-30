@@ -113,7 +113,10 @@ export function AgentLayoutRoute() {
   if (query.isLoading) return <Spinner label="Reading the agent" />;
   if (query.error)
     return (
-      <div className="mx-auto max-w-[760px] px-4 py-5">
+      <div
+        data-omr-page="narrow"
+        className="mx-auto max-w-[var(--omr-page-narrow,760px)] px-4 py-5"
+      >
         <QueryError error={query.error} resource="This agent" retry={() => query.refetch()} />
       </div>
     );
@@ -124,7 +127,11 @@ export function AgentLayoutRoute() {
 
   return (
     <AgentPageContext.Provider value={page}>
-      <div className="agent-page" style={accentStyle(agent.accent ?? undefined)}>
+      <div
+        data-omr-page="wide"
+        className="agent-page"
+        style={accentStyle(agent.accent ?? undefined)}
+      >
         <Link to="/repo" className="btn btn-ghost agent-back hidden lg:inline-flex">
           <ArrowLeft className="h-4 w-4" />
           Agents

@@ -13,7 +13,7 @@ export function Toggle({
     <label className="flex cursor-pointer items-start gap-2.5">
       <input
         type="checkbox"
-        className="mt-0.5 h-4 w-4 shrink-0 accent-[color:var(--accent-from)]"
+        className="mt-0.5 h-4 w-4 shrink-0"
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
       />

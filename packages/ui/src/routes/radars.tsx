@@ -72,7 +72,10 @@ export function RadarsRoute() {
   );
 
   return (
-    <div className="mx-auto flex max-w-[760px] flex-col gap-5 px-4 py-5 sm:px-6">
+    <div
+      data-omr-page="narrow"
+      className="mx-auto flex max-w-[var(--omr-page-narrow,760px)] flex-col gap-5 px-4 py-5 sm:px-6"
+    >
       {/*
         Both create controls, in words, at the top of the index. The rail's `+`
         opens a menu to keep one glyph meaning one thing; here there is room to
@@ -84,7 +87,12 @@ export function RadarsRoute() {
         app has already shipped twice.
       */}
       <header className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-auto text-[21px] font-semibold tracking-tight">Radars</h1>
+        <h1
+          data-omr-title
+          className="mr-auto text-[length:var(--omr-text-title,21px)] font-semibold tracking-tight"
+        >
+          Radars
+        </h1>
         <button className="btn" onClick={() => setCreatingTopic(true)}>
           <Users className="h-4 w-4" />
           New array

@@ -150,7 +150,10 @@ export function HomeRoute() {
   if (dashboardsQuery.isLoading) return <Spinner label="Loading dashboards" />;
 
   return (
-    <div className="mx-auto flex max-w-[1400px] flex-col gap-4 px-4 py-5 sm:px-6">
+    <div
+      data-omr-page="wide"
+      className="mx-auto flex max-w-[var(--omr-page-wide,1400px)] flex-col gap-4 px-4 py-5 sm:px-6"
+    >
       {/*
         Activity sits above the tabs, not inside the grid, and that is what makes
         "it can't be removed" true rather than merely enforced: it has no row in

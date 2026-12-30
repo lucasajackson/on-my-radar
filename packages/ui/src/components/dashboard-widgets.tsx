@@ -167,7 +167,6 @@ export function WidgetEditor({
                   checked={kind === choice.key}
                   disabled={choice.key === 'query' && queryLimitReached}
                   onChange={() => setKind(choice.key)}
-                  className="accent-[color:var(--accent-from)]"
                 />
                 {choice.label}
               </label>

@@ -59,6 +59,8 @@
   --accent-to: #4338ca;
   --accent-ink: #1e1b4b;
   --accent: var(--accent-from);
+  /* The focus ring outside a radar is the theme's; `accentStyle` and `.radar-theme` set a radar's. */
+  --accent-focus: var(--omr-focus);
 }
 
 :root[data-theme='light'] {
@@ -163,10 +165,25 @@
   textarea:focus-visible,
   select:focus-visible,
   [tabindex]:focus-visible {
-    outline: 2px solid var(--accent-from);
+    /*
+      A radar's accent inside a radar, the theme's focus colour outside one. A theme that sets
+      --omr-primary-weight moves the ring that far toward its own focus colour everywhere
+      (docs/THEMING.md), and the primary button below toward its primary.
+    */
+    outline: 2px solid
+      color-mix(in srgb, var(--omr-focus) var(--omr-primary-weight), var(--accent-focus));
     outline-offset: 2px;
     border-radius: 6px;
   }
+  /* A checkbox or radio is marked in the same colour as the ring: the radar's accent, or the theme's. */
+  input:is([type='checkbox'], [type='radio']) {
+    accent-color: color-mix(
+      in srgb,
+      var(--omr-primary) var(--omr-primary-weight),
+      var(--accent-from)
+    );
+  }
+
   /* A heading the app focused to announce a new screen is not a control, and a
      ring round it made the title look editable. It is out of the tab order
      (tabindex -1), so no keyboard user lands on it by Tab either. */
@@ -180,7 +197,7 @@
     width: 220px;
     padding: 0.85rem;
     border: 1px solid var(--omr-line-strong);
-    border-radius: 10px;
+    border-radius: var(--omr-radius-md);
     background: var(--omr-surface);
     color: var(--omr-text);
     box-shadow: var(--omr-shadow);
@@ -190,7 +207,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: 2.5rem;
+    min-height: var(--omr-control-h);
     gap: 0.45rem;
     border-radius: 8px;
     padding: 0.5rem 0.85rem;
@@ -218,15 +235,31 @@
     cursor: not-allowed;
   }
 
+  /* The radar's accent, moved toward the theme's primary as far as --omr-primary-weight says. */
   .btn-accent {
+    --btn-fill: color-mix(
+      in srgb,
+      var(--omr-primary) var(--omr-primary-weight),
+      var(--accent-fill)
+    );
+    --btn-fill-hover: color-mix(
+      in srgb,
+      var(--omr-primary-hover) var(--omr-primary-weight),
+      color-mix(in srgb, var(--accent-fill) 88%, var(--omr-highlight))
+    );
+    --btn-ink: color-mix(
+      in srgb,
+      var(--omr-on-primary) var(--omr-primary-weight),
+      color-mix(in srgb, var(--accent-ink) 85%, var(--omr-shade))
+    );
     border-color: transparent;
-    background: var(--accent-fill);
-    color: color-mix(in srgb, var(--accent-ink) 85%, var(--omr-shade));
+    background: var(--btn-fill);
+    color: var(--btn-ink);
   }
   .btn-accent:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--accent-fill) 88%, var(--omr-highlight));
+    background: var(--btn-fill-hover);
     border-color: transparent;
-    color: color-mix(in srgb, var(--accent-ink) 85%, var(--omr-shade));
+    color: var(--btn-ink);
   }
 
   /*
@@ -276,7 +309,7 @@
     width: 100%;
     background: var(--omr-sunk);
     border: 1px solid var(--omr-line-strong);
-    border-radius: 10px;
+    border-radius: var(--omr-radius-sm);
     padding: 0.6rem 0.75rem;
     color: var(--omr-text);
     font-size: 0.9375rem;
@@ -288,9 +321,14 @@
   /* A ring, not only a border tint: a one-pixel colour change on a pale field
      was all that said where typing would go, and on /login it read as nothing. */
   .field:focus {
-    border-color: var(--accent-from);
+    --field-ring: color-mix(
+      in srgb,
+      var(--omr-focus) var(--omr-primary-weight),
+      var(--accent-focus)
+    );
+    border-color: var(--field-ring);
     outline: none;
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-from) 28%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--field-ring) 28%, transparent);
   }
 
   /* ----------------------------------------------------------------- blips -- */
@@ -513,7 +551,7 @@
     padding: 0.6rem 0.7rem;
     text-align: left;
     border: 1px solid var(--omr-line-strong);
-    border-radius: 10px;
+    border-radius: var(--omr-radius-md);
     background: var(--omr-sunk);
     cursor: pointer;
     transition:
@@ -619,7 +657,7 @@
     min-height: 2rem;
     padding: 0 0.55rem;
     border: 1px solid var(--omr-line-strong);
-    border-radius: 999px;
+    border-radius: var(--omr-radius-pill);
     background: var(--omr-surface);
     color: var(--omr-text-muted);
     font-size: 0.8125rem;
@@ -641,7 +679,7 @@
     gap: 0.6rem;
     padding: 0.65rem;
     border: 1px solid var(--omr-line);
-    border-radius: 10px;
+    border-radius: var(--omr-radius-md);
     background: var(--omr-sunk);
     /* Bounded so a long panel cannot push the dialog's own Save button off the
        bottom of a phone. It scrolls itself instead. */
@@ -695,7 +733,7 @@
     justify-content: center;
     width: 2rem;
     height: 2rem;
-    border-radius: 999px;
+    border-radius: var(--omr-radius-pill);
     cursor: pointer;
     padding: 0;
   }
@@ -730,7 +768,7 @@
   */
   @media (max-width: 63.99rem) {
     .picker-toggle {
-      min-height: 44px;
+      min-height: var(--omr-touch-min);
     }
     .picker-swatch,
     .picker-glyph {
@@ -759,7 +797,7 @@
   }
   .section-tab {
     flex-shrink: 0;
-    border-radius: 10px;
+    border-radius: var(--omr-radius-sm);
     padding: 0.5rem 0.75rem;
     font-size: 0.8125rem;
     font-weight: 550;
@@ -767,7 +805,7 @@
     text-decoration: none;
     /* A thumb target, not a pointer one. Every tab on this strip is the way into
        a section, and there are four of them in a row. */
-    min-height: 44px;
+    min-height: var(--omr-touch-min);
     display: inline-flex;
     align-items: center;
   }
@@ -794,7 +832,7 @@
     align-items: center;
     gap: 0.75rem;
     border: 1px solid var(--omr-line-strong);
-    border-radius: 10px;
+    border-radius: var(--omr-radius-md);
     background: var(--omr-sunk);
     padding: 0.7rem 0.8rem;
   }
@@ -1257,11 +1295,11 @@
        floor the dialogs were held to. The icon inside stays 14px; the box
        around it grows. */
     .blip-actions .btn {
-      min-width: 44px;
-      min-height: 44px;
+      min-width: var(--omr-touch-min);
+      min-height: var(--omr-touch-min);
     }
     .blip-actions .select-trigger {
-      min-height: 44px;
+      min-height: var(--omr-touch-min);
     }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -1315,7 +1353,7 @@
     content: '';
     width: 7px;
     height: 7px;
-    border-radius: 999px;
+    border-radius: var(--omr-radius-pill);
     background: var(--omr-ok);
   }
   .status-state[data-state='paused'] {
@@ -1366,7 +1404,7 @@
   }
   .rail-label-meta.is-hot {
     padding: 0 6px;
-    border-radius: 999px;
+    border-radius: var(--omr-radius-pill);
     background: var(--accent-from);
     color: var(--omr-canvas);
   }
@@ -1401,8 +1439,8 @@
   }
   @media (pointer: coarse) {
     .lane-editor-tools .btn {
-      min-width: 44px;
-      min-height: 44px;
+      min-width: var(--omr-touch-min);
+      min-height: var(--omr-touch-min);
       justify-content: center;
     }
   }
@@ -1439,7 +1477,7 @@
     min-height: 28px;
     padding: 0 0.4rem;
     border: 1px solid transparent;
-    border-radius: 999px;
+    border-radius: var(--omr-radius-pill);
     color: var(--omr-text-muted);
     background: none;
     cursor: pointer;
@@ -1451,8 +1489,8 @@
   }
   @media (pointer: coarse) {
     .card-discuss {
-      min-height: 44px;
-      min-width: 44px;
+      min-height: var(--omr-touch-min);
+      min-width: var(--omr-touch-min);
       justify-content: center;
     }
   }
@@ -1462,7 +1500,7 @@
     min-height: 32px;
     padding: 0 0.6rem;
     border: 1px solid var(--omr-line-strong);
-    border-radius: 999px;
+    border-radius: var(--omr-radius-pill);
     color: var(--omr-primary);
     background: none;
     cursor: pointer;
@@ -1492,6 +1530,13 @@
   */
   .nav-pane {
     min-height: 100%;
+    /* Body text of every signed-in page; a theme may set it (docs/THEMING.md). */
+    font-size: var(--omr-text-body, 1rem);
+  }
+  /* A page's title, in the theme's display face. Its size is the page's own unless the theme sets
+     --omr-text-title. */
+  [data-omr-title] {
+    font-family: var(--omr-font-display);
   }
 
   @media (max-width: 1023px) {
@@ -1563,7 +1608,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    min-height: 44px;
+    min-height: var(--omr-touch-min);
     padding: 0 1rem;
     color: var(--omr-primary);
     background: none;
@@ -1624,7 +1669,7 @@
     right: -3px;
     width: 0.5rem;
     height: 0.5rem;
-    border-radius: 999px;
+    border-radius: var(--omr-radius-pill);
     background: var(--omr-primary);
     /* Ringed in the bar's own colour so it stays legible over the glyph. */
     box-shadow: 0 0 0 2px var(--omr-sunk);
@@ -1639,7 +1684,7 @@
     justify-content: center;
     width: 2.75rem;
     height: 2.75rem;
-    border-radius: 999px;
+    border-radius: var(--omr-radius-pill);
     background: var(--accent-fill);
     color: color-mix(in srgb, var(--accent-ink) 85%, var(--omr-shade));
     box-shadow: 0 6px 18px color-mix(in srgb, var(--omr-primary) 30%, transparent);
@@ -1851,7 +1896,7 @@
   */
   .filter-more {
     flex-shrink: 0;
-    border-radius: 999px;
+    border-radius: var(--omr-radius-pill);
     padding: 0.25rem 0.6rem;
     font-size: 0.75rem;
     letter-spacing: 0.02em;
@@ -1877,7 +1922,7 @@
     align-items: baseline;
     gap: 0.3rem;
     padding: 0.15rem 0.55rem;
-    border-radius: 999px;
+    border-radius: var(--omr-radius-pill);
     border: 1px solid var(--accent-from);
     background: color-mix(in srgb, var(--accent-from) 12%, var(--omr-surface));
     font-size: 0.8125rem;
@@ -1927,7 +1972,7 @@
     display: flex;
     flex-direction: column;
     padding: 0.25rem;
-    border-radius: 10px;
+    border-radius: var(--omr-radius-md);
     border: 1px solid var(--omr-line-strong);
     background: var(--omr-raised);
     box-shadow: 0 12px 30px color-mix(in srgb, var(--omr-shade) 40%, transparent);
@@ -2118,8 +2163,8 @@
   @media (hover: none), (any-pointer: coarse) {
     .kanban-compact .blip-meta .btn,
     .kanban-compact .blip-meta .card-discuss {
-      min-width: 44px;
-      min-height: 44px;
+      min-width: var(--omr-touch-min);
+      min-height: var(--omr-touch-min);
     }
   }
   @media (min-width: 640px) {
@@ -2211,8 +2256,8 @@
     .modal-panel .field,
     .modal-panel .select-trigger,
     .settings-actions .btn {
-      min-height: 44px;
-      min-width: 44px;
+      min-height: var(--omr-touch-min);
+      min-width: var(--omr-touch-min);
     }
     /* A full-width field does not need a floor on its width, and giving it one
        would fight `width: 100%` on a narrow screen. */
@@ -2367,7 +2412,7 @@
     flex-shrink: 0;
     width: 2.75rem;
     height: 2.75rem;
-    border-radius: 999px;
+    border-radius: var(--omr-radius-pill);
     color: var(--omr-text-muted);
     background: color-mix(in srgb, var(--omr-highlight) 8%, transparent);
     cursor: pointer;
@@ -2403,7 +2448,7 @@
     position: relative;
     padding: 0.6rem 0.75rem 0.65rem 0.95rem;
     border: 1px solid var(--omr-line);
-    border-radius: 10px;
+    border-radius: var(--omr-radius-md);
     background: var(--omr-surface);
   }
   .decision-request::before {
@@ -2413,7 +2458,7 @@
     bottom: 0.5rem;
     left: 0;
     width: 2px;
-    border-radius: 999px;
+    border-radius: var(--omr-radius-pill);
     background: var(--accent-from);
     opacity: 0.2;
   }
@@ -2491,7 +2536,7 @@
     align-items: center;
     gap: 0.3rem;
     padding: 0.15rem 0.45rem;
-    border-radius: 999px;
+    border-radius: var(--omr-radius-pill);
     border: 1px solid var(--omr-line-strong);
     background: var(--omr-surface);
     font-size: 0.8125rem;
@@ -2534,7 +2579,7 @@
     flex-wrap: wrap;
     gap: 0.2rem;
     padding: 0.15rem;
-    border-radius: 999px;
+    border-radius: var(--omr-radius-pill);
     border: 1px solid var(--omr-line-strong);
     background: var(--omr-raised);
     animation: ping-in 140ms cubic-bezier(0.2, 0.8, 0.3, 1);
@@ -2647,7 +2692,7 @@
     resize: vertical;
     background: var(--omr-sunk);
     border: 1px solid var(--omr-line-strong);
-    border-radius: 10px;
+    border-radius: var(--omr-radius-sm);
     padding: 0.4rem 0.6rem;
     color: var(--omr-text);
     font-family: var(--omr-font-reading);
@@ -2714,12 +2759,12 @@
     width: fit-content;
     margin-top: 0.5rem;
     border: 1px solid var(--omr-line-strong);
-    border-radius: 999px;
+    border-radius: var(--omr-radius-pill);
     padding: 0.125rem;
   }
   .composer-visibility-option {
     padding: 0.2rem 0.65rem;
-    border-radius: 999px;
+    border-radius: var(--omr-radius-pill);
     color: var(--omr-text-subtle);
     min-height: 1.75rem;
   }
@@ -2875,7 +2920,7 @@
     align-items: center;
     padding: 0.1rem 0.45rem;
     border: 1px solid var(--accent-from);
-    border-radius: 999px;
+    border-radius: var(--omr-radius-pill);
     color: var(--accent-from);
   }
   .thread-lane.is-terminal {
@@ -2992,7 +3037,7 @@
     gap: 0.25rem;
     padding: 0.15rem 0.4rem;
     border: 1px solid var(--omr-line-strong);
-    border-radius: 999px;
+    border-radius: var(--omr-radius-pill);
     color: var(--omr-text-subtle);
   }
   .thread-jump:hover {
@@ -3068,7 +3113,7 @@
     padding: 0.2rem;
     background: var(--omr-canvas);
     border: 1px solid var(--omr-line-strong);
-    border-radius: 10px;
+    border-radius: var(--omr-radius-md);
     box-shadow: 0 12px 28px color-mix(in srgb, var(--omr-shade) 35%, transparent);
   }
   .mention-option {
@@ -3329,7 +3374,7 @@
     gap: 0.4rem;
     flex-shrink: 0;
     padding: 0.35rem 0.7rem;
-    border-radius: 999px;
+    border-radius: var(--omr-radius-pill);
     border: 1px solid var(--omr-line-strong);
     background: var(--omr-surface);
     cursor: pointer;
@@ -3353,7 +3398,7 @@
     min-width: 0;
   }
   .board-card {
-    border-radius: 10px;
+    border-radius: var(--omr-radius-md);
     cursor: grab;
     /* Let a finger scroll the lane vertically; native mouse HTML drag stays available. */
     touch-action: pan-y;
@@ -4039,7 +4084,7 @@
     height: 1.15rem;
     margin-left: 0.4rem;
     padding: 0 0.3rem;
-    border-radius: 999px;
+    border-radius: var(--omr-radius-pill);
     background: var(--omr-orphan);
     color: var(--omr-canvas);
     font-size: 0.7rem;
@@ -4426,7 +4471,7 @@
     bottom: 0.6rem;
     margin: 0;
     padding: 0.2rem 0.6rem;
-    border-radius: 999px;
+    border-radius: var(--omr-radius-pill);
     background: color-mix(in srgb, var(--omr-surface) 85%, transparent);
     color: var(--omr-text-subtle);
     font-size: 0.7rem;
@@ -4651,7 +4696,7 @@
     display: inline-flex;
     align-items: center;
     border: 1px solid currentcolor;
-    border-radius: 999px;
+    border-radius: var(--omr-radius-pill);
     padding: 0.1rem 0.6rem;
     font-size: 0.75rem;
     line-height: 1.4;
@@ -4666,7 +4711,7 @@
     width: auto;
     min-height: 2rem;
     border-style: dashed;
-    border-radius: 999px;
+    border-radius: var(--omr-radius-pill);
     background: transparent;
     color: var(--omr-text-muted);
   }
@@ -4700,7 +4745,7 @@
     width: 1.25rem;
     height: 1.25rem;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--omr-radius-pill);
     background: var(--omr-hover);
     color: var(--omr-text-muted);
     cursor: pointer;
@@ -4731,7 +4776,7 @@
     align-items: center;
     max-width: 100%;
     border: 1px solid var(--omr-line-strong);
-    border-radius: 999px;
+    border-radius: var(--omr-radius-pill);
     background: var(--omr-surface);
     color: var(--omr-text);
   }
@@ -4747,7 +4792,7 @@
     max-width: 100%;
     padding: 0.15rem 0.2rem 0.15rem 0.7rem;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--omr-radius-pill);
     background: none;
     color: inherit;
     font: inherit;
@@ -4765,7 +4810,7 @@
     height: 1.5rem;
     margin-right: 0.2rem;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--omr-radius-pill);
     background: transparent;
     color: var(--omr-text-muted);
     cursor: pointer;
@@ -4787,7 +4832,7 @@
   .chip-edit {
     padding: 0.2rem 0.7rem;
     border: 1px solid var(--accent-from);
-    border-radius: 999px;
+    border-radius: var(--omr-radius-pill);
   }
   .chip-add {
     flex: 1;
@@ -4869,7 +4914,7 @@
   }
   .arch-key.is-seam {
     border-color: var(--accent-from);
-    border-radius: 999px;
+    border-radius: var(--omr-radius-pill);
   }
   @media (min-width: 1024px) {
     .arch[data-tab='map'],
@@ -5264,7 +5309,7 @@
     min-height: 2.75rem;
     padding: 0 0.8rem;
     border: 1px solid var(--omr-line-strong);
-    border-radius: 999px;
+    border-radius: var(--omr-radius-pill);
   }
   .arch-danger {
     color: var(--omr-danger);
@@ -5292,7 +5337,7 @@
     place-items: center;
     width: 20px;
     height: 20px;
-    border-radius: 999px;
+    border-radius: var(--omr-radius-pill);
     background: var(--omr-line-strong);
     color: var(--omr-text);
     font-family: var(--omr-font-mono);
@@ -5526,7 +5571,7 @@
     min-width: 1.25rem;
     height: 1.25rem;
     padding: 0 0.35rem;
-    border-radius: 999px;
+    border-radius: var(--omr-radius-pill);
     background: var(--accent-from);
     color: var(--omr-canvas);
     font-family: var(--omr-font-mono);
@@ -5563,7 +5608,7 @@
     bottom: 0.5rem;
     left: 0;
     width: 2px;
-    border-radius: 999px;
+    border-radius: var(--omr-radius-pill);
     background: var(--accent-from);
     opacity: 0.75;
   }
@@ -5692,7 +5737,6 @@
     margin-top: 0.2rem;
     width: 1rem;
     height: 1rem;
-    accent-color: var(--accent-from);
     cursor: pointer;
   }
   /* ------------------------------------------------------------ radar theme -- */
@@ -5766,6 +5810,7 @@
       var(--accent-raw-from) var(--accent-strength),
       var(--omr-text)
     );
+    --accent-focus: var(--accent-from);
   }
 
   /*
@@ -6218,7 +6263,7 @@
     justify-content: space-between;
     gap: 0.75rem;
     border: 1px solid var(--omr-line-strong);
-    border-radius: 10px;
+    border-radius: var(--omr-radius-sm);
     padding: 0.6rem 0.75rem;
     background: var(--omr-sunk);
     color: var(--omr-text);
@@ -6325,7 +6370,7 @@
   }
   @media (pointer: coarse) {
     .select-option {
-      min-height: 44px;
+      min-height: var(--omr-touch-min);
     }
   }
   /* A second line under an option: "Codex CLI" over "reads AGENTS.md". Only in
@@ -6358,24 +6403,39 @@
   /* The page's primary action drawn as a menu: "Use in…" on an agent. Paper on
      ink like the mockup, not the accent — the accent is the agent's colour and
      belongs to its marks, not to the button that sends it somewhere. */
+  /* Ink on paper, moved toward the theme's primary as far as --omr-primary-weight says. */
   .select-trigger.is-primary {
+    --select-fill: color-mix(
+      in srgb,
+      var(--omr-primary) var(--omr-primary-weight),
+      var(--omr-text)
+    );
+    --select-ink: color-mix(
+      in srgb,
+      var(--omr-on-primary) var(--omr-primary-weight),
+      var(--omr-canvas)
+    );
     width: auto;
-    min-height: 2.5rem;
-    border-color: var(--omr-text);
-    background: var(--omr-text);
-    color: var(--omr-canvas);
+    min-height: var(--omr-control-h);
+    border-color: var(--select-fill);
+    background: var(--select-fill);
+    color: var(--select-ink);
     font-size: 0.875rem;
     font-weight: 600;
   }
   .select-trigger.is-primary[data-placeholder] {
-    color: var(--omr-canvas);
+    color: var(--select-ink);
   }
   .select-trigger.is-primary .select-chevron {
-    color: color-mix(in srgb, var(--omr-canvas) 70%, transparent);
+    color: color-mix(in srgb, var(--select-ink) 70%, transparent);
   }
   .select-trigger.is-primary:hover:not(:disabled) {
-    border-color: var(--omr-text);
-    background: color-mix(in srgb, var(--omr-text) 88%, var(--omr-canvas));
+    border-color: var(--select-fill);
+    background: color-mix(
+      in srgb,
+      var(--omr-primary-hover) var(--omr-primary-weight),
+      color-mix(in srgb, var(--omr-text) 88%, var(--omr-canvas))
+    );
   }
 }
 
@@ -6405,10 +6465,10 @@
     height: 38px;
     font-size: 0.875rem;
     padding-right: 2.1rem;
-    border-radius: var(--search-radius-control, 10px);
+    border-radius: var(--search-radius-control, var(--omr-radius-sm));
   }
   .universal-search .field:focus-visible {
-    border-radius: var(--search-radius-control, 10px);
+    border-radius: var(--search-radius-control, var(--omr-radius-sm));
   }
   .universal-search-dropdown {
     position: absolute;
@@ -6716,7 +6776,7 @@
     scroll-margin-top: 1rem;
   }
   .reading-body-toggle {
-    min-height: 44px;
+    min-height: var(--omr-touch-min);
     padding: 0.5rem 0;
     color: var(--accent-from);
     font-size: 0.875rem;
@@ -6812,7 +6872,7 @@
     display: flex;
     gap: 0.5rem;
     align-items: center;
-    min-height: 44px;
+    min-height: var(--omr-touch-min);
   }
   @media (max-width: 480px) {
     .notification-event {
@@ -6857,7 +6917,7 @@
     align-items: center;
     gap: 0.3rem;
     border: 1px solid var(--omr-line-strong);
-    border-radius: 999px;
+    border-radius: var(--omr-radius-pill);
     padding: 0.1rem 0.55rem;
     font-family: var(--omr-font-mono);
     font-size: 11px;
@@ -6884,7 +6944,7 @@
     display: inline-flex;
     align-items: center;
     border: 1px solid var(--omr-line-strong);
-    border-radius: 999px;
+    border-radius: var(--omr-radius-pill);
     padding: 0.1rem 0.55rem;
     font-family: var(--omr-font-mono);
     font-size: 11.5px;
@@ -6940,7 +7000,7 @@
     width: 40px;
     height: 24px;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--omr-radius-pill);
     background: var(--omr-line-strong);
     cursor: pointer;
     transition: background 120ms ease;
@@ -6984,7 +7044,7 @@
     flex-wrap: wrap;
     max-width: 100%;
     border: 1px solid var(--omr-line-strong);
-    border-radius: 10px;
+    border-radius: var(--omr-radius-sm);
     overflow: hidden;
   }
   .segmented button {
@@ -7008,7 +7068,7 @@
   }
   @media (pointer: coarse) {
     .segmented button {
-      min-height: 44px;
+      min-height: var(--omr-touch-min);
     }
   }
 
@@ -7052,8 +7112,8 @@
   @media (pointer: coarse) {
     .swatch,
     .swatch-button {
-      min-width: 44px;
-      min-height: 44px;
+      min-width: var(--omr-touch-min);
+      min-height: var(--omr-touch-min);
     }
     .swatch {
       width: 44px;
@@ -7116,7 +7176,7 @@
   .repo-page {
     display: flex;
     width: 100%;
-    max-width: 1120px;
+    max-width: var(--omr-page-wide, 1120px);
     margin-inline: auto;
     flex-direction: column;
     gap: 0.9rem;
@@ -7135,7 +7195,7 @@
   }
   .repo-title {
     margin-right: auto;
-    font-size: 21px;
+    font-size: var(--omr-text-title, 21px);
     font-weight: 650;
     letter-spacing: -0.01em;
   }
@@ -7317,7 +7377,7 @@
     container-type: inline-size;
     display: flex;
     width: 100%;
-    max-width: 1120px;
+    max-width: var(--omr-page-wide, 1120px);
     margin-inline: auto;
     flex-direction: column;
     gap: 0.75rem;
@@ -7364,7 +7424,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
-    min-height: 44px;
+    min-height: var(--omr-touch-min);
   }
   /* "Onboard your agent" (components/onboard-pill.tsx): a quiet pill, the
      Cloudflare dashboard's pattern. Never wider than its row at 390 px; a
@@ -7377,7 +7437,7 @@
     min-height: 2.75rem;
     padding: 0 0.85rem 0 0.7rem;
     border: 1px solid var(--omr-line-strong);
-    border-radius: 999px;
+    border-radius: var(--omr-radius-pill);
     background: var(--omr-surface);
     color: var(--omr-text-muted);
     font-size: 0.8125rem;
@@ -7477,7 +7537,7 @@
     display: inline-flex;
     flex-shrink: 0;
     align-items: center;
-    min-height: 44px;
+    min-height: var(--omr-touch-min);
     margin-bottom: -1px;
     border-bottom: 2px solid transparent;
     padding: 0.55rem 0.85rem;
@@ -7842,7 +7902,7 @@
       height: 44px;
     }
     .md-block-select {
-      min-height: 44px;
+      min-height: var(--omr-touch-min);
     }
   }
   .md-toolbar-end {
@@ -7940,7 +8000,7 @@
     width: 100%;
     flex-direction: column;
     gap: 0.15rem;
-    min-height: 44px;
+    min-height: var(--omr-touch-min);
     border: 0;
     border-bottom: 1px solid var(--omr-line);
     border-radius: 8px;
@@ -8102,7 +8162,7 @@
     width: 100%;
     flex-direction: column;
     gap: 0.2rem;
-    min-height: 44px;
+    min-height: var(--omr-touch-min);
     border: 0;
     border-bottom: 1px solid var(--omr-line);
     border-radius: 8px;
@@ -8319,8 +8379,8 @@
     the one dialog that points the server's credentials somewhere.
   */
   .brief-repo-edit {
-    min-height: 44px;
-    min-width: 44px;
+    min-height: var(--omr-touch-min);
+    min-width: var(--omr-touch-min);
   }
   .brief-drift {
     border-color: color-mix(in srgb, var(--omr-danger) 45%, transparent);
@@ -8353,8 +8413,8 @@
     .brief-repo .btn,
     .md-savebar .btn,
     .md-toolbar-end .btn {
-      min-height: 44px;
-      min-width: 44px;
+      min-height: var(--omr-touch-min);
+      min-width: var(--omr-touch-min);
     }
   }
 
@@ -8456,7 +8516,7 @@
     align-items: flex-start;
     gap: 0.5rem;
     border: 1px solid color-mix(in srgb, var(--accent-from) 45%, transparent);
-    border-radius: 10px;
+    border-radius: var(--omr-radius-md);
     padding: 0.75rem;
   }
   .token-secret {
@@ -8540,7 +8600,7 @@
     flex-direction: column;
     gap: 0.2rem;
     border: 1px solid var(--omr-line-strong);
-    border-radius: 10px;
+    border-radius: var(--omr-radius-md);
     background: transparent;
     padding: 0.65rem 0.8rem;
     text-align: left;
@@ -8621,7 +8681,7 @@
     flex-direction: column;
     margin-top: 0.3rem;
     border: 1px solid var(--omr-line-strong);
-    border-radius: 10px;
+    border-radius: var(--omr-radius-md);
     background: var(--omr-sunk);
     padding: 0.25rem;
   }
@@ -8724,7 +8784,7 @@
     max-width: calc(100vw - 16px);
     margin: 0;
     border: 1px solid var(--omr-line-strong);
-    border-radius: 10px;
+    border-radius: var(--omr-radius-md);
     background: var(--omr-surface);
     padding: 0.7rem 0.8rem;
     color: var(--omr-text);
@@ -8754,15 +8814,15 @@
   .support-surface .btn,
   .support-surface .field,
   .support-surface .select-trigger {
-    min-height: 44px;
+    min-height: var(--omr-touch-min);
   }
   .support-surface a.text-link {
     max-width: 100%;
     overflow-wrap: anywhere;
     display: inline-flex;
     align-items: center;
-    min-height: 44px;
-    min-width: 44px;
+    min-height: var(--omr-touch-min);
+    min-width: var(--omr-touch-min);
   }
   .support-receipt-actions {
     display: flex;
@@ -8801,7 +8861,7 @@
     align-self: center;
     width: 0.5rem;
     height: 0.5rem;
-    border-radius: 999px;
+    border-radius: var(--omr-radius-pill);
     background: transparent;
   }
   .read-row[data-unread] .read-dot {
@@ -8868,8 +8928,8 @@
     border-bottom: 1px solid var(--omr-line);
   }
   .reader-bar .btn {
-    min-height: 44px;
-    min-width: 44px;
+    min-height: var(--omr-touch-min);
+    min-width: var(--omr-touch-min);
   }
   .reader-bar-gap {
     flex: 1;

@@ -81,9 +81,11 @@ export function AgentsRoute() {
   const total = query.data?.agents.length ?? 0;
 
   return (
-    <div className="repo-page">
+    <div data-omr-page="wide" className="repo-page">
       <header className="repo-head">
-        <h1 className="repo-title">Agents</h1>
+        <h1 data-omr-title className="repo-title">
+          Agents
+        </h1>
         <button
           className="btn btn-accent min-h-11"
           aria-label="Connect a tool"

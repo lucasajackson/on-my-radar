@@ -21,15 +21,28 @@ Every theme gives every token below, in both schemes. Values are plain CSS.
 | sizing   | `control-h`, `touch-min`                                          |
 | shadows  | `shadow`, `shadow-pop`                                            |
 
-Optional, with core defaults: `shade` and `highlight` (the dark and light ends core mixes toward,
-for the lightbox, ink on an accent fill and elevation shadows) and `diff-add`.
+Optional. A theme may give any of these; core supplies the rest:
+
+| Token            | Kind       | Unset                                                                                       |
+| ---------------- | ---------- | ------------------------------------------------------------------------------------------- |
+| `shade`          | colour     | `#000`: the dark end core mixes toward (the lightbox, ink on an accent fill)                |
+| `highlight`      | colour     | `#fff`: the light end (an accent fill's hover, controls on the lightbox)                    |
+| `diff-add`       | colour     | an added line in a text diff                                                                |
+| `primary-weight` | percentage | `0%`: see [The chrome accent and the radar accent](#the-chrome-accent-and-the-radar-accent) |
+| `text-title`     | length     | each page keeps its own title size (19px to 21px)                                           |
+| `text-body`      | length     | `1rem` on a signed-in page                                                                  |
+| `page-narrow`    | length     | each settings, list or reading page keeps its own width (760px to 900px)                    |
+| `page-wide`      | length     | a radar fills up to 1920px, the home page 1400px, an agent's page 1120px                    |
+
+A percentage is `0%` to `100%`.
 
 Colours are hex, `rgb()`, `black`/`white`/`transparent`, `color-mix(in srgb, …)` of those, or
 `var(--omr-…)` of another token. Lengths are `px` or `rem`. No value may contain `url(`.
 
 **Radar accents and radar surfaces are content, not theme tokens.** A radar's accent and its
 themed surface (`set_radar_theme`) belong to the radar and look the same under every theme. A
-theme styles the app around them.
+theme styles the app around them; `primary-weight` is the one token that reaches inside a radar,
+and only for the focus ring, checkboxes, radios and the primary button.
 
 ## The cascade
 
@@ -77,10 +90,40 @@ now, and one that read one gets an unset property. Each became the token of the 
 Tailwind's `font-sans`, `font-serif`, `font-mono` and `rounded-card` classes still exist; they
 read the `--omr-*` token themselves.
 
-Core does not yet read `primary-hover`, `primary-soft`, `on-primary`, `focus`, `font-display`,
-`radius-sm`, `radius-md`, `radius-pill`, `control-h` or `touch-min`; it moves onto them as its
-rules move. A theme gives them anyway, and the kit checks them. Where a radar's own colours
-apply, the radar's values still win inside it.
+Where core reads the shape and action tokens:
+
+| Token                                    | Read by                                                                        |
+| ---------------------------------------- | ------------------------------------------------------------------------------ |
+| `radius-sm`                              | controls: a field, a select, a segmented control, the comment box, a tab       |
+| `radius-md`                              | cards and menus: board cards, pickers, popovers, completions, suggestion lists |
+| `radius-pill`                            | every pill and dot                                                             |
+| `control-h`                              | the height of a button and of a primary select                                 |
+| `touch-min`                              | every touch-target floor                                                       |
+| `font-display`                           | a signed-in page's title (`[data-omr-title]`)                                  |
+| `focus`                                  | the focus ring and a field's focus border, outside a radar                     |
+| `primary-soft`                           | a pressed chrome toggle (Activity's Unread only)                               |
+| `primary`, `primary-hover`, `on-primary` | the primary button and the primary select, as far as `primary-weight` says     |
+
+The default theme gives `radius-sm` and `radius-md` the same 10px: its controls and menus share one
+corner. Corners core draws at other sizes (a button's 8px, a chip's 6px, a dialog's) are its own.
+Where a radar's own colours apply, the radar's values still win inside it, unless the theme sets
+`primary-weight`.
+
+## Hooks for a build's stylesheet
+
+A build that styles more than tokens can reach targets these attributes, which keep their names
+and meanings across releases. Class names do not: they are core's own and can change in any
+release.
+
+| Hook                                                 | On                                                                                           |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `[data-omr-page="narrow"]`, `[data-omr-page="wide"]` | a page's centred column                                                                      |
+| `[data-omr-title]`                                   | a signed-in page's title                                                                     |
+| `[data-omr-tabs]` (`pills` or `underline`)           | a strip of tab links; each link is `[data-omr-tab]`, the current one `[aria-current="page"]` |
+| `[data-omr-segmented]` (`buttons` or `tabs`)         | a segmented control; its buttons carry `aria-pressed`, or `role="tab"` and `aria-selected`   |
+
+The tab strips also carry `rv-tabs` and `rv-tab`, and Activity's box `rv-seg`, for a stylesheet
+that still targets those names. They go once nothing does.
 
 ## The chrome accent and the radar accent
 
@@ -108,8 +151,14 @@ theme's primary outside one.
 
 The resting `--accent-fill`, `--accent-to`, `--accent-ink` and `--accent-raw-from` at `:root` are
 the default cobalt. `.btn-accent` (the Settings buttons, among others) and `.tab-capture-dot` paint
-with `--accent-fill`, which is not a theme token, so the default stays `#60a5fa`. A host that wants
-them in its own primary sets `--accent-fill: var(--omr-primary)` in its theme's CSS.
+with `--accent-fill`, which is not a theme token, so the default stays `#60a5fa`.
+
+`primary-weight` is how a theme takes the action colour back from the accent. The focus ring, a
+field's focus border, a checkbox's or radio's mark and the primary button are mixed from the accent and the
+theme's own colour (`focus` for the ring and the border, `primary`, `primary-hover` and
+`on-primary` for the button and the primary select), in this proportion: at `0%`, the default,
+they are the radar's inside a radar and core's outside one; at `100%` they are the theme's
+everywhere, radars included.
 
 ## Registering
 

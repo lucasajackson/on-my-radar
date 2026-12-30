@@ -73,9 +73,17 @@ export function SearchRoute() {
   const corpus = suggestQuery.data?.corpus;
 
   return (
-    <div className="mx-auto flex max-w-[860px] flex-col gap-4 px-4 py-5 sm:px-6">
+    <div
+      data-omr-page="narrow"
+      className="mx-auto flex max-w-[var(--omr-page-narrow,860px)] flex-col gap-4 px-4 py-5 sm:px-6"
+    >
       <header className="flex flex-col gap-1">
-        <h1 className="text-[19px] leading-tight font-semibold tracking-tight">Search</h1>
+        <h1
+          data-omr-title
+          className="text-[length:var(--omr-text-title,19px)] leading-tight font-semibold tracking-tight"
+        >
+          Search
+        </h1>
         <p className="instrument">
           {scopeRadarId
             ? `in ${radars.find((radar) => radar.id === scopeRadarId)?.name ?? 'this radar'}`
