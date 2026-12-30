@@ -5,9 +5,12 @@
  * A build that is not the open core imports a module that calls `registerUiExtensions` before
  * it imports the router; the core's own `main.tsx` registers nothing, and with nothing
  * registered every slot below is empty and the app renders exactly as it did. An extension
- * adds pages, a frame, settings sections, template views and a theme; it never
- * replaces a core page, section or view, and sign-in buttons come from the server
- * (`/api/auth/config`), which is the side that decides what a person may sign in with.
+ * adds pages, settings sections, radar settings tabs, template views and a theme. It may draw
+ * a few named things in the core's place (the signed-in frame, the not-found page, the sign-in
+ * page, toasts, Settings → Connections and Admin → People), each handed the core's own so it
+ * can leave any session alone; it never takes a core URL, section, tab or layout. Sign-in
+ * buttons come from the server (`/api/auth/config`), which is the side that decides what a
+ * person may sign in with.
  */
 import { RADAR_TEMPLATES, sealRadarTemplates, type RadarDto } from '@onmyradar/contract';
 import type { LucideIcon } from 'lucide-react';
@@ -49,6 +52,27 @@ export interface UiExtension {
    */
   notFound?: ComponentType<NotFoundProps>;
   /**
+   * The sign-in page at `/login`, where a signed-out visitor is sent. It is handed core's own page
+   * (which reads `next` and `error` from the address itself), to render for any visit it leaves
+   * alone; core's page is not loaded unless it does. One extension at most.
+   */
+  signedOut?: ComponentType<CoreProps>;
+  /**
+   * Shows a toast in the host's own way. Asked for every toast the core raises; `true` means it
+   * was shown, and the core shows nothing. Anything else leaves the toast to the core, so a host
+   * with more than one frame answers `true` only while its own is up. One extension at most.
+   */
+  toast?: (toast: ToastMessage) => boolean;
+  /**
+   * Draw these in the core's place, each handed the core's own to render for anyone it leaves
+   * alone: `connections` is the core's part of Settings → Connections (connection panels still
+   * follow it), `adminPeople` is Admin → People. One extension at most for each.
+   */
+  replace?: {
+    connections?: ComponentType<CoreProps>;
+    adminPeople?: ComponentType<CoreProps>;
+  };
+  /**
    * Account settings sections, each at `/settings/<key>`, after the core's. Nothing in this
    * repository registers one; it stays as the place a host adds settings of its own.
    */
@@ -81,10 +105,23 @@ export interface UiExtension {
   theme?: UiTheme;
 }
 
-/** What a `notFound` page is given: core's own page. */
-export interface NotFoundProps {
+/** What something drawn in the core's place is given: the core's own. */
+export interface CoreProps {
   core: ComponentType;
 }
+
+/** What a `notFound` page is given: core's own page. */
+export type NotFoundProps = CoreProps;
+
+/** A toast the core raises: its words, whether it reports a failure, and its one action (undo). */
+export interface ToastMessage {
+  message: string;
+  tone: 'ok' | 'error';
+  action?: { label: string; run: () => void };
+}
+
+/** What an extension can draw in the core's place, by name (`replaced`). */
+export type Replaceable = 'signedOut' | 'connections' | 'adminPeople';
 
 /** What a frame `shell` is given: the signed-in page, and the core's own frame. */
 export interface FrameShellProps {
@@ -107,6 +144,7 @@ export function registerUiExtensions(list: readonly UiExtension[]): void {
     shell: new Set<string>(),
     notFound: new Set<string>(),
     theme: new Set<string>(),
+    replace: new Set<string>(),
   };
   for (const ext of list) {
     const claim = (kind: keyof typeof taken, id: string) => {
@@ -120,6 +158,9 @@ export function registerUiExtensions(list: readonly UiExtension[]): void {
     for (const layout of Object.keys(ext.views ?? {})) claim('layout', layout);
     if (ext.frame?.shell) claim('shell', 'frame');
     if (ext.notFound) claim('notFound', 'page');
+    if (ext.signedOut) claim('replace', 'signedOut');
+    if (ext.toast) claim('replace', 'toast');
+    for (const key of Object.keys(ext.replace ?? {})) claim('replace', key);
     if (ext.theme) {
       if (Math.trunc(ext.theme.api) !== THEME_API)
         throw new Error(
@@ -169,6 +210,36 @@ export function signedInFrame(
   return function ExtensionFrame({ children }: { children: ReactNode }) {
     return createElement(Shell, { core, children });
   };
+}
+
+/** The extension's component for `key`, or none: the core's own stands. */
+export function uiReplacement(key: Replaceable): ComponentType<CoreProps> | undefined {
+  for (const e of registered) {
+    const found = key === 'signedOut' ? e.signedOut : e.replace?.[key];
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/**
+ * What draws `key`: the core's own component itself when nothing is registered for it, so the
+ * tree is exactly what it was, or the extension's, handed the core's.
+ */
+export function replaced<C extends ComponentType>(
+  key: Replaceable,
+  core: C,
+): C | (() => ReactElement) {
+  const Replacement = uiReplacement(key);
+  if (!Replacement) return core;
+  return function Replaced() {
+    return createElement(Replacement, { core });
+  };
+}
+
+/** Whether the registered `toast` showed this one, so the core shows nothing. */
+export function hostShowedToast(toast: ToastMessage): boolean {
+  const show = registered.find((e) => e.toast)?.toast;
+  return show?.(toast) === true;
 }
 
 /** The build's registered theme, or none: the default theme's values stand. */

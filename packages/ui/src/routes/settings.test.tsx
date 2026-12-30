@@ -406,3 +406,36 @@ it('has no Account card when the host’s frame carries the account menu', async
     resetUiExtensionsForTesting();
   }
 });
+
+it('draws a host’s Connections in the core’s place, handed the core’s, with the panels after it', async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  resetUiExtensionsForTesting();
+  const list = vi.spyOn(api.tokens, 'list');
+  const Panel = () => <p>portal panel</p>;
+  registerUiExtensions([
+    {
+      name: 'host',
+      replace: { connections: () => <p>host connections</p> },
+      connectionsPanels: [Panel],
+    },
+  ]);
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={new QueryClient()}>
+          <ConnectionsSettings />
+        </QueryClientProvider>,
+      ),
+    );
+    expect(host.textContent).toBe('host connectionsportal panel');
+    // The core's part is not drawn, so it asks for nothing.
+    expect(list).not.toHaveBeenCalled();
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    resetUiExtensionsForTesting();
+  }
+});

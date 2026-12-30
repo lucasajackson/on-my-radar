@@ -60,3 +60,27 @@ it('lets an acknowledgement go quickly', async () => {
   });
   expect(document.body.textContent).not.toContain('Saved');
 });
+
+it('leaves a toast to a host that shows it its own way, and shows the rest itself', async () => {
+  const { registerUiExtensions, resetUiExtensionsForTesting } = await import('../extensions');
+  const shown: string[] = [];
+  registerUiExtensions([
+    {
+      name: 'host',
+      toast: ({ message, tone }) => {
+        if (tone === 'error') return false;
+        shown.push(message);
+        return true;
+      },
+    },
+  ]);
+  try {
+    await act(async () => notify('Saved'));
+    expect(shown).toEqual(['Saved']);
+    expect(document.body.textContent).not.toContain('Saved');
+    await act(async () => notify('Could not save it', 'error'));
+    expect(document.body.textContent).toContain('Could not save it');
+  } finally {
+    resetUiExtensionsForTesting();
+  }
+});
