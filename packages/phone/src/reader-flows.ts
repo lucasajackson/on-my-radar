@@ -80,6 +80,16 @@ export async function runReaderFlows(owner: Page, seeded: Seeded): Promise<Sweep
           (b) => b.textContent === 'Mark unread',
         ),
       );
+    // What the list shows for a story, which can trail the API until the page refetches.
+    const listShows = (id: string, unread: boolean) =>
+      page.waitForFunction(
+        (blipId, want) =>
+          document.querySelector(`[data-blip-id="${blipId}"]`)?.hasAttribute('data-unread') ===
+          want,
+        {},
+        id,
+        unread,
+      );
     const closed = () => page.waitForFunction(() => !document.querySelector('.reader'));
     const opened = (title: string) =>
       page.waitForFunction(
@@ -163,7 +173,9 @@ export async function runReaderFlows(owner: Page, seeded: Seeded): Promise<Sweep
       check(`${tag} u marks it unread`, await becomes(c.id, 'unread'));
       await page.keyboard.press('Escape');
       await closed();
-      await page.click('.read-row-main');
+      // Reopened only once the list shows it unread, so opening it reads it in what the page shows.
+      await listShows(c.id, true);
+      await page.click(`[data-blip-id="${c.id}"] .read-row-main`);
       await opened('Story C');
       await becomes(c.id, 'reading');
       // The button is offered once the page shows the story as read (as for u above), not when the API does.
@@ -194,11 +206,7 @@ export async function runReaderFlows(owner: Page, seeded: Seeded): Promise<Sweep
       await becomes(c.id, 'unread');
       await page.keyboard.press('Escape');
       await closed();
-      await page.waitForFunction(
-        (id) => document.querySelector(`[data-blip-id="${id}"]`)?.hasAttribute('data-unread'),
-        {},
-        c.id,
-      );
+      await listShows(c.id, true);
       check(`${tag} Esc closes the reader`, (await sel()) === null, await sel());
       check(
         `${tag} read stories are muted, the unread one is not`,
@@ -222,6 +230,8 @@ export async function runReaderFlows(owner: Page, seeded: Seeded): Promise<Sweep
       // Mark unread from the list on hover (a pointer device only).
       if (width === 1440) {
         await becomes(b.id, 'reading');
+        // The list offers Mark unread once it shows the story read, not when the API does.
+        await listShows(b.id, false);
         await page.hover(`[data-blip-id="${b.id}"]`);
         await page.click(`[data-blip-id="${b.id}"] .read-row-act`);
         check(`${tag} Mark unread from the list`, await becomes(b.id, 'unread'));
