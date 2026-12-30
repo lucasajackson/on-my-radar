@@ -127,6 +127,14 @@ describe('isolated email parser', () => {
           recipient: 'reader@onmyradar.io',
           sender: 'alice@example.com',
           body: parsed.body,
+          email: {
+            subject: parsed.subject,
+            senderName: parsed.senderName,
+            sentAt: parsed.sentAt,
+            preview: parsed.text.replace(/\s+/g, ' ').trim().slice(0, 220),
+            hasHtml: Boolean(parsed.html),
+            attachmentCount: parsed.files.filter((file) => !file.inline).length,
+          },
           files: parsed.files.map((file) => ({
             filename: file.filename,
             contentType: file.contentType,

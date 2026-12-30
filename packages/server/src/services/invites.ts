@@ -38,7 +38,7 @@
 import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { INVITE, INVITE_KINDS, type InviteKind, type InvitePreviewDto } from '@onmyradar/contract';
-import { hashSecret, safeEqual, signFor } from '../auth/crypto.js';
+import { safeEqual, signFor } from '../auth/crypto.js';
 import { getDb, schema, type Db } from '../db/client.js';
 import { env } from '../env.js';
 import { ApiError, forbidden, tooManyRequests, type Actor } from '../http.js';
@@ -79,25 +79,13 @@ export function sealInviteToken(kind: InviteKind, inviteId: string, createdAt: D
   return `${encoded}.${signFor('invite', encoded)}`;
 }
 
-/**
- * Links signed before invitations had their own signature domain were signed
- * with the bare `hashSecret`. They are honoured until the last of them could
- * have expired — every such token carries an expiry at most `INVITE.ttlDays`
- * after it was sealed, and none was sealed after 2026-09-26 — so nobody's
- * emailed invitation dies with the deploy. Past this date the branch below can
- * accept nothing and should be deleted.
- */
-const LEGACY_INVITE_SIGNATURES_EXPIRE = Date.parse('2026-10-11T00:00:00Z');
-
 /** Null for anything that is not a currently-valid token, with no distinction drawn. */
 export function openInviteToken(token: string): { kind: InviteKind; id: string } | null {
   const dot = token.indexOf('.');
   if (dot <= 0) return null;
   const encoded = token.slice(0, dot);
   const signature = token.slice(dot + 1);
-  const current = safeEqual(signature, signFor('invite', encoded));
-  const legacy = !current && safeEqual(signature, hashSecret(encoded));
-  if (!current && !legacy) return null;
+  if (!safeEqual(signature, signFor('invite', encoded))) return null;
 
   let raw: unknown;
   try {
@@ -108,7 +96,6 @@ export function openInviteToken(token: string): { kind: InviteKind; id: string }
   const parsed = tokenBodySchema.safeParse(raw);
   if (!parsed.success) return null;
   const body = parsed.data;
-  if (legacy && !(body.e * 1000 <= LEGACY_INVITE_SIGNATURES_EXPIRE)) return null;
   if (body.e * 1000 <= Date.now()) return null;
   return { kind: body.k, id: body.i };
 }
