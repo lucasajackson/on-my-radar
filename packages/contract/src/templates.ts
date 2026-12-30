@@ -2,8 +2,8 @@
  * Radar templates.
  *
  * A template is what a radar *does* with its blips: the default is a
- * reverse-chronological stream, but a radar can also be a board, a microblog, a
- * reading queue or a decision log. This file is the single registry — the server
+ * reverse-chronological stream, but a radar can also be a board, a reading queue,
+ * a decision log or an architecture map. This file is the single registry — the server
  * validates against it and the SPA renders from it, so adding a template is one
  * declaration here plus (only if it needs a bespoke layout) one view component.
  *

@@ -10,7 +10,7 @@ It also speaks **MCP**, so you can point an AI agent at a radar and say _"read t
 
 - **Capture**: one always-focused box. `#hashtags` become tags, a bare URL becomes a link with a preview, a long body becomes an essay, dropped or pasted files become attachments.
 - **Triage**: every blip starts in _Inbox_; move it to _Active_, _Later_, _Done_ or _Dropped_. Filter by state, tag or full-text search.
-- **Radars and templates**: a stream, a Kanban board, a microblog, a reading list or a decision log. Smart radars are saved tag searches that gather from everywhere.
+- **Radars and templates**: a stream, a Kanban board, a reading list, a decision log or an architecture map. Smart radars are saved tag searches that gather from everywhere.
 - **Drop box**: one radar per account for things with no home yet.
 - **Sharing**: share a radar by email (viewer or editor) or publish it at an unguessable read-only URL.
 - **Dashboards**: tabs of radars you drag and resize.

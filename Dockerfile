@@ -29,11 +29,6 @@ COPY packages/phone/package.json packages/phone/
 # Same reason for the load test: a workspace importer the lockfile names must be on disk.
 COPY packages/loadtest/package.json packages/loadtest/
 COPY packages/email-worker/package.json packages/email-worker/
-# An enterprise-edition workspace manifest, when that directory exists. The glob's parent is
-# itself a wildcard, so it matches nothing (and copies nothing) in a community checkout, which
-# installs without it.
-COPY ee*/server/package.json /tmp/ee-manifest/
-RUN if [ -f /tmp/ee-manifest/package.json ]; then mkdir -p ee/server && mv /tmp/ee-manifest/package.json ee/server/; fi
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 
 # ---- build -----------------------------------------------------------------
