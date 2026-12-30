@@ -1,12 +1,13 @@
 import { sql } from 'drizzle-orm';
 /** Session issue / resolve / revoke, and the cookie that carries one. */
-import { and, desc, eq, gt, ne } from 'drizzle-orm';
+import { and, desc, eq, gt, lt, ne } from 'drizzle-orm';
 import type { Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { SESSION_TTL_DAYS, type SessionClient } from '@onmyradar/contract';
 import { getDb, schema } from '../db/client.js';
 import { env } from '../env.js';
 import { hashSecret, newSessionToken } from './crypto.js';
+import { staleBefore, staleUse } from './last-used.js';
 import type { UserRow } from './accounts.js';
 
 export const SESSION_COOKIE = 'omr_session';
@@ -126,11 +127,18 @@ export async function resolveSession(
   const ttlMs = SESSION_TTL_DAYS * 24 * 60 * 60 * 1000;
   const renew = mayRenew && row.session.expiresAt.getTime() - now.getTime() < ttlMs / 2;
 
-  void getDb()
-    .update(schema.sessions)
-    .set({ lastUsedAt: now, ...(renew ? { expiresAt: new Date(now.getTime() + ttlMs) } : {}) })
-    .where(eq(schema.sessions.id, row.session.id))
-    .catch(() => undefined);
+  // Recency is kept to the minute, like a bearer token's; a renewal always writes.
+  if (renew || staleUse(row.session.lastUsedAt, now))
+    void getDb()
+      .update(schema.sessions)
+      .set({ lastUsedAt: now, ...(renew ? { expiresAt: new Date(now.getTime() + ttlMs) } : {}) })
+      .where(
+        and(
+          eq(schema.sessions.id, row.session.id),
+          renew ? undefined : lt(schema.sessions.lastUsedAt, staleBefore(now)),
+        ),
+      )
+      .catch(() => undefined);
 
   return {
     sessionId: row.session.id,

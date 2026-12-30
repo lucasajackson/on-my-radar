@@ -6,6 +6,7 @@ import { runMigrations } from '../db/migrate.js';
 import { must } from '../errors.js';
 import { resolveBearerToken } from './bearer.js';
 import { hashSecret, newApiToken } from './crypto.js';
+import { createSession, resolveSession } from './session.js';
 
 const hasDatabase = Boolean(process.env['DATABASE_URL']);
 process.env['SESSION_SECRET'] ??= 'test-only-session-secret-not-used-anywhere-else';
@@ -69,5 +70,61 @@ describe.skipIf(!hasDatabase)('last_used_at on bearer requests', () => {
     await resolveBearerToken(token);
     await settle();
     expect(must(await lastUsed()).getTime()).toBeGreaterThan(old.getTime() + 100_000);
+  });
+});
+
+describe.skipIf(!hasDatabase)('last_used_at on session requests', () => {
+  let sessionId: string;
+  let token: string;
+  beforeAll(async () => {
+    await runMigrations();
+    const user = must(
+      (
+        await getDb()
+          .insert(schema.users)
+          .values({ email: `lastused-session-${randomUUID()}@example.test`, state: 'active' })
+          .returning()
+      )[0],
+    );
+    ({ id: sessionId, token } = await createSession(user));
+  }, 30_000);
+
+  const read = async () =>
+    must(
+      (
+        await getDb()
+          .select({ at: schema.sessions.lastUsedAt, expiresAt: schema.sessions.expiresAt })
+          .from(schema.sessions)
+          .where(eq(schema.sessions.id, sessionId))
+      )[0],
+    );
+  const settle = () => new Promise((r) => setTimeout(r, 150));
+  const setRow = (values: { lastUsedAt?: Date; expiresAt?: Date }) =>
+    getDb().update(schema.sessions).set(values).where(eq(schema.sessions.id, sessionId));
+
+  it('writes once a minute, not on every request', async () => {
+    const recent = new Date(Date.now() - 10_000);
+    await setRow({ lastUsedAt: recent });
+    for (let i = 0; i < 5; i++) expect(await resolveSession(token)).not.toBeNull();
+    await settle();
+    expect((await read()).at.getTime()).toBe(recent.getTime());
+
+    const old = new Date(Date.now() - 120_000);
+    await setRow({ lastUsedAt: old });
+    await resolveSession(token);
+    await settle();
+    expect((await read()).at.getTime()).toBeGreaterThan(old.getTime() + 100_000);
+  });
+
+  it('still renews a session past its halfway mark, even inside the minute', async () => {
+    const recent = new Date(Date.now() - 10_000);
+    const soon = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    await setRow({ lastUsedAt: recent, expiresAt: soon });
+    const resolved = must(await resolveSession(token));
+    expect(resolved.renewed).toBe(true);
+    await settle();
+    expect((await read()).expiresAt.getTime()).toBeGreaterThan(
+      soon.getTime() + 24 * 60 * 60 * 1000,
+    );
   });
 });
