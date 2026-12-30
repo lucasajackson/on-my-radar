@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_FEED_BYTES, legacyIdentityText, parseFeed, parseFeedWithin } from './rss-parser.js';
+import {
+  decodeFeed,
+  MAX_FEED_BYTES,
+  legacyIdentityText,
+  parseFeed,
+  parseFeedWithin,
+} from './rss-parser.js';
 
 describe('bounded RSS/Atom parsing', () => {
   it('decodes named and numeric HTML entities once without changing fallback dedupe identities', () => {
@@ -53,6 +59,48 @@ describe('bounded RSS/Atom parsing', () => {
     ).toThrow(/nesting/);
     expect(() => parseFeed(' '.repeat(MAX_FEED_BYTES + 1), 'https://x.test')).toThrow(/2 MiB/);
     expect(() => parseFeed('<html/>', 'https://x.test')).toThrow(/RSS/);
+  });
+  it('reads an item that carries a whole HTML page, doctype and all, as text', () => {
+    const feed = parseFeed(
+      '<rss><channel><item><guid>page</guid><title>Page</title><description><![CDATA[<!DOCTYPE html><html><body><p>Whole page</p></body></html>]]></description></item>' +
+        '<item><guid>escaped</guid><title>Escaped</title><description>&lt;!DOCTYPE html&gt;&lt;!ENTITY note&gt; text</description></item></channel></rss>',
+      'https://x.test',
+    );
+    expect(feed.entries.map((e) => e.body)).toEqual(['Whole page', 'text']);
+  });
+});
+
+describe('the encoding a feed is read in', () => {
+  const latin1 = (text: string) => Buffer.from(text, 'latin1');
+  it('follows the charset of the Content-Type', () => {
+    const bytes = latin1('<rss><channel><item><title>Café à Paris</title></item></channel></rss>');
+    expect(decodeFeed(bytes, 'application/rss+xml; charset=ISO-8859-1')).toContain('Café à Paris');
+    // windows-1252 puts curly quotes where ISO-8859-1 has control codes.
+    expect(
+      decodeFeed(Buffer.from([0x93, 0x68, 0x69, 0x94]), 'text/xml; charset="windows-1252"'),
+    ).toBe('“hi”');
+  });
+  it('follows the XML declaration when the header names no charset', () => {
+    const xml = decodeFeed(
+      latin1(
+        '<?xml version="1.0" encoding="ISO-8859-1"?><rss><channel><item><title>Naïve</title></item></channel></rss>',
+      ),
+      'application/rss+xml',
+    );
+    expect(must(parseFeed(xml, 'https://x.test').entries[0]).title).toBe('Naïve');
+  });
+  it('lets a byte-order mark and then the header outrank the declaration, and defaults to UTF-8', () => {
+    const declaredLatin1 = '<?xml version="1.0" encoding="ISO-8859-1"?><rss>é</rss>';
+    expect(decodeFeed(Buffer.from(declaredLatin1, 'utf8'), 'text/xml; charset=utf-8')).toBe(
+      declaredLatin1,
+    );
+    expect(
+      decodeFeed(Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(declaredLatin1)])),
+    ).toBe(declaredLatin1);
+    expect(decodeFeed(Buffer.from('<rss>é</rss>'))).toBe('<rss>é</rss>');
+    expect(decodeFeed(Buffer.from('<rss>é</rss>'), 'text/xml; charset=no-such-thing')).toBe(
+      '<rss>é</rss>',
+    );
   });
 });
 

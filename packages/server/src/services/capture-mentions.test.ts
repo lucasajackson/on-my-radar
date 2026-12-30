@@ -125,11 +125,8 @@ describe.skipIf(!hasDatabase)('capture from somebody else’s words (real postgr
       url: `https://feed.test/${randomUUID()}`,
       lookback: 'forever',
     });
-    transport.mockResolvedValue({
-      status: 200,
-      headers: {},
-      body: `<rss><channel><title>Feed</title><item><guid>one</guid><title>Post</title><description>thanks @${handle}</description></item></channel></rss>`,
-    });
+    const body = `<rss><channel><title>Feed</title><item><guid>one</guid><title>Post</title><description>thanks @${handle}</description></item></channel></rss>`;
+    transport.mockResolvedValue({ status: 200, headers: {}, body, bytes: Buffer.from(body) });
     await pollFeed(feed.id);
     const captured = await getDb()
       .select({ id: schema.blips.id, body: schema.blips.body })

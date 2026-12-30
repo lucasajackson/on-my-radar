@@ -260,7 +260,7 @@ describe('one Web Push provider attempt', () => {
       expect(options.httpsOnly).toBe(true);
       expect(options.method).toBe('POST');
       received.push({ headers: options.headers ?? {}, body: options.body ?? Buffer.alloc(0) });
-      return { status, headers: {}, body: '' };
+      return { status, headers: {}, body: '', bytes: Buffer.alloc(0) };
     });
   });
   afterAll(() => {

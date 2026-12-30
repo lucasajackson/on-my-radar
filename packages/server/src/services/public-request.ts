@@ -296,11 +296,15 @@ function pinnedLookup(addresses: VettedAddress[]): LookupFunction {
   };
 }
 
-/** What one hop answered, with the body read only when it is worth reading. */
-interface Hop {
+/**
+ * What one hop answered, with the body read only when it is worth reading:
+ * `bytes` as they arrived, `body` the same bytes read as UTF-8.
+ */
+export interface Hop {
   status: number;
   headers: IncomingHttpHeaders;
   body: string;
+  bytes: Buffer;
 }
 
 /**
@@ -334,7 +338,7 @@ function requestOnce(
         const status = res.statusCode ?? 0;
         if (!options.wantsBody?.(status, res.headers)) {
           res.destroy();
-          resolve({ status, headers: res.headers, body: '' });
+          resolve({ status, headers: res.headers, body: '', bytes: Buffer.alloc(0) });
           return;
         }
         const chunks: Buffer[] = [];
@@ -348,12 +352,15 @@ function requestOnce(
           // memory. Destroying mid-body is a complete answer, not an error.
           if (total >= (options.maxBytes ?? 512 * 1024)) res.destroy();
         });
-        const finish = () =>
+        const finish = () => {
+          const bytes = Buffer.concat(chunks);
           resolve({
             status,
             headers: res.headers,
-            body: new TextDecoder('utf-8', { fatal: false }).decode(Buffer.concat(chunks)),
+            body: new TextDecoder('utf-8', { fatal: false }).decode(bytes),
+            bytes,
           });
+        };
         res.on('end', finish);
         res.on('close', finish);
         res.on('error', finish);

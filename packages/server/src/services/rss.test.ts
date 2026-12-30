@@ -38,7 +38,7 @@ function xml(items: Array<{ id: string; date?: string }>) {
   return `<rss><channel><title>Test feed</title>${items.map((i) => `<item><guid>${i.id}</guid><title>Article ${i.id}</title><description>Read this</description>${i.date ? `<pubDate>${i.date}</pubDate>` : ''}</item>`).join('')}</channel></rss>`;
 }
 function response(body: string) {
-  return { status: 200, headers: { etag: 'version-one' }, body };
+  return { status: 200, headers: { etag: 'version-one' }, body, bytes: Buffer.from(body) };
 }
 process.env['SESSION_SECRET'] ??= 'rss-test-secret-not-used-in-production';
 
@@ -247,6 +247,51 @@ describe.skipIf(!process.env['DATABASE_URL'])('feed capture (real PostgreSQL)', 
     expect(must(complete).etag).toBe('version-one');
     expect(must(must(transport.mock.calls.at(-1))[1]).headers?.['if-none-match']).toBeUndefined();
   }
+  it('imports an undated entry that appears after the first read, but not the undated history', async () => {
+    const feed = await createFeed(actor, radarId, {
+      url: 'https://feed.test/undated',
+      lookback: 'week',
+    });
+    transport.mockResolvedValue(response(xml([{ id: 'history' }])));
+    await pollFeed(feed.id);
+    expect(await countBlips()).toBe(0);
+    transport.mockResolvedValue(response(xml([{ id: 'fresh' }, { id: 'history' }])));
+    await pollFeed(feed.id);
+    await pollFeed(feed.id);
+    const titles = await getDb()
+      .select({ title: schema.blips.title })
+      .from(schema.blips)
+      .where(eq(schema.blips.radarId, radarId));
+    expect(titles.map((t) => t.title)).toEqual(['Article fresh']);
+    expect(must((await listFeeds(actor, radarId))[0]).itemCount).toBe(1);
+    // Widening to the whole history takes in what the first read set aside.
+    await updateFeed(actor, radarId, feed.id, { lookback: 'forever' });
+    await pollFeed(feed.id);
+    expect(await countBlips()).toBe(2);
+  });
+  it('reads a feed in the encoding it declares', async () => {
+    const feed = await createFeed(actor, radarId, {
+      url: 'https://feed.test/latin1',
+      lookback: 'forever',
+    });
+    const bytes = Buffer.from(
+      '<?xml version="1.0" encoding="ISO-8859-1"?><rss><channel><item><guid>1</guid><title>Café crème</title></item></channel></rss>',
+      'latin1',
+    );
+    // `body` is what the transport gives every caller: the bytes read as UTF-8.
+    transport.mockResolvedValue({
+      status: 200,
+      headers: { 'content-type': 'application/rss+xml' },
+      body: new TextDecoder().decode(bytes),
+      bytes,
+    });
+    await pollFeed(feed.id);
+    const [blip] = await getDb()
+      .select({ title: schema.blips.title })
+      .from(schema.blips)
+      .where(eq(schema.blips.radarId, radarId));
+    expect(must(blip).title).toBe('Café crème');
+  });
   it('stops starting captures after 20 s of work and leaves the rest as a continuation', async () => {
     const feed = await createFeed(actor, radarId, {
       url: 'https://feed.test/slow',
@@ -436,7 +481,11 @@ describe.skipIf(!process.env['DATABASE_URL'])('feed capture (real PostgreSQL)', 
     let answer: (status: number) => void = () => undefined;
     transport.mockImplementationOnce(
       () =>
-        new Promise((resolve) => (answer = (status) => resolve({ status, headers: {}, body: '' }))),
+        new Promise(
+          (resolve) =>
+            (answer = (status) =>
+              resolve({ status, headers: {}, body: '', bytes: Buffer.alloc(0) })),
+        ),
     );
     const read = async () =>
       must(
@@ -466,7 +515,7 @@ describe.skipIf(!process.env['DATABASE_URL'])('feed capture (real PostgreSQL)', 
     expect(row.lastError).toMatch(/HTTP 500/);
 
     // Each further failure waits twice as long.
-    transport.mockResolvedValueOnce({ status: 500, headers: {}, body: '' });
+    transport.mockResolvedValueOnce({ status: 500, headers: {}, body: '', bytes: Buffer.alloc(0) });
     await pollFeed(feed.id);
     row = await read();
     expect(row.failures).toBe(2);
@@ -557,7 +606,7 @@ describe.skipIf(!process.env['DATABASE_URL'])('feed capture (real PostgreSQL)', 
     });
     transport.mockResolvedValueOnce(response(xml([{ id: 'one' }])));
     await pollFeed(feed.id);
-    transport.mockResolvedValueOnce({ status: 304, headers: {}, body: '' });
+    transport.mockResolvedValueOnce({ status: 304, headers: {}, body: '', bytes: Buffer.alloc(0) });
     await pollFeed(feed.id);
     expect(must(must(transport.mock.calls[1])[1]?.headers)['if-none-match']).toBe('version-one');
     expect(await countBlips()).toBe(1);
@@ -573,6 +622,7 @@ describe.skipIf(!process.env['DATABASE_URL'])('feed capture (real PostgreSQL)', 
         status: 302,
         headers: { location: 'http://127.0.0.1/private' },
         body: '',
+        bytes: Buffer.alloc(0),
       })
       .mockImplementationOnce(async (url, options) =>
         (await vi.importActual<typeof PublicRequestModule>('./public-request.js')).publicRequest(

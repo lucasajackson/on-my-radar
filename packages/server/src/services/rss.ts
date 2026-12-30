@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import {
   createFeedSchema,
@@ -21,7 +22,7 @@ import {
   unsafeUrlMessage,
   vetPublicUrl,
 } from './public-request.js';
-import { MAX_FEED_BYTES, parseFeedWithin } from './rss-parser.js';
+import { decodeFeed, MAX_FEED_BYTES, parseFeedWithin } from './rss-parser.js';
 import { must } from '../errors.js';
 
 type FeedRow = typeof schema.radarFeeds.$inferSelect;
@@ -266,12 +267,13 @@ async function fetchFeed(feed: FeedRow) {
       throw new Error(`Feed returned HTTP ${response.status}`);
     if (response.headers['content-encoding'] && response.headers['content-encoding'] !== 'identity')
       throw new Error('Feed must support an uncompressed response');
-    if (Buffer.byteLength(response.body) > MAX_FEED_BYTES)
-      throw new Error('Feed exceeds the 2 MiB limit');
+    if (response.bytes.byteLength > MAX_FEED_BYTES) throw new Error('Feed exceeds the 2 MiB limit');
     return { ...response, url: url.toString() };
   }
   throw new Error('Feed exceeded three redirects');
 }
+/** How an entry the feed saw but did not import is recorded beside the imported ones. */
+const setAside = (hash: string) => createHash('sha256').update(`set aside\n${hash}`).digest('hex');
 class DuplicateEntry extends Error {}
 class SourceChanged extends Error {}
 
@@ -328,27 +330,47 @@ export async function pollFeed(feedId: string, signal?: AbortSignal): Promise<vo
         );
       return;
     }
-    const parsed = await parseFeedWithin(response.body, response.url);
-    // Missing dates cannot demonstrate membership of a requested finite history window.
-    const candidates = parsed.entries.filter(
-      (e) => !feed.importAfter || (e.publishedAt && e.publishedAt >= feed.importAfter),
+    const parsed = await parseFeedWithin(
+      decodeFeed(response.bytes, response.headers['content-type']),
+      response.url,
     );
-    const known = new Set<string>();
+    // Everything this feed has recorded for these entries: imported, or set aside.
+    const recorded = new Set<string>();
+    const hashes = [...new Set(parsed.entries.flatMap((e) => [e.hash, setAside(e.hash)]))];
     // Bound SQL parameter count independently from the XML/entry limits.
-    for (let offset = 0; offset < candidates.length; offset += 500) {
-      const hashes = candidates.slice(offset, offset + 500).map((e) => e.hash);
-      if (hashes.length)
-        for (const row of await getDb()
-          .select({ hash: schema.feedItems.itemHash })
-          .from(schema.feedItems)
-          .where(
-            and(eq(schema.feedItems.feedId, feed.id), inArray(schema.feedItems.itemHash, hashes)),
-          ))
-          known.add(row.hash);
+    for (let offset = 0; offset < hashes.length; offset += 500) {
+      const batch = hashes.slice(offset, offset + 500);
+      for (const row of await getDb()
+        .select({ hash: schema.feedItems.itemHash })
+        .from(schema.feedItems)
+        .where(
+          and(eq(schema.feedItems.feedId, feed.id), inArray(schema.feedItems.itemHash, batch)),
+        ))
+        recorded.add(row.hash);
     }
-    const pending = [
-      ...new Map(candidates.filter((e) => !known.has(e.hash)).map((e) => [e.hash, e])).values(),
-    ];
+    // An undated entry cannot show that it falls inside a finite history window.
+    // The feed's first successful read sets aside every undated entry it finds,
+    // as the history it is; one that first appears in a later read was published
+    // since, and is imported like any new entry.
+    const firstRead = !feed.lastSuccessAt;
+    const setAsideNow = new Set<string>();
+    const candidates = parsed.entries.filter((e) => {
+      if (recorded.has(e.hash)) return false;
+      if (!feed.importAfter) return true;
+      if (e.publishedAt) return e.publishedAt >= feed.importAfter;
+      if (recorded.has(setAside(e.hash))) return false;
+      if (firstRead) setAsideNow.add(setAside(e.hash));
+      return !firstRead;
+    });
+    const asides = [...setAsideNow];
+    for (let offset = 0; offset < asides.length; offset += 500)
+      await getDb()
+        .insert(schema.feedItems)
+        .values(
+          asides.slice(offset, offset + 500).map((itemHash) => ({ feedId: feed.id, itemHash })),
+        )
+        .onConflictDoNothing();
+    const pending = [...new Map(candidates.map((e) => [e.hash, e])).values()];
     let attempted = 0;
     const started = Date.now();
     for (const entry of pending) {
