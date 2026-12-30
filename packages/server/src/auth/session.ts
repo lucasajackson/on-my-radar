@@ -88,6 +88,8 @@ export interface ResolvedSession {
   sessionId: string;
   user: UserRow;
   client: SessionClient;
+  /** Its expiry was just pushed out; a browser is then handed the cookie again. */
+  renewed: boolean;
 }
 
 /** Returns null for an unknown, expired, or orphaned token. */
@@ -110,16 +112,15 @@ export async function resolveSession(token: string): Promise<ResolvedSession | n
 
   // Best-effort recency for the sessions list; never block the request on it.
   //
-  // A bearer client also renews here, on a sliding window: past the halfway
-  // mark the expiry is pushed out again. A browser can be handed a fresh cookie
-  // on any response and a native client cannot, so without this an app in daily
-  // use would still sign somebody out on the thirtieth day for no reason they
-  // could see. An abandoned client still expires on schedule, because nothing
-  // renews a session that stops authenticating.
+  // Every session renews here, on a sliding window: past the halfway mark the
+  // expiry is pushed out again, and a browser is handed the cookie again with
+  // it (`attachActor`). Without this a person in daily use would be signed out
+  // on the thirtieth day for no reason they could see. An abandoned session
+  // still expires on schedule, because nothing renews a session that stops
+  // authenticating.
   const now = new Date();
   const ttlMs = SESSION_TTL_DAYS * 24 * 60 * 60 * 1000;
-  const renew =
-    row.session.client !== 'web' && row.session.expiresAt.getTime() - now.getTime() < ttlMs / 2;
+  const renew = row.session.expiresAt.getTime() - now.getTime() < ttlMs / 2;
 
   void getDb()
     .update(schema.sessions)
@@ -131,6 +132,7 @@ export async function resolveSession(token: string): Promise<ResolvedSession | n
     sessionId: row.session.id,
     user: row.user,
     client: row.session.client as SessionClient,
+    renewed: renew,
   };
 }
 
