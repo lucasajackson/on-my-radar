@@ -407,6 +407,8 @@ export interface BlipRevisionDto {
   priorTitle: string | null;
   /** The body before the change; only when the body changed. */
   priorBody: string | null;
+  /** The blip's own marking when it is a client's request: the prior words are a client's too. */
+  external?: ExternalMarking;
 }
 
 export interface BlipDto {

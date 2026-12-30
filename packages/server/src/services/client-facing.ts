@@ -148,10 +148,11 @@ export function fenceClientField(text: string): string {
  * The fields of a marked object that can hold a client's words: a request's
  * title and body, a reply's body and the author line built from the
  * requester's name, a notification's sentence and excerpt (which quote the
- * request's title and the client's reply).
+ * request's title and the client's reply), and the title and body a revision
+ * of the request replaced.
  */
-const BLOCK_FIELDS = new Set(['body', 'excerpt']);
-const LINE_FIELDS = new Set(['title', 'summary', 'author']);
+const BLOCK_FIELDS = new Set(['body', 'excerpt', 'priorBody']);
+const LINE_FIELDS = new Set(['title', 'summary', 'author', 'priorTitle']);
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (value === null || typeof value !== 'object') return false;

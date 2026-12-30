@@ -528,6 +528,42 @@ describe.skipIf(!hasDatabase)('the Agent Repo v2 (real postgres)', () => {
 
   /* ---------------------------- write as an agent -------------------------- */
 
+  describe('sessions on a shared agent', () => {
+    it('shows who ran a session, and where, only to the owner and the person who ran it', async () => {
+      const agent = await createRepoAgent(owner, { name: `Runners ${rnd()}` });
+      const ada = await makeUser('ar-runner-a');
+      const bea = await makeUser('ar-runner-b');
+      await shareWith(owner, agent.id, ada, 'use');
+      await shareWith(owner, agent.id, bea, 'use');
+      await load(await patActor(ada, TOKEN_SCOPES, undefined, 'ada laptop'), agent.id, {
+        workspace: '/home/ada/project',
+      });
+      await load(await patActor(bea, TOKEN_SCOPES, undefined, 'bea laptop'), agent.id, {
+        workspace: '/home/bea/project',
+      });
+      const detail = (s: {
+        workspace: string | null;
+        clientLabel: string | null;
+        cosigner: { id: string } | null;
+      }) => [s.cosigner?.id ?? null, s.workspace, s.clientLabel];
+      const inventory = async (viewer: Actor) =>
+        (await observeSessions(viewer, agent.id)).sessions.map(detail);
+      const activity = async (viewer: Actor) =>
+        (
+          await agentActivity(viewer, agent.id, activitySchema.parse({ kind: 'sessions' }))
+        ).items.map(detail);
+      const adaOwn = [ada.user.id, '/home/ada/project', 'ada laptop'];
+      const beaOwn = [bea.user.id, '/home/bea/project', 'bea laptop'];
+      const hidden = [null, null, null];
+      for (const read of [inventory, activity]) {
+        // The owner sees every runner; each recipient sees their own, and only that.
+        expect(await read(owner)).toEqual([beaOwn, adaOwn]);
+        expect(await read(ada)).toEqual([hidden, adaOwn]);
+        expect(await read(bea)).toEqual([beaOwn, hidden]);
+      }
+    });
+  });
+
   describe('writing under an agent’s name', () => {
     it('binds identity by session, records the cosigner, and refuses a borrowed session', async () => {
       const recipient = await makeUser('ar-cosigner');
