@@ -64,6 +64,12 @@ export interface Actor {
   /** Set only when the browser's session cookie authenticated this request (not a bearer session). */
   viaCookie?: true;
   /**
+   * Set only by `delegateAdmin`: an extension's own admin credential runs the admin API for this
+   * person, who need not be an admin. `requireAdmin` accepts it; nothing else reads it, so it
+   * opens no other door and `user.isAdmin` stays what the database says.
+   */
+  adminDelegated?: true;
+  /**
    * Set only for a first-party app's session token (a sign-in with client `ios` or `android`) sent as a
    * bearer. Not a PAT, an OAuth grant, a `cli` session or anything on /mcp. See `isHumanSession`.
    */
@@ -436,6 +442,24 @@ export function requireUser(c: Ctx): Actor {
 
 export function requireAdmin(c: Ctx): Actor {
   const actor = requireUser(c);
-  if (!actor.user.isAdmin) throw forbidden('Admins only');
+  if (!actsAsAdmin(actor)) throw forbidden('Admins only');
+  return actor;
+}
+
+/** Whether this actor may use the admin API: an admin, or a person an extension delegated it to. */
+export function actsAsAdmin(actor: Actor): boolean {
+  return actor.user.isAdmin || actor.adminDelegated === true;
+}
+
+/**
+ * For an extension route that has verified its own admin credential: the rest of this request
+ * runs the core's admin API (`requireAdmin`) as `person`, recorded under their name. Only the
+ * admin API: the person's own account is unchanged, and so is everything else they may do.
+ * A person whose account is not active is refused, as `requireActor` would.
+ */
+export function delegateAdmin(c: Pick<Ctx, 'set'>, person: UserRow): Actor {
+  if (person.state !== 'active') throw forbidden('Only an active account can act as an admin.');
+  const actor: Actor = { user: person, kind: 'user', adminDelegated: true };
+  c.set('actor', actor);
   return actor;
 }

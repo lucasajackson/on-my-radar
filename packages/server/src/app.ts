@@ -413,12 +413,13 @@ function overlaps(path: string, prefix: string): boolean {
 /**
  * Routes and sign-in methods extensions registered (`extensions/registry.ts`). Mounted last,
  * so a core handler always runs first, and refused at boot when they overlap a core route at
- * all: an extension adds paths, it never takes one over.
+ * all, or a route another extension mounted: an extension adds paths, it never takes one over.
  */
 function mountExtensions(app: Hono<AppEnv>) {
   const core = app.routes
     .map((r) => r.path)
     .filter((path) => !path.startsWith('/*') && path !== '*');
+  const mounted: Array<{ extension: string; prefix: string }> = [];
   const mount = (extension: string, prefixes: string[], routes: Hono<AppEnv>, root: boolean) => {
     for (const prefix of prefixes) {
       const clash =
@@ -427,8 +428,18 @@ function mountExtensions(app: Hono<AppEnv>) {
         throw new ExtensionError(
           `Extension "${extension}" cannot mount ${prefix}: the core owns ${clash}`,
         );
+      const other = mounted.find(
+        (m) => m.extension !== extension && overlaps(`${m.prefix}/*`, prefix),
+      );
+      if (other)
+        throw new ExtensionError(
+          `Extension "${extension}" cannot mount ${prefix}: extension "${other.extension}" mounts ${other.prefix}`,
+        );
     }
-    for (const prefix of prefixes) app.route(prefix, routes);
+    for (const prefix of prefixes) {
+      app.route(prefix, routes);
+      mounted.push({ extension, prefix });
+    }
   };
   for (const { extension, value } of slots('routes'))
     for (const route of value)

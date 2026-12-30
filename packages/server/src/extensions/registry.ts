@@ -6,10 +6,18 @@
  * points pass none, and with nothing registered every seam below is the core exactly as it
  * was: no route, tool, setting, field or lane is added and no hook is called.
  *
- * **An extension may add and may refuse; it never widens access.** That is held by shape, not
- * by trust: an extension cannot replace a core route, tool, template, setting or export table (`install.ts` and the seams refuse each with a named error at boot); its hooks
- * run only after the core has already allowed something and can only turn that into a
- * refusal; and no extension code runs inside `decide()` in `services/access.ts`.
+ * **What the seam holds, and what it does not.** An extension is code the build trusts: it runs
+ * in this process, with the database, and an extension router is a plain Hono router that can
+ * read and set anything on the request. So the seam is not a sandbox. What it holds is shape:
+ * an extension cannot replace a core route, tool, template, setting or export table, nor mount
+ * a route another extension mounts (`install.ts`, `createApp` and `buildMcpServer` refuse each
+ * with a named error at boot); its hooks run only after the core has already allowed something
+ * and can only turn that into a refusal; no extension code runs inside `decide()` in
+ * `services/access.ts`; a cookie-borne write to a route it mounts at the root is refused from
+ * another site, as on `/api` (`csrf.ts`); its MCP tools run inside the core's tool boundary;
+ * and the one way it may widen access, running the admin API for a person on its own admin
+ * credential, is named (`delegateAdmin` in `http.ts`) rather than done by building an actor.
+ * What an extension may import is `@onmyradar/server/extension` (`extension-api.ts`).
  *
  * State lives here and validation in `install.ts`, so the service modules that read the
  * registry (accounts, the auth middleware) never import the modules validation needs.
@@ -43,8 +51,17 @@ export interface ExtensionRoute {
   coverage: { tool: string; reason?: never } | { reason: string; tool?: never };
 }
 
-/** An MCP tool, registered on every connection through the core's one path and error boundary. */
-export interface ExtensionTool {
+/**
+ * An MCP tool, registered on every connection inside the core's tool boundary (`guard` in
+ * `mcp/result.ts`): its call is counted in the tool metrics, a refusal (`ApiError`, a schema
+ * error) comes back as the tool's error result, a busy database as the sentence to wait, and
+ * anything else as a logged fault with an error id.
+ *
+ * Give it `run`, which returns the payload: the core sends it as JSON and fences a client's words
+ * in it as every core tool's result is fenced. `handler`, which builds its own result, still
+ * works inside the same boundary, but fencing that result is then the extension's own job.
+ */
+export type ExtensionTool = {
   name: string;
   config: {
     title?: string;
@@ -52,8 +69,13 @@ export interface ExtensionTool {
     inputSchema: z.ZodRawShape;
     annotations?: ToolAnnotations;
   };
-  handler: (actor: Actor, args: Record<string, unknown>) => Promise<CallToolResult>;
-}
+} & (
+  | { run: (actor: Actor, args: Record<string, unknown>) => Promise<unknown>; handler?: never }
+  | {
+      handler: (actor: Actor, args: Record<string, unknown>) => Promise<CallToolResult>;
+      run?: never;
+    }
+);
 
 /**
  * A sign-in method: its router is mounted at `/api/auth/<id>` and the login screen offers

@@ -2699,18 +2699,21 @@ export function buildMcpServer(principal: Actor): McpServer {
 }
 
 /**
- * Tools extensions registered (`extensions/registry.ts`), last, through the same error
- * boundary as every core tool and with the same actor, so they meet the same service-layer
- * guards. The SDK refuses a name that is already registered; that is named here, and
- * `startServer` builds one server at boot so a clash stops the boot rather than a connection.
+ * Tools extensions registered (`extensions/registry.ts`), last, with the same actor and inside
+ * the same tool boundary as every core tool: counted, refused as a tool error, and with a `run`
+ * tool's payload fenced like any core result. The SDK refuses a name that is already
+ * registered; that is named here, and `startServer` builds one server at boot so a clash stops
+ * the boot rather than a connection.
  */
 function registerExtensionTools(server: McpServer, actor: Actor): void {
   for (const { extension, value } of slots('tools'))
     for (const tool of value) {
+      const { run, handler } = tool;
+      const call = run
+        ? (args: Record<string, unknown>) => guard(tool.name, () => run(actor, args))
+        : (args: Record<string, unknown>) => guardResult(tool.name, () => handler(actor, args));
       try {
-        server.registerTool(tool.name, tool.config, (args: Record<string, unknown>) =>
-          boundary(tool.name, () => tool.handler(actor, args)),
-        );
+        server.registerTool(tool.name, tool.config, call);
       } catch (err) {
         throw new ExtensionError(
           `Extension "${extension}" cannot register tool "${tool.name}": ${(err as Error).message}`,

@@ -28,16 +28,31 @@
  */
 import type { MiddlewareHandler } from 'hono';
 import { env } from './env.js';
+import { slots } from './extensions/registry.js';
 import { ApiError, type AppEnv } from './http.js';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /**
- * Where a cookie-borne write is checked: `/api`, the OAuth consent, and `/mcp`, which takes the
- * session cookie as well as bearer tokens.
+ * Where a cookie-borne write is checked: `/api`, the OAuth consent, `/mcp` (which takes the
+ * session cookie as well as bearer tokens), and every route an extension mounts at the root
+ * (`ExtensionRoute.root`), which a browser reaches with the same cookie.
  */
 function guarded(path: string): boolean {
-  return path.startsWith('/api/') || path === '/oauth/authorize/decision' || path === '/mcp';
+  return (
+    path.startsWith('/api/') ||
+    path === '/oauth/authorize/decision' ||
+    path === '/mcp' ||
+    underExtensionRoot(path)
+  );
+}
+
+function underExtensionRoot(path: string): boolean {
+  return slots('routes').some(({ value }) =>
+    value.some(
+      (route) => route.root === true && (path === route.path || path.startsWith(`${route.path}/`)),
+    ),
+  );
 }
 
 function ownOrigins(): Set<string> {
