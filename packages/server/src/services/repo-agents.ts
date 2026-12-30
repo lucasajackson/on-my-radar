@@ -3002,6 +3002,9 @@ export async function agentActivity(
   const verdicts = await harnessVerdicts(
     page.map((r) => ({ sessionId: r.ref, harness: r.harness })),
   );
+  // On a shared agent, the runner of another person's session, and the machine and workspace of
+  // anything else they did, are the owner's and that person's to see.
+  const theirs = (r: (typeof page)[number]) => !access.owner && r.cosigner !== actor.user.id;
   const items: ActivityItemDto[] = page.map((r, n) => {
     const brief =
       r.kind === 'brief'
@@ -3035,11 +3038,14 @@ export async function agentActivity(
       ...(verdicts[n] as HarnessVerdict),
       kind: r.kind,
       at: new Date(r.at).toISOString(),
-      cosigner: r.cosigner ? { id: r.cosigner, name: people.get(r.cosigner) ?? null } : null,
+      cosigner:
+        r.cosigner && !(r.kind === 'session' && theirs(r))
+          ? { id: r.cosigner, name: people.get(r.cosigner) ?? null }
+          : null,
       byAgent: r.by_agent,
       harness: r.harness,
-      clientLabel: r.client_label,
-      workspace: r.workspace,
+      clientLabel: theirs(r) ? null : r.client_label,
+      workspace: theirs(r) ? null : r.workspace,
       summary,
       version: r.version,
       note: r.kind === 'prompt' || (brief && brief.op !== 'rename') ? r.note || null : null,

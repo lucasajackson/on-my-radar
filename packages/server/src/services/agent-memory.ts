@@ -272,7 +272,7 @@ export async function observeSessions(
   actor: Actor,
   idOrSlug: string,
 ): Promise<AgentSessionInventoryDto> {
-  const { agent } = await requireRepoAgent(idOrSlug, actor, 'read');
+  const { agent, owner } = await requireRepoAgent(idOrSlug, actor, 'read');
   return getDb().transaction(
     async (tx) => {
       // Inventory is capped at 50. Its IDs alone cannot exclude an older session
@@ -285,7 +285,9 @@ export async function observeSessions(
         .from(schema.repoAgentSessions)
         .where(eq(schema.repoAgentSessions.agentId, agent.id));
       return {
-        sessions: await sessionInventory(tx, agent.id),
+        sessions: (await sessionInventory(tx, agent.id)).map((session) =>
+          owner || session.cosigner?.id === actor.user.id ? session : withoutRunner(session),
+        ),
         observation: {
           agentId: agent.id,
           startedThrough: new Date(must(cutoff).startedThrough).toISOString(),
@@ -336,6 +338,14 @@ export async function harnessVerdict(ref: {
   harness: string | null;
 }): Promise<HarnessVerdict> {
   return (await harnessVerdicts([ref]))[0] as HarnessVerdict;
+}
+
+/**
+ * Another person's session on an agent shared with the reader: when it ran and what it wrote, but
+ * not who ran it, on which machine, or in which workspace. Those are the owner's and that person's.
+ */
+function withoutRunner(session: AgentSessionDto): AgentSessionDto {
+  return { ...session, workspace: null, clientLabel: null, cosigner: null };
 }
 
 async function sessionInventory(

@@ -13,6 +13,7 @@ import {
 import { getDb, schema, type Db } from '../db/client.js';
 import { notFound, type Actor } from '../http.js';
 import { requireRadar } from './access.js';
+import { requestMarkings } from './client-facing.js';
 
 type Executor = Pick<Db, 'execute'>;
 
@@ -178,6 +179,9 @@ export async function revisionsIn(
     .sort((a, b) => b.revision - a.revision)
     .slice(0, limit);
   const holder = await holders(rows);
+  // A client's request keeps its marking on every revision, so what it replaced is fenced as
+  // the client's words wherever the blip itself is.
+  const external = (await requestMarkings([blipId])).get(blipId);
   return rows.map((r) => ({
     revision: r.revision,
     at: new Date(r.at).toISOString(),
@@ -185,5 +189,6 @@ export async function revisionsIn(
     changed: r.changed,
     priorTitle: r.prior_title,
     priorBody: r.prior_body,
+    ...(external ? { external } : {}),
   }));
 }
