@@ -175,6 +175,28 @@ describe.skipIf(!process.env['DATABASE_URL'])('link-preview images (real Postgre
     expect(transport).toHaveBeenCalledTimes(3);
   });
 
+  it('keeps only images within the shared decode limits: 8 megapixels, 8 bits, four channels', async () => {
+    const big = await sharp({
+      create: { width: 4000, height: 2100, channels: 3, background: '#3c3' },
+    })
+      .png()
+      .toBuffer();
+    const deep = await sharp({ create: { width: 64, height: 64, channels: 3, background: '#33c' } })
+      .toColourspace('rgb16')
+      .png()
+      .toBuffer();
+    expect((await sharp(deep).metadata()).depth).toBe('ushort');
+    host.set('https://img.example/big.png', { type: 'image/png', bytes: big });
+    host.set('https://img.example/deep.png', { type: 'image/png', bytes: deep });
+    host.set('https://img.example/ok.png', { type: 'image/png', bytes: png });
+    for (const source of ['big.png', 'deep.png']) {
+      const id = await linkedBlip(privateRadarId, `https://img.example/${source}`);
+      expect((await get(`/api/blips/${id}/preview-image`, ownerCookie)).status).toBe(404);
+    }
+    const id = await linkedBlip(privateRadarId, 'https://img.example/ok.png');
+    expect((await get(`/api/blips/${id}/preview-image`, ownerCookie)).status).toBe(200);
+  });
+
   it('fetches again when the preview names a different image', async () => {
     host.set('https://img.example/g.png', { type: 'image/png', bytes: png });
     host.set('https://img.example/h.png', { type: 'image/png', bytes: png });

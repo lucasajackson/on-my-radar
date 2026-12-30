@@ -7,14 +7,12 @@ import { refreshBearerActor } from '../auth/bearer.js';
 import { getReadableAttachment } from './attachment-access.js';
 import { readImageObject } from './storage.js';
 import { mediaType } from './content-types.js';
+import { IMAGE_DECODE_LIMITS } from './image-decode-limits.js';
 
 export const ATTACHMENT_IMAGE_LIMITS = {
+  ...IMAGE_DECODE_LIMITS,
   bytes: 4 * 1024 * 1024,
-  pixels: 8_000_000,
-  dimension: 8192,
   readMs: 10_000,
-  decodeSeconds: 5,
-  inFlight: 2,
 } as const;
 let inFlight = 0;
 const unsupported = () =>
@@ -103,7 +101,7 @@ export async function readAttachmentImage(actor: Actor, attachmentId: string) {
     const decoder = sharp(bytes, {
       failOn: 'warning',
       limitInputPixels: ATTACHMENT_IMAGE_LIMITS.pixels,
-      limitInputChannels: 4,
+      limitInputChannels: ATTACHMENT_IMAGE_LIMITS.channels,
     });
     try {
       const metadata = await decoder.metadata();
