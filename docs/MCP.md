@@ -187,10 +187,11 @@ included, in `list_radars`, `read_radar`, `search_blips`, `list_tags`, notificat
 ("was given read-only access to this radar"). A limited agent reaches no array, cannot list or
 arrange dashboards (it can run `preview_dashboard_query`, clamped), and cannot do an act that
 names no radar: `create_radar` (smart radars too), `create_blip` without a `radarId`,
-`create_array` and `create_agent` (importing too). In the Agent Repo it reaches only the agent it
-runs as: every other agent is a `404` to it in `list_agents`, `load_agent`, `agent_recall`,
-`agent_remember`, the briefs, `export_agent` and the REST twins, since another agent's memory and
-briefs often quote radars the limit withholds. Choosing the radars is the owner's act in a browser;
+`create_array` and `create_agent` (importing too). A connection bound to the agent (its token or
+grant was minted for it) reaches only that agent in the Agent Repo: every other agent is a `404`
+to it in `list_agents`, `load_agent`, `agent_recall`, `agent_remember`, the briefs, `export_agent`
+and the REST twins, since another agent's memory and briefs often quote radars the limit
+withholds. Choosing the radars is the owner's act in a browser;
 no tool carries it, so an agent cannot widen or lift its own limit. The limit is read on each
 request.
 
@@ -199,8 +200,9 @@ agent is bound to it: that is the hard guarantee. A person's own sign-in (agent-
 not bound to any agent, so `load_agent` of a limited agent narrows that whole connection, reads
 and writes alike, to the agent's radars for the life of that credential: the narrowing is
 recorded on the credential itself, so idle time never lifts it and neither does an admin ending
-the agent's sessions. It lifts only when the agent's owner sets it to all radars. No other agent can
-be loaded afterwards, and a session opened for one before the limit writes nothing, and an admin revoking the agent also disconnects every connection
+the agent's sessions. It lifts only when the agent's owner sets it to all radars. Loading a wider
+agent afterwards sheds nothing, and the person's other agents stay in reach (each still held to the
+limit). An admin revoking the agent also disconnects every connection
 that ran it, so none is ever left wider than it was; deleting an agent does the same, and a credential whose limiting agent is gone is refused rather than left unrestricted. A limited agent's sharing metadata names no array to such a connection. The agent's unread mentions on `load_agent`
 are held to its radars too. That sign-in is still the person's own: they can skip `load_agent` and read everything
 they can read, which is their access and not the agent's. For a hard limit, connect the agent

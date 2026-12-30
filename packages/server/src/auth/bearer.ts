@@ -90,6 +90,13 @@ export interface BearerActor {
    */
   radarFence?: readonly string[];
   /**
+   * The agent this connection's credential was minted for: a token or grant bound to an agent.
+   * Only such a connection, when its agent is limited to selected radars, is confined to the
+   * agents it runs as in the Agent Repo (`agentFenceOf` in `services/access.ts`). A person's own
+   * sign-in that loaded a limited agent carries that agent's radar limit, not this.
+   */
+  credentialAgent?: string;
+  /**
    * The stable identity of the connection, as opposed to the credential row.
    * A PAT is its own id; an OAuth grant is its client id, because the
    * access-token row rotates on every refresh and anything keyed on it would
@@ -252,7 +259,8 @@ async function fencedBy(agentId: string | null | undefined, actor: BearerActor |
       ...rows.flatMap((row) => (row.agentId && row.scope === 'selected' ? [row.agentId] : [])),
     ]),
   ];
-  return ids.length ? { ...actor, radarFence: ids } : actor;
+  const bound = agentId ? { ...actor, credentialAgent: agentId } : actor;
+  return ids.length ? { ...bound, radarFence: ids } : bound;
 }
 
 export async function resolveBearerToken(token: string): Promise<BearerActor | null> {
