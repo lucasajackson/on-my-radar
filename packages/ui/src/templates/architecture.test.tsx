@@ -779,6 +779,26 @@ it('says so under Seams, Owns and Amended by when a boundary has none', async ()
   );
 });
 
+it('labels the view each architecture tab shows: one panel, named by the selected tab', async () => {
+  viewport(true);
+  await show('accepted', false, mapped());
+  const panelOf = () => {
+    const selected = must(
+      host.querySelector<HTMLElement>('.arch-tabs [role=tab][aria-selected=true]'),
+    );
+    const panel = must(host.querySelector<HTMLElement>('[role=tabpanel]'));
+    expect(host.querySelectorAll('[role=tabpanel]')).toHaveLength(1);
+    expect(selected.getAttribute('aria-controls')).toBe(panel.id);
+    expect(panel.getAttribute('aria-labelledby')).toBe(selected.id);
+    return panel;
+  };
+  expect(panelOf().classList).toContain('arch-charter');
+  await tab('Map');
+  expect(panelOf().classList).toContain('arch-mapgrid');
+  await tab('Matrix');
+  expect(panelOf().classList).toContain('arch-matrixgrid');
+});
+
 it('keeps the views in the card’s top bar as a rounded segmented control, and the ledger in a rail', async () => {
   viewport(true);
   await show('accepted');

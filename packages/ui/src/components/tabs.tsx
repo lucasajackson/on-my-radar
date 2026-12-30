@@ -60,6 +60,18 @@ export function tabLink(look: TabLook, active?: boolean) {
 /** The router's `activeProps` for a `tabLink`. */
 export const TAB_ACTIVE = { className: 'is-active', 'aria-current': 'page' } as const;
 
+/** What the one panel under a `Segmented as="tabs"` carries, for the same `idBase`. */
+export interface TabPanelProps {
+  role: 'tabpanel';
+  id: string;
+  'aria-labelledby': string;
+}
+
+/** The panel a tablist with `idBase` controls, labelled by its selected tab. */
+export function tabPanelProps(idBase: string, selected: string): TabPanelProps {
+  return { role: 'tabpanel', id: `${idBase}-panel`, 'aria-labelledby': `${idBase}-${selected}` };
+}
+
 export interface SegmentedOption<T extends string> {
   value: T;
   label: ReactNode;

@@ -21,6 +21,7 @@ import {
 import { createPortal } from 'react-dom';
 import { ModalDepth, useModalLayer } from '../components/primitives';
 import { Select } from '../components/select';
+import type { TabPanelProps } from '../components/tabs';
 import type { PanelSlot } from '../components/side-panel';
 import { DESKTOP_QUERY, useMediaQuery } from '../lib/viewport';
 import { EmptyTab } from './architecture-forms';
@@ -720,13 +721,21 @@ export function MapTab({
   onAdr,
   onEdit,
   onRemove,
-}: Handlers & Writing & { data: Data; focus: string | null; wide: boolean }) {
+  tabPanel,
+}: Handlers &
+  Writing & {
+    data: Data;
+    focus: string | null;
+    wide: boolean;
+    /** The view switcher's panel: this view is it. */
+    tabPanel?: TabPanelProps;
+  }) {
   const [open, setOpen] = useState(false);
   const [lastOpen, setLastOpen] = useState<string | null>(null);
   const detail = { onFocus, onAdr, onEdit, onRemove };
   if (data.boundaries.length === 0)
     return (
-      <div className="arch-seams">
+      <div className="arch-seams" {...tabPanel}>
         <NoBoundaries
           title="No boundaries yet"
           canWrite={canWrite}
@@ -758,7 +767,7 @@ export function MapTab({
   );
   if (wide)
     return (
-      <div className="arch-mapgrid">
+      <div className="arch-mapgrid" {...tabPanel}>
         <MapStage data={data} focus={focus} onFocus={onFocus} />
         <aside className="arch-focus" aria-label="Focus" aria-live="polite">
           {form.show ? <PanelPlace panel={form} /> : <Detail id={focus} data={data} {...detail} />}
@@ -780,7 +789,7 @@ export function MapTab({
     onFocus(id);
   };
   return (
-    <div className="arch-seams">
+    <div className="arch-seams" {...tabPanel}>
       {openButton}
       {data.boundaries.map((b) => {
         const mark = markOf(b.amendedBy, data.adrs);
@@ -832,6 +841,7 @@ export function MatrixTab({
   onAdr,
   onEdit,
   onRemove,
+  tabPanel,
 }: Handlers &
   Omit<Writing, 'form'> & {
     data: Data;
@@ -841,6 +851,8 @@ export function MatrixTab({
     panel: PanelSlot;
     /** Present for a reader who may write: a cell opens its contract here. */
     openContract?: OpenContract | undefined;
+    /** The view switcher's panel: this view is it. */
+    tabPanel?: TabPanelProps;
   }) {
   const [sel, setSel] = useState<string | null>(null);
   const contract = data.contracts.find((c) => c.id === focus);
@@ -864,7 +876,7 @@ export function MatrixTab({
     ));
   if (data.boundaries.length === 0)
     return (
-      <div className="arch-seams">
+      <div className="arch-seams" {...tabPanel}>
         <NoBoundaries
           title="Nothing to compare yet"
           canWrite={canWrite}
@@ -887,7 +899,7 @@ export function MatrixTab({
       onFocus(id);
     };
     return (
-      <div className="arch-matrix-one">
+      <div className="arch-matrix-one" {...tabPanel}>
         <span className="instrument">Boundary</span>
         <Select
           aria-label="Boundary"
@@ -938,7 +950,7 @@ export function MatrixTab({
     contract ? [`${contract.a}|${contract.b}`, `${contract.b}|${contract.a}`] : [],
   );
   return (
-    <div className="arch-matrixgrid">
+    <div className="arch-matrixgrid" {...tabPanel}>
       <div className="arch-matrix-scroll">
         <table className="arch-matrix">
           <caption className="sr-only">

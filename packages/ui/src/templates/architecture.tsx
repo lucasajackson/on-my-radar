@@ -15,6 +15,7 @@ import {
   useCallback,
   useDeferredValue,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -30,7 +31,7 @@ import { ConfirmDialog, Modal, Spinner, notify } from '../components/primitives'
 import { ApiError, api } from '../lib/api';
 import { renderMarkdown } from '../lib/markdown';
 import { DESKTOP_QUERY, WIDE_QUERY, useMediaQuery } from '../lib/viewport';
-import { Segmented } from '../components/tabs';
+import { Segmented, tabPanelProps } from '../components/tabs';
 import { MapKey, MapTab, MatrixTab } from './architecture-map';
 import {
   BoundaryForm,
@@ -272,6 +273,8 @@ export function ArchitectureView(props: TemplateViewProps) {
         (architecture.data?.boundaries.length ?? 0) > 0
       ? 'map'
       : 'charter';
+  const viewsId = useId();
+  const tabPanel = tabPanelProps(viewsId, shown);
   useFill(card, Boolean(architecture.data) && desktop && shown !== 'charter');
   useBarHeight(card, Boolean(architecture.data) && desktop);
   // An ADR link from the Map lands on the ledger once the Charter tab is drawn.
@@ -516,6 +519,8 @@ export function ArchitectureView(props: TemplateViewProps) {
               <Segmented
                 as="tabs"
                 label="Architecture views"
+                idBase={viewsId}
+                panelId={tabPanel.id}
                 className="arch-tabs"
                 buttonClassName="arch-tab"
                 value={shown}
@@ -656,6 +661,7 @@ export function ArchitectureView(props: TemplateViewProps) {
 
           {shown === 'map' ? (
             <MapTab
+              tabPanel={tabPanel}
               data={data}
               focus={focus}
               wide={wide}
@@ -669,6 +675,7 @@ export function ArchitectureView(props: TemplateViewProps) {
           ) : null}
           {shown === 'matrix' ? (
             <MatrixTab
+              tabPanel={tabPanel}
               data={data}
               focus={focus}
               wide={wide}
@@ -685,7 +692,7 @@ export function ArchitectureView(props: TemplateViewProps) {
             />
           ) : null}
           {shown === 'charter' ? (
-            <div className={`arch-charter ${slot.show ? 'has-panel' : ''}`}>
+            <div className={`arch-charter ${slot.show ? 'has-panel' : ''}`} {...tabPanel}>
               <div className="arch-doc">
                 {links.banner}
                 {noCharter && !editingCharter && !history.active ? (
