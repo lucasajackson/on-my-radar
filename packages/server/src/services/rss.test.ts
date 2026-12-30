@@ -269,6 +269,27 @@ describe.skipIf(!process.env['DATABASE_URL'])('feed capture (real PostgreSQL)', 
     await pollFeed(feed.id);
     expect(await countBlips()).toBe(2);
   });
+  it('sets aside the undated entries of a feed read before, on its next read', async () => {
+    const feed = await createFeed(actor, radarId, {
+      url: 'https://feed.test/undated-earlier',
+      lookback: 'week',
+    });
+    // A feed read before: it has a last success and no record of its undated history.
+    await getDb()
+      .update(schema.radarFeeds)
+      .set({ lastSuccessAt: new Date(Date.now() - 60 * 60_000) })
+      .where(eq(schema.radarFeeds.id, feed.id));
+    transport.mockResolvedValue(response(xml([{ id: 'older' }])));
+    await pollFeed(feed.id);
+    expect(await countBlips()).toBe(0);
+    transport.mockResolvedValue(response(xml([{ id: 'newer' }, { id: 'older' }])));
+    await pollFeed(feed.id);
+    const titles = await getDb()
+      .select({ title: schema.blips.title })
+      .from(schema.blips)
+      .where(eq(schema.blips.radarId, radarId));
+    expect(titles.map((t) => t.title)).toEqual(['Article newer']);
+  });
   it('reads a feed in the encoding it declares', async () => {
     const feed = await createFeed(actor, radarId, {
       url: 'https://feed.test/latin1',

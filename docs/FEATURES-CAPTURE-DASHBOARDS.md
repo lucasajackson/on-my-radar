@@ -64,7 +64,8 @@ History choices are forever, year (365 days), month (30 days), week, and day.
 The selected cutoff is recorded when the subscription is created or changed; it
 is not moved forward each time the worker polls. Forever means every entry the
 publisher currently exposes, including undated entries. A finite window imports
-only entries with a valid publication/update date in that window. The application
+only entries with a valid publication/update date in that window, and undated entries
+that first appear after the first read; the undated entries of the first read are set aside. The application
 cannot recover articles a publisher no longer supplies. It does not crawl linked
 articles, download enclosures, or promise feed archives that are absent from the
 source. Imported text carries a feed URL and available publication date so the
@@ -121,7 +122,7 @@ Radar settings now group RSS imports and incoming email under Sources; Webhooks
 retains its existing tab. Sources is available to owners of standard radars,
 including Drop box. Feed creation requires an explicit history selection. The
 form explains that feed providers may supply only a recent archive and that
-finite windows skip undated entries. Failed saves preserve the URL/history draft.
+finite windows set aside the undated entries already there. Failed saves preserve the URL/history draft.
 Rows show queued, active, paused and failed checks, imported count, pause/resume
 and removal that keeps imported blips.
 

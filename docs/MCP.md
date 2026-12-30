@@ -1424,7 +1424,8 @@ use the same radar read authorization; executable HTML/SVG uploads remain refuse
 RSS tools use the same public-URL protections, quotas, deduplication and worker
 budgets as Sources in the web app. `set_feed` without a `feedId` requires an explicit history
 choice: forever/year/month/week/day. History means entries still supplied by the
-feed; finite windows exclude undated entries. An account may subscribe to fifty
+feed; finite windows set aside the undated entries of the first read and import undated
+entries that appear later. An account may subscribe to fifty
 feeds, at most ten per radar. Polls accept at most 2 MiB of feed data and capture
 at most 500 entries per run, continuing later when needed. Removing a source
 preserves captured blips and compact deduplication markers, so re-adding does not
