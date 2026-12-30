@@ -1,6 +1,6 @@
 # Contract: Email relay (signed raw message ingress)
 
-Status: Draft · Version 1.0 · Owner (OMR side): M13 Email capture and reader · Owner (other side): M14 Email relay · Provider ref verified against: `routes/inbound-email.ts` and `packages/email-worker/src/signing.mjs` at `2c4905d`
+Status: Draft · Version 1.0 · Owner (OMR side): M13 Email capture and reader · Owner (other side): M14 Email relay · Provider ref verified against: `routes/inbound-email.ts` and `packages/email-worker/src/signing.mjs` in October 2026
 
 ## 1. Scope
 
@@ -8,7 +8,7 @@ Status: Draft · Version 1.0 · Owner (OMR side): M13 Email capture and reader �
 
 ## 2. Auth
 
-HMAC-SHA256 with `EMAIL_INGEST_SECRET` over `timestamp, nonce, recipient, rawSize`, verified in constant time before the body is read; timestamp within 300 seconds; the nonce is recorded in a memory cache of 10,000 entries.
+HMAC-SHA256 with `EMAIL_INGEST_SECRET` over `timestamp, nonce, recipient, rawSize`, verified in constant time before the body is read; timestamp within 300 seconds; the nonce is recorded in the `email_relay_nonces` table with `INSERT … ON CONFLICT`, so a replay is refused on whichever API replica it reaches (`services/relay-nonces.ts`).
 
 ## 3. Operations
 
@@ -23,7 +23,7 @@ HMAC-SHA256 with `EMAIL_INGEST_SECRET` over `timestamp, nonce, recipient, rawSiz
 
 ## 5. Idempotency, versioning and limits
 
-- The receipt id is a SHA-256 of the recipient and the verified DKIM signature value, and is inserted idempotently; abandoned receipts are cleaned after 1 day and completed ones after 90 days. The replay cache assumes one API replica.
+- The receipt id is a SHA-256 of the recipient and the verified DKIM signature value, and is inserted idempotently; abandoned receipts are cleaned after 1 day and completed ones after 90 days.
 
 ## 6. Known gaps and unverified facts
 

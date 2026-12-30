@@ -1,23 +1,21 @@
 # Component: M18 Helpdesk and integrations
 
-Status: Draft · Version 0.2 · The routes, services, MCP tools and settings screen moved to the hosted build's `helpdesk` extension (B6); the tables, triggers, `requireEnrolledRadar`, the `omr_int_` credential check and the client-facing rules stay in the core
+Status: Draft · Version 0.3 · As built at `1da464c4` (2026-12-30) · The core serves no helpdesk route or tool; what stays is the schema, its triggers, the `omr_int_` credential check, `requireEnrolledRadar` and the client-facing rules
 
 ## 1. Responsibility
 
-The client side of a client-facing radar. An integration is a credential held by the Workshop & Web portal that can read and write a whitelisted projection of requests on enrolled helpdesk radars, and receives signed ids-only events. Staff and agent replies reach the client only when the owner releases them (M7); a reply posted through the portal API is the client's own and is stored as client-visible at once.
+The client side of a client-facing radar, as far as the core carries it. An integration is a credential that may reach a whitelisted projection of requests on enrolled client-facing radars and receive ids-only events. The core mounts none of those routes: a build that wants them registers them through the server extension seam with `credential: 'integration'`, and only then does an `omr_int_…` bearer resolve to anybody (`auth/middleware.ts`). Staff and agent replies reach a client only when the owner releases them (M7).
 
-**Depends on:** M3 (`requireEnrolledRadar`), M5, M7, M10 (`reply_pending`), M16 (the same signature scheme), M11.
+**Depends on:** M3 (`requireEnrolledRadar`), M5, M7, M11.
 
-**Used by:** The portal; M23 (four tools); the UI Settings -> Integrations.
+**Used by:** An extension that registers integration routes; M7 and M23 (the client-facing fence).
 
 **Invariants (and what enforces each):**
 
-- The credential `omr_int_…` reaches `/api/v1/helpdesk` only and requires `X-OMR-Requester-Scope` on the four `/requests` routes (the radar list and the events feed take none, and carry ids only); requests are isolated by integration and requester scope, and a cross-account request is a 404 identical to a missing one (`auth/middleware.ts`; `helpdesk-integration.test.ts`).
-- The projection is a whitelist; client-supplied fields are fenced at MCP result boundaries (`services/client-facing.ts`).
-- Minting, rotating, revoking and enrolling are human-only; agents may list, unenrol and pause. Revocation is terminal and removes all enrolments; deletion is refused by trigger `integrations_guard` (function `omr_integrations_guard`), except in a user-deletion cascade; expiry is at most 90 days by CHECK.
-- Events are appended by triggers on `blips`, `blip_comments` and `integration_radars` in the same transaction as the change; they are immutable and carry only ids, with an `(xid8, seq)` cursor read below the `pg_snapshot_xmin` watermark (`helpdesk-events.test.ts`).
-- Pushed events use the outbound-subscription signature, six attempts and the same schedule; unlike subscriptions, exhaustion pauses delivery and keeps the rows.
-- The per-minute rate limit is a single atomic `UPDATE` (`consumeIntegrationCall`).
+- An `omr_int_…` credential resolves only on an extension route declared `credential: 'integration'`, and only while it is unrevoked, unexpired and its owner's account is open; anywhere else it is nobody (`auth/middleware.ts`, `auth/integration.ts`).
+- Client-supplied fields are fenced at MCP result boundaries (`services/client-facing.ts`).
+- Revocation is terminal and removes all enrolments; deletion of an integration is refused by trigger `integrations_guard` (function `omr_integrations_guard`), except in a user-deletion cascade; expiry is at most 90 days by CHECK.
+- Events are appended by triggers on `blips`, `blip_comments` and `integration_radars` in the same transaction as the change, are immutable (`omr_integration_events_immutable`) and carry only ids (`drizzle/0047_helpdesk_events.sql`).
 - `helpdesk_requests` ties provenance (portal, support or guest) to its columns by CHECK.
 
 ## 2. Owned data
@@ -37,16 +35,14 @@ The client side of a client-facing radar. An integration is a credential held by
 
 ## 3. Interface
 
-- **Routes (in the hosted build's `helpdesk` extension, not here):** `/api/v1/helpdesk`: `GET /radars`, `GET|POST /radars/:radarId/requests`, `GET /requests/:id`, `POST /requests/:id/replies`, `GET /events`. `/api/integrations`: list, create, rotate, revoke-previous, revoke, radars, delivery, pause, resume, test, deliveries.
-- **MCP tools (hosted extension):** `list_integrations` (with `integrationId`, its deliveries), `unenroll_helpdesk_radar`, `pause_integration_delivery`. Helpdesk reads and replies are not exposed over MCP.
-- **Event kinds:** `request.status_changed`, `request.reply`, `request.reply_retracted`, `request.removed`, `integration.test`.
-- **Configuration:** none; there is no flag for helpdesk.
+- **Routes and MCP tools:** none in the core.
+- **Seam:** `ExtensionRoute.credential: 'integration'` (`extensions/registry.ts`) is the only way an integration credential reaches a route.
+- **Configuration:** none.
 
 ## 4. Failure and degradation
 
-- A failed push pauses delivery; the portal can still pull `GET /events`.
+- The event triggers emit only for a live (unrevoked) integration enrolled on the radar (`omr_integration_emit`), so an instance with no integration writes no events.
 
 ## 5. Known gaps and unverified facts
 
-- The portal side is recorded as not built in `docs/HELPDESK.md`; no code in this repository references Roving Express.
-- `HELPDESK_LIMITS` values live in the hosted extension's contract and were not restated here.
+- No core code mints, rotates or enrols an integration, or drains `integration_events` and the delivery tables; that is left to the extension that serves the routes.

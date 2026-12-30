@@ -1,6 +1,6 @@
 # Contract: REST API (/api and /api/v1)
 
-Status: Draft · Version 1.0 · Owner (OMR side): M24 API edge · Owner (other side): M26 Web UI; M27 iOS client; scripts and integrations that hold a session or token · Provider ref verified against: `packages/server/src/app.ts` (`apiRoutes`) at `2c4905d`
+Status: Draft · Version 1.0 · Owner (OMR side): M24 API edge · Owner (other side): M26 Web UI; M27 iOS client; scripts and integrations that hold a session or token · Provider ref verified against: `packages/server/src/app.ts` (`apiRoutes`) in October 2026
 
 ## 1. Scope
 
@@ -29,9 +29,9 @@ The shapes are defined by the contract package (M25), not here.
 
 ## 5. Idempotency, versioning and limits
 
-- The version segment exists so a breaking change can be added beside the old one; no `v2` exists. `Idempotency-Key` on `createBlip` and `createComment` does not exist yet and is recorded as a prerequisite for a native capture outbox (`docs/ARCHITECTURE.md`).
+- The version segment exists so a breaking change can be added beside the old one; no `v2` exists. `Idempotency-Key` (or an `idempotencyKey` body field) makes a retried blip or comment create, or an ADR decision, return the first result (`services/idempotency.ts`; `idempotency.test.ts`).
 - Every route is classified for MCP in `mcp/capabilities.ts` (`mcp/coverage.test.ts`).
 
 ## 6. Known gaps and unverified facts
 
-- The full route list is not restated here; each component lists its routes. `docs/SPLIT.md` describes the series that created the versioned surface.
+- The full route list is not restated here; each component lists its routes.

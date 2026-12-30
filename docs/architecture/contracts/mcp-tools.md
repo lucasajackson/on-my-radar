@@ -1,6 +1,6 @@
 # Contract: AI agents (MCP tools, resources and prompts)
 
-Status: Draft · Version 1.0 · Owner (OMR side): M23 MCP server · Owner (other side): AI agents (Claude, Codex, Cursor and other MCP clients) acting for a person · Provider ref verified against: MCP Streamable HTTP, stateless, at `routes/mcp.ts` on `2c4905d`
+Status: Draft · Version 1.0 · Owner (OMR side): M23 MCP server · Owner (other side): AI agents (Claude, Codex, Cursor and other MCP clients) acting for a person · Provider ref verified against: MCP Streamable HTTP, stateless, at `routes/mcp.ts` in October 2026
 
 ## 1. Scope
 
@@ -32,5 +32,5 @@ The tools, resources and prompt an agent sees at `POST /mcp`. Each tool maps to 
 
 ## 6. Known gaps and unverified facts
 
-- The live tool count was not measured; a static count at `2c4905d` finds 99 distinct names.
+- The live tool count was not measured; a static count in October 2026 finds 99 distinct names.
 - `docs/MCP.md` was not diffed against the registry.

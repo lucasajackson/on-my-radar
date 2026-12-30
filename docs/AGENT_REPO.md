@@ -155,7 +155,7 @@ Tabs on an agent: Prompt, Briefs, Tools, Memory, Activity, Settings. The Briefs 
 `agent_brief_bindings`: one per brief, `{project, path, ref, mirror}`; `path` is a file or a folder ending `/`; a mirror needs a file. The host is operator configuration (`GITLAB_URL`), never part of a binding. `PUT`/`DELETE /briefs/:name/binding`; no MCP tool. Binding is a person's act, by the owner, who must be an administrator (the worker re-checks every pass).
 
 - **Stale flag**: a worker lane claims one due binding (`FOR UPDATE SKIP LOCKED`) and asks GitLab for commits on `ref` touching `path` since the brief's current revision (up to 100, ignoring the mirror's own). A count for an older revision reads "not checked". Shape: `stale: null | {repo, state: not_checked|current|behind|failed, commitsBehind, capped, revision, checkedAt, reason, drift, mirror}`, shown in `list_agent_briefs`, `get_agent_brief` and the `load_agent` index.
-- Read tokens: `GITLAB_READ_TOKENS` (project to access token, `read_repository`, Reporter) from the optional `onmyradar-gitlab` secret (`docs/DEPLOY.md`); none means "not checked", not an error.
+- Read tokens: `GITLAB_READ_TOKENS` (project to access token, `read_repository`, Reporter) from the deployment's secrets; none means "not checked", not an error.
 - **Mirror** (per brief `mirror: true` and server `BRIEF_MIRROR_ENABLED`, off by default): opens or updates a merge request from `omr-mirror/<agent>/<brief>` into the bound ref with a "Mirrored from On My Radar - edit there" header; never commits to the ref. Needs `GITLAB_MIRROR_TOKENS` (`api`, Developer).
 - **Drift** is read, never imported: a mirrored file whose body differs from its named revision, or is headerless or gone, shows "edited/deleted in repo"; the brief is untouched.
 

@@ -1,6 +1,6 @@
 # Contract: Agent harness workspaces (checkout pointer files)
 
-Status: Draft · Version 1.0 · Owner (OMR side): M21 Agents · Owner (other side): Agent harness workspaces (a developer's checkout read by Claude Code, Codex, Cursor, Gemini CLI, Copilot and others) · Provider ref verified against: `packages/contract/src/checkout.ts` and `agent-checkout.test.ts` at `2c4905d`
+Status: Draft · Version 1.0 · Owner (OMR side): M21 Agents · Owner (other side): Agent harness workspaces (a developer's checkout read by Claude Code, Codex, Cursor, Gemini CLI, Copilot and others) · Provider ref verified against: `packages/contract/src/checkout.ts` and `agent-checkout.test.ts` in October 2026
 
 ## 1. Scope
 

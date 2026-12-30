@@ -1,6 +1,6 @@
 # Contract: Browser push services (Web Push with VAPID)
 
-Status: Draft · Version 1.0 · Owner (OMR side): M10 Notifications and push · Owner (other side): Browser push services (the endpoint each browser registered) · Provider ref verified against: `services/push.ts` at `2c4905d` (RFC 8291, 8188, 8292, hand-written)
+Status: Draft · Version 1.0 · Owner (OMR side): M10 Notifications and push · Owner (other side): Browser push services (the endpoint each browser registered) · Provider ref verified against: `services/push.ts` in October 2026 (RFC 8291, 8188, 8292, hand-written)
 
 ## 1. Scope
 

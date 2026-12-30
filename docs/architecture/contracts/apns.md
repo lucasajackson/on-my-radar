@@ -1,6 +1,6 @@
 # Contract: APNs (Apple Push Notification service)
 
-Status: Draft · Version 1.0 · Owner (OMR side): M10 Notifications and push · Owner (other side): APNs (Apple, third party) · Provider ref verified against: `services/apns.ts` at `2c4905d`
+Status: Draft · Version 1.0 · Owner (OMR side): M10 Notifications and push · Owner (other side): APNs (Apple, third party) · Provider ref verified against: `services/apns.ts` in October 2026
 
 ## 1. Scope
 
@@ -26,4 +26,4 @@ An ES256 provider JWT (`kid` and `iss` from the environment's key id and the tea
 
 ## 6. Known gaps and unverified facts
 
-- Whether production holds APNs keys is not knowable from this repository, and delivery to a physical device is recorded as unverified in `docs/NATIVE-PUSH-PLAN.md`.
+- Whether a deployment holds APNs keys, and whether delivery to a physical device has been verified, are not knowable from this repository.

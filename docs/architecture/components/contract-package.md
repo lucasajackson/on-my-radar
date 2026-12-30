@@ -1,10 +1,10 @@
 # Component: M25 Contract package
 
-Status: Draft · Version 0.1 · As built at `origin/main` 2c4905d
+Status: Draft · Version 0.1 · Written from the code in October 2026
 
 ## 1. Responsibility
 
-`@onmyradar/contract`: the one vocabulary every client compiles against. Zod request schemas, DTO types, `LIMITS`, scopes, the template registry (with M4), lane and theme rules, the search lexer, the amendment grammar, notification kinds, billing and plan shapes, agent-repo caps, and the pure text functions for tags, mentions and bylines. It also emits a deterministic snapshot of its registries and behaviour vectors for the iOS client.
+`@onmyradar/contract`: the one vocabulary every client compiles against. Zod request schemas, DTO types, `LIMITS`, scopes, the template registry (with M4), lane and theme rules, the search lexer, the amendment grammar, notification kinds, agent-repo caps, and the pure text functions for tags, mentions and bylines. It also emits a deterministic snapshot of its registries and behaviour vectors for the iOS client.
 
 **Depends on:** zod 3.25.76 (its only runtime dependency).
 

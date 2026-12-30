@@ -1,6 +1,6 @@
 # Component: M13 Email capture and reader
 
-Status: Draft · Version 0.1 · As built at `origin/main` 2c4905d
+Status: Draft · Version 0.1 · Written from the code in October 2026
 
 ## 1. Responsibility
 
@@ -12,7 +12,7 @@ Receives mail addressed to `<username>[+alias]@<capture domain>`, proves the sen
 
 **Invariants (and what enforces each):**
 
-- The ingress is authenticated before the body is read: timestamp within 300 seconds, constant-time HMAC compare over `timestamp, nonce, recipient, size`, and a nonce replay cache (in memory, capacity 10,000, so it assumes one API replica) (`routes/inbound-email.ts`; `email-ingest.test.ts`).
+- The ingress is authenticated before the body is read: timestamp within 300 seconds, constant-time HMAC compare over `timestamp, nonce, recipient, size`, and a nonce replay check in Postgres (`email_relay_nonces`, one `INSERT … ON CONFLICT`, correct at any replica count) (`routes/inbound-email.ts`, `services/relay-nonces.ts`; `email-ingest.test.ts`).
 - At most 2 messages are in flight with no queue; each has a 20 second budget and a 10 MiB cap, read into an exact-size buffer; parsing and DKIM verification run in a disposable `worker_threads` Worker with a 64 MiB old-generation limit (`services/email-ingest.ts`, `email-parser.ts`; `email-ingest.test.ts`).
 - Authentication requires exactly one From and an exact-domain-aligned, time-valid DKIM signature (rsa-sha256 or ed25519-sha256) of at least 1024 bits that covers `from` and whichever of subject, content-type, content-transfer-encoding and mime-version the message has, and has no `l=`; an `Authentication-Results` header is never trusted (`services/email-authenticate.ts`; `email-authenticate.test.ts`).
 - The target is a username and optional alias; no alias means the owner's Drop Box. The sender must be the owner's address or in `allowed_senders` (at most 25), else 403; capture is limited to 100 per radar per day by one atomic `UPDATE` (`inbound-email.ts`).
@@ -29,6 +29,7 @@ Receives mail addressed to `<username>[+alias]@<capture domain>`, proves the sen
 | `radar_email_capture`                                 | table |                                                                     |
 | `email_capture_receipts`                              | table |                                                                     |
 | `blip_emails`                                         | table |                                                                     |
+| `email_relay_nonces`                                  | table | The relay's replay check                                            |
 | `packages/server/src/routes/inbound-email.ts`         | file  | Mounted at `POST /hooks/email-capture/raw` and `/api/email-capture` |
 | `packages/server/src/services/inbound-email.ts`       | file  | Authorise, upload, finalise                                         |
 | `packages/server/src/services/email-ingest.ts`        | file  | Bounded ingestion                                                   |
@@ -42,6 +43,7 @@ Receives mail addressed to `<username>[+alias]@<capture domain>`, proves the sen
 | `packages/server/src/services/email-limits.ts`        | file  | Size and count limits                                               |
 | `packages/server/src/services/email-failures.ts`      | file  | Failure codes and friendly messages                                 |
 | `packages/server/src/services/email-summary.ts`       | file  | Summary hydrated into blip reads                                    |
+| `packages/server/src/services/relay-nonces.ts`        | file  | Replay check and its sweep                                          |
 
 ## 3. Interface
 
@@ -57,4 +59,4 @@ Receives mail addressed to `<username>[+alias]@<capture domain>`, proves the sen
 
 - `EMAIL_INGEST_SECRET` is supplied by the deployment; `packages/email-worker/README.md` says how the relay receives the same value.
 - `EMAIL_CAPTURE_DOMAIN` is declared optional but the code treats unset as unavailable.
-- The Cloudflare routing rule, MX records and the replica count are outside the repository.
+- The Cloudflare routing rule and MX records are outside the repository.

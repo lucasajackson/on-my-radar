@@ -1,6 +1,6 @@
 # Component: M2 Credentials and OAuth
 
-Status: Draft · Version 0.1 · As built at `origin/main` 2c4905d
+Status: Draft · Version 0.1 · Written from the code in October 2026
 
 ## 1. Responsibility
 

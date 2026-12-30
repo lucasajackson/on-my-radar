@@ -1,6 +1,6 @@
 # Contract: Webhook receivers (signed event delivery)
 
-Status: Draft · Version 1.0 · Owner (OMR side): M16 Outbound subscriptions · Owner (other side): Webhook receivers (an HTTPS endpoint the radar owner runs) · Provider ref verified against: `services/subscriptions.ts`, `services/subscription-signing.ts`, `docs/OUTBOUND-WEBHOOKS.md` at `2c4905d`
+Status: Draft · Version 1.0 · Owner (OMR side): M16 Outbound subscriptions · Owner (other side): Webhook receivers (an HTTPS endpoint the radar owner runs) · Provider ref verified against: `services/subscriptions.ts`, `services/subscription-signing.ts`, `docs/OUTBOUND-WEBHOOKS.md` in October 2026
 
 ## 1. Scope
 

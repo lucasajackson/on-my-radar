@@ -1,6 +1,6 @@
 # Contract: Linked websites (link previews)
 
-Status: Draft · Version 1.0 · Owner (OMR side): M5 Blips and capture · Owner (other side): Linked websites (the page a captured link points at) · Provider ref verified against: `services/unfurl.ts` at `2c4905d`
+Status: Draft · Version 1.0 · Owner (OMR side): M5 Blips and capture · Owner (other side): Linked websites (the page a captured link points at) · Provider ref verified against: `services/unfurl.ts` in October 2026
 
 ## 1. Scope
 

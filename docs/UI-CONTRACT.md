@@ -1,6 +1,16 @@
 # The shared UI contract
 
-**Status: designed, not built.** This document decides where presentation and
+**Status: partly built.** The action registry and triage rules exist:
+`packages/contract/src/actions.ts` (`BLIP_ACTIONS`, `actionAvailability`, the
+icon tokens) and `packages/contract/src/triage.ts` (`advanceTarget`,
+`deferTarget`, `allowsTriageGesture`), both exported through the snapshot
+(`packages/contract/src/snapshot.ts`), and the web client's blip actions read
+them (`components/blips.tsx`). The copy and surface modules (`copy.ts`,
+`surfaces.ts` below) are not built. Where a name below differs from the code
+(`ACTION_IDS`, `actionsFor`), the code is what clients use; the rest of this
+document is the design it was built from.
+
+This document decides where presentation and
 interaction semantics live now that there is more than one client, and what
 shape they take in `packages/contract`. It is written to be handed to a coding
 agent: every decision states what to build, why the alternative lost, and which
@@ -8,7 +18,7 @@ files it touches.
 
 It descends from four settled positions and contradicts none of them:
 
-- **SCALE.md §2 / DESIGN.md §26** — the API is the product and every UI is a
+- **DESIGN.md §26** — the API is the product and every UI is a
   peer client on its own cadence. The web SPA is a client; the iOS app is a
   client; iPad and Electron will be clients.
 - **DESIGN.md §4** — templates are declarations, not branches. Components ask
@@ -18,7 +28,7 @@ It descends from four settled positions and contradicts none of them:
 - **DESIGN.md §2 / §24** — authorization is resolved server-side and refusals
   are shaped: a radar you may not read is a 404, never a 403, and an error a
   caller cannot act on is a defect.
-- **`on-my-radar-ios/docs/ARCHITECTURE.md` §10** — a Swift mirror cannot see a
+- **The iOS repository's architecture notes, §10** — a Swift mirror cannot see a
   TypeScript compile error, so what prevents drift is a snapshot and a test.
   Anything this document adds to the contract must be exportable through that
   mechanism or it does not belong in the contract.
@@ -704,6 +714,6 @@ literal empty states.
 **`on-my-radar-ios/`** — `Packages/OMRContract/Sources/OMRContract/Actions.swift`,
 `Triage.swift`, `Copy.swift`, `Surfaces.swift`; `Tests/OMRContractTests/MirrorTests.swift`;
 `contract/contract-snapshot.json` (vendored). App-side consumption is
-`docs/ROADMAP.md` phase 3.
+the iOS roadmap's phase 3.
 
 **`docs/`** — this file, plus the DESIGN.md section that phase D adds.

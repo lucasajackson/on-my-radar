@@ -1,6 +1,6 @@
 # Component: M23 MCP server
 
-Status: Draft · Version 0.1 · As built at `origin/main` 2c4905d
+Status: Draft · Version 0.1 · Written from the code in October 2026
 
 ## 1. Responsibility
 
@@ -42,4 +42,4 @@ The agent surface. A stateless Streamable HTTP endpoint at `/mcp` that builds an
 
 ## 5. Known gaps and unverified facts
 
-- The live tool count was not measured; a static count of `registerTool(` calls at `2c4905d` finds 99 distinct names (77 in `server.ts`, 1 in `capabilities.ts`, 21 in `agent-repo.ts`).
+- The live tool count was not measured; a static count of `registerTool(` calls in October 2026 finds 99 distinct names (77 in `server.ts`, 1 in `capabilities.ts`, 21 in `agent-repo.ts`).

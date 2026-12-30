@@ -79,21 +79,16 @@ with another agent's session.
 
 ## In CI
 
-The `phone:` job in `.gitlab-ci.yml` runs in the `verify` stage with `needs: []`,
-so it starts alongside `verify` and the pipeline pays `max()` rather than the
-sum. `build` waits on both.
+The `phone` job in `.github/workflows/ci.yml` has no `needs`, so it runs
+alongside `verify` and the run pays `max()` rather than the sum.
 
-The browser is Debian's `chromium`, installed into `mirror.gcr.io/library/node:22-bookworm`
-— official upstream, pulled through the mirror, glibc rather than musl. Measured
-clean-room, the whole job is about **65 seconds**: ~15s of apt, 4s install, 11s
-build, ~34s for the suite itself. Beside a `verify` job that also typechecks,
-lints, tests, migrates twice and audits, that is free in wall-clock terms.
+The browser is the Google Chrome that GitHub's Ubuntu runners have installed
+(`OMR_CHROME=/usr/bin/google-chrome`), against a PostgreSQL 16 service container.
+Beside a `verify` job that also typechecks, lints, tests, migrates twice and
+audits, it costs nothing in wall-clock terms.
 
-If the apt ever stops being cheap, the answer is a node+chromium image baked into
-Harbor — not trimming what the suite covers.
-
-Screenshots and `report.json` are kept as artifacts whether the job passes or
-fails. They are evidence to read when an assertion fails. **Nothing is ever
+Screenshots and `report.json` are uploaded as the `phone` artifact (kept seven
+days) whether the job passes or fails. They are evidence to read when an assertion fails. **Nothing is ever
 compared against a reference image.**
 
 ## What it covers

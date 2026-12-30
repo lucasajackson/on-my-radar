@@ -4427,7 +4427,7 @@ the decisions that constrain later work:
 
 ## 36. The helpdesk template: a client side, and never public (2026-10-02)
 
-`docs/HELPDESK.md` is the design. Slice 1 adds the `helpdesk` template and
+The helpdesk's own design document left the core with its routes. Slice 1 adds the `helpdesk` template and
 the one rule that has to hold before anything reaches a client.
 
 **Where it lives now (B6).** The open core ships no Helpdesk and no Microblog.
@@ -4466,7 +4466,7 @@ those refusals loosens for it (`unregistered-template.test.ts`).
   internal notes like any member, and the share dialog says so before the
   click. What must never happen is a _client_ holding a share, and On My Radar
   cannot tell a client from a collaborator by address, so that line is the
-  sharer's (`docs/HELPDESK.md` §6.1, decision 5). Nothing in slice 1 changes
+  sharer's (helpdesk design §6.1, decision 5). Nothing in slice 1 changes
   an existing grant.
 - **A client reads a fixed status, never a lane label.** Every lane on a
   client-facing template names one of six `clientStatus` values whose words
@@ -4482,7 +4482,7 @@ those refusals loosens for it (`unregistered-template.test.ts`).
 ### 36.1 Comment visibility (slice 2)
 
 A comment on a helpdesk is `internal` (the default, on every path and every
-radar), `client_pending` or `client` (`docs/HELPDESK.md` §7).
+radar), `client_pending` or `client` (helpdesk design §7).
 
 - **Asking is explicit; the outcome is the writer's.** `visibility: 'client'`
   is accepted only on a client-facing standard radar and needs edit access.
@@ -4510,7 +4510,7 @@ radar), `client_pending` or `client` (`docs/HELPDESK.md` §7).
   note is never released, and an update cannot touch visibility.
 - **Discard is deletion.** An agent may delete its own draft and an owner may
   moderate, the safe direction, like unenrolling. Only publishing needs a
-  person. (`docs/HELPDESK.md` §7.2 said discard was human-only; corrected.)
+  person. (The helpdesk design §7.2 said discard was human-only; corrected.)
 - **A blip carrying a non-internal comment cannot be moved.** Another
   client's helpdesk, or an ordinary radar shared with other people, would
   receive a client conversation. A blip with only internal notes may leave a
@@ -4541,7 +4541,7 @@ radar), `client_pending` or `client` (`docs/HELPDESK.md` §7).
 ### 36.2 The integration credential and the client projection (slice 3)
 
 The W&W portal reaches a helpdesk through its own credential family, `omr_int_`
-(`docs/HELPDESK.md` §3, §5; migration 0045).
+(helpdesk design §3, §5; migration 0045).
 
 - **Somebody only on `/api/v1/helpdesk`.** `attachActor` resolves an
   integration token under that prefix (segment-exact, versioned only) and
@@ -4570,7 +4570,7 @@ The W&W portal reaches a helpdesk through its own credential family, `omr_int_`
   `X-OMR-Requester-Scope`; another account's request is the same 404 as a
   missing one; the requester's account is fixed by trigger; a request never
   moves and its title and body are frozen like an email's.
-- **The projection is a whitelist** (the hosted build's `helpdesk/requests.ts`): the request, its
+- **The projection is a whitelist** (in the extension that serves the helpdesk routes): the request, its
   `clientStatus` from the closed map, and `client` comments only, staff replies
   signed with the integration's display name and timed by their release. The
   ball-in-court clock and last reply are computed from the thread

@@ -1,6 +1,6 @@
 # Contract: Cloudflare Email Routing (catch-all to the relay Worker)
 
-Status: Draft · Version 1.0 · Owner (OMR side): M14 Email relay · Owner (other side): Cloudflare Email Routing (the root zone's catch-all rule and MX records) · Provider ref verified against: `packages/email-worker/wrangler.jsonc` and `docs/ARCHITECTURE.md`
+Status: Draft · Version 1.0 · Owner (OMR side): M14 Email relay · Owner (other side): Cloudflare Email Routing (the root zone's catch-all rule and MX records) · Provider ref verified against: `packages/email-worker/wrangler.jsonc` at `1da464c4`
 
 ## 1. Scope
 
@@ -26,4 +26,4 @@ Cloudflare invokes the Worker; no credential is exchanged in this direction.
 
 ## 6. Known gaps and unverified facts
 
-- The catch-all rule and MX records are outside the repository; `docs/ARCHITECTURE.md` records them as activated and verified on 2026-09-19.
+- The catch-all rule and MX records are the operator's and are outside the repository.

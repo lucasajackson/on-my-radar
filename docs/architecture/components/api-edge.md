@@ -1,6 +1,6 @@
 # Component: M24 API edge
 
-Status: Draft · Version 0.1 · As built at `origin/main` 2c4905d
+Status: Draft · Version 0.1 · Written from the code in October 2026
 
 ## 1. Responsibility
 
@@ -20,7 +20,7 @@ The HTTP application and the shared runtime beneath it: the Hono app and its mid
 - The migrator applies `drizzle/NNNN_*.sql` in order, records checksums in `schema_migrations`, refuses an edited applied file or a new file numbered below an applied one, and serialises concurrent boot (`db/migrate.ts`; `db/migrate.test.ts`).
 - `/health/live` answers with the build sha and no database call; `/health/ready` pings the database and answers 503 while draining (`routes/health.ts`).
 - `publicRequest` is the only transport for a user-chosen URL (principle P10; `services/public-request.ts`).
-- The pool is `DB_POOL_MAX` (default 10); request bodies are capped at `HTTP_BODY_LIMIT_BYTES` (default 2 MiB) for authenticated callers; requests with no actor are capped at 16 KiB (guest support excepted), `/hooks/*` at the webhook payload limit, and the Stripe and raw-email hooks at their own caps (`body-limit.ts`).
+- The pool is `DB_POOL_MAX` (default 10); request bodies are capped at `HTTP_BODY_LIMIT_BYTES` (default 2 MiB) for authenticated callers; requests with no actor are capped at 16 KiB (guest support excepted), `/hooks/*` at the webhook payload limit, and the raw-email hook at its own cap (`body-limit.ts`).
 
 ## 2. Owned data
 
@@ -55,4 +55,4 @@ The HTTP application and the shared runtime beneath it: the Hono app and its mid
 ## 5. Known gaps and unverified facts
 
 - Migration numbers 0007, 0009, 0012, 0059 to 0077 and 0079 to 0084 are absent on `main` (the migrator requires increasing order, not contiguity).
-- `docs/SCALE.md` section 6 plans read replicas; no replica setting exists in `env.ts`.
+- No read-replica setting exists in `env.ts`; every query goes to the one primary.

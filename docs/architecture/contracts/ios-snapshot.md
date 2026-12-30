@@ -1,6 +1,6 @@
 # Contract: iOS contract snapshot
 
-Status: Draft · Version 1.0 · Owner (OMR side): M25 Contract package · Owner (other side): M27 iOS client · Provider ref verified against: `packages/contract/src/snapshot.ts` at `2c4905d`; the iOS repository HEAD `9ca337f` (2026-10-29)
+Status: Draft · Version 1.0 · Owner (OMR side): M25 Contract package · Owner (other side): M27 iOS client · Provider ref verified against: `packages/contract/src/snapshot.ts` at `1da464c4`
 
 ## 1. Scope
 
@@ -27,4 +27,4 @@ None.
 
 ## 6. Known gaps and unverified facts
 
-- Whether the vendored copy matches `2c4905d` was not checked.
+- Whether the iOS repository's vendored copy matches the current snapshot is not checked from here.
