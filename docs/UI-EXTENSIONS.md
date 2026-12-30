@@ -38,7 +38,7 @@ anything, `$` the rest).
 | `connectionsPanels` | Panels at the foot of Settings → Connections. Each renders `null` when it should not show.                                        |
 | `views`             | Views for layouts the core does not draw. A layout nobody draws renders as the stream.                                            |
 | `theme`             | The build's theme: its `--omr-*` values (see `THEMING.md`). Its CSS is pre-built and imported by the build in `@layer omr-theme`. |
-| `ownsTheme`         | The host stores and applies the colour scheme, so Settings shows no Appearance picker.                                            |
+| `ownsTheme`         | The host stores and applies the colour scheme, so Settings shows no Appearance picker and the account's setting is not applied.   |
 | `ownsAccountMenu`   | The host's frame has the account menu, so Settings shows no Account card. A function is asked each time Settings draws.           |
 
 ## What an extension may draw in the core's place

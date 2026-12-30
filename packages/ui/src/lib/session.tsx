@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-query';
 import type { RadarDto, TopicDto, UserDto } from '@onmyradar/contract';
 import { useNavigate } from '@tanstack/react-router';
+import { hostOwnsTheme } from '../extensions';
 import { ApiError, api } from './api';
 import { forgetAllDrafts } from './drafts';
 import { applyTheme, hasStoredTheme } from './theme';
@@ -108,9 +109,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     seen.current = me;
   }, [me, client]);
   // The account's Light or Dark follows it to every browser it signs in on; System, the
-  // default, is taken only by a browser that has no colour scheme of its own.
+  // default, is taken only by a browser that has no colour scheme of its own. A host that owns
+  // the theme applies its own choice, so the account's is not applied over it.
   const theme = query.data?.user?.theme;
   useEffect(() => {
+    if (hostOwnsTheme()) return;
     if (theme && (theme !== 'system' || !hasStoredTheme())) applyTheme(theme);
   }, [theme]);
 
