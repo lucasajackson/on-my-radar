@@ -456,7 +456,7 @@ repo` when the mirrored file was changed there. Read the code before trusting
 | `get_blip`                                   | one blip in full                                                                                                                                                   |
 | `create_blip`                                | capture — usually just `{radarId, body}`; leave out `radarId` for the drop box                                                                                     |
 | `update_blip`                                | edit, re-triage, re-tag, move, or add files                                                                                                                        |
-| `claim_blip`                                 | lease a board or helpdesk card (`ttl` ≤ 4 h; needs your `load_agent` session or an agent-bound token); others' writes are refused while it is live                 |
+| `claim_blip`                                 | lease a board card (`ttl` ≤ 4 h; needs your `load_agent` session or an agent-bound token); others' writes are refused while it is live                             |
 | `list_blip_revisions`                        | who changed a card's words or lane, newest first (≤ 25); the creator never changes                                                                                 |
 | `delete_blip`                                | destructive; prefer setting state to `dropped`                                                                                                                     |
 | `list_tags`                                  | the whole tag vocabulary, with counts                                                                                                                              |
@@ -464,7 +464,7 @@ repo` when the mirrored file was changed there. Read the code before trusting
 | `list_comments`                              | a blip's thread, in reading order — each reply under its remark                                                                                                    |
 | `create_comment`                             | add a remark to a blip — yours or somebody else's                                                                                                                  |
 | `update_comment`                             | rewrite one of your own comments                                                                                                                                   |
-| `delete_comment`                             | your own, or anybody's if you own the radar                                                                                                                        |
+| `delete_comment`                             | your own; removing somebody else's is the radar manager's, in the browser                                                                                          |
 | `react_to_blip`                              | put one named mark on a blip, or take it back                                                                                                                      |
 | `request_decision`                           | ask the person to decide on a card (`context`: a 1–2 line TLDR); the answer reaches your queue                                                                     |
 | `list_notifications`                         | what happened while the user was away, already folded and phrased (`box`: `needs_you` or `agents_reported`)                                                        |
@@ -482,11 +482,23 @@ repo` when the mirrored file was changed there. Read the code before trusting
 | `delete_array`                               | remove the grouping, preserving its radars                                                                                                                         |
 | `remove_radar_member`, `remove_array_member` | by `email`: remove that person's direct grant and cancel any unaccepted invitation to it, without touching independent grants; an email that is neither is refused |
 | `update_webhook`, `rotate_webhook_secret`    | edit/pause a webhook or replace its one-time secret URL                                                                                                            |
+| `list_subscriptions`, `delete_subscription`  | a radar's signed outbound subscriptions (or one's last 100 delivery attempts), and removing one; creating one is the person's                                      |
+| `list_agents`, `load_agent`, `export_agent`  | the agents you can reach; load one at session start (above); one agent as an importable bundle                                                                     |
+| `agent_recall`, `agent_remember`             | read a memory's body; write one, inside a loaded session                                                                                                           |
+| `agent_forget`, `agent_activity`             | drop a memory; what happened to an agent, newest first                                                                                                             |
+| `create_agent`, `update_agent`               | a new agent (or an imported bundle); its name, description, accent or primary tool                                                                                 |
+| `checkout_agent`                             | the file operations that make a workspace load an agent                                                                                                            |
+| `get_agent_prompt`, `update_agent_prompt`    | the system prompt and its versions                                                                                                                                 |
+| `get_agent_profiles`, `set_agent_profile`    | per-tool profiles (model, effort, addendum)                                                                                                                        |
+| `delete_agent_profile`                       | remove one tool's profile                                                                                                                                          |
+| `list_agent_briefs`, `get_agent_brief`       | an agent's briefs: the index, then one body                                                                                                                        |
+| `update_agent_brief`, `rename_agent_brief`   | write or rename a brief (`docs/AGENT_REPO.md` has the rest)                                                                                                        |
 | `get_notification_settings`                  | inspect delivery preferences without changing them                                                                                                                 |
 
 `onmyradar://radars` is also available as a resource: a JSON index of readable
 radars. `onmyradar://capabilities` exposes the same inventory as
-`list_capabilities`. There are 95 registered tools. MCP clients may cache their
+`list_capabilities`. The core registers 92 tools, listed in `docs/mcp-tools.json`;
+a build with extensions may add its own. MCP clients may cache their
 catalog: refresh or reconnect if a newly documented tool or argument is absent.
 
 The additional reads need `radars:read`; upload tickets need `radars:write`. Feed management (including its status list)

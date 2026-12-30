@@ -566,6 +566,32 @@ describe('MCP tools', () => {
     expect(metrics).toMatch(/outcome="refused",tool="hosted_refuses"/);
   });
 
+  it('lists its routes in list_capabilities with the coverage they declare', async () => {
+    install({
+      name: 'a',
+      routes: [
+        { path: '/hosted', router: hello(), coverage: { reason: 'A browser asks this' } },
+        { path: '/home-card', router: hello(), root: true, coverage: { tool: 'whoami' } },
+      ],
+    });
+    const [near, far] = InMemoryTransport.createLinkedPair();
+    await buildMcpServer(agent).connect(far);
+    const client = new Client({ name: 'ext', version: '1' });
+    await client.connect(near);
+    const result = await client.callTool({
+      name: 'list_capabilities',
+      arguments: { section: 'endpoints' },
+    });
+    const [first] = result.content as Array<{ text: string }>;
+    const { endpoints } = JSON.parse(first?.text ?? '{}') as {
+      endpoints: Array<{ route: string; tool?: string; reason?: string }>;
+    };
+    expect(endpoints).toContainEqual({ route: 'a:/api/v1/hosted', reason: 'A browser asks this' });
+    expect(endpoints).toContainEqual({ route: 'a:/home-card', tool: 'whoami' });
+    expect(endpoints.some((e) => e.route.startsWith('blips:'))).toBe(true);
+    await client.close();
+  });
+
   it('refuses a core tool name', () => {
     install({
       name: 'a',
