@@ -1849,6 +1849,14 @@ export async function requireRepoAgent(
   const access = await getRepoAgentAccess(idOrSlug, actor, db);
   if (!access) throw notFound(await missingRepoAgent(idOrSlug, actor, db));
   assertScope(access.ceiling, AGENT_NEED_SCOPE[need], actor);
+  // A connection is a tool about to run what it reads, so a share its person
+  // has not accepted gives it nothing at all: not the prompt, the profiles, the
+  // memory, the briefs or the export. The person reads it in the app first.
+  if (actor && actor.kind !== 'user' && !access.owner && !access.recipient) {
+    throw forbidden(
+      `'${access.agent.slug}' was shared with you but you have not accepted it yet. Read it and accept it in On My Radar first.`,
+    );
+  }
   switch (need) {
     case 'prompt':
       if (access.prompt !== 'edit')

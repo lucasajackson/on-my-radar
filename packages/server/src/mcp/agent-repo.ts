@@ -625,12 +625,13 @@ export function registerAgentRepo(server: McpServer, actor: Actor): void {
   const agentUri = (a: RepoAgentDto) =>
     `onmyradar://agents/${a.owner.id === actor.user.id ? a.slug : a.id}`;
 
-  // Every agent the caller can load: their own and those shared with them. The
-  // list's default view is 'mine', which would silently drop shared agents from
-  // completion and from the resource listing.
+  // Every agent the caller can load: their own and those shared with them and
+  // accepted. The list's default view is 'mine', which would silently drop
+  // shared agents from completion and from the resource listing; a share not
+  // accepted yet loads nothing, so it is not offered either.
   const reachableAgents = async () => [
     ...(await listRepoAgents(actor, { view: 'mine' })),
-    ...(await listRepoAgents(actor, { view: 'shared' })),
+    ...(await listRepoAgents(actor, { view: 'shared' })).filter((a) => !a.awaitingAccept),
   ];
 
   const completeAgent = async (value: string | undefined) => {

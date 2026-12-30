@@ -13,7 +13,21 @@
  * MCP does.
  */
 import { createHash } from 'node:crypto';
-import { and, asc, desc, eq, inArray, isNull, lt, lte, max, ne, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  getTableColumns,
+  inArray,
+  isNull,
+  lt,
+  lte,
+  max,
+  ne,
+  not,
+  sql,
+} from 'drizzle-orm';
 import {
   AGENT_REPO,
   HARNESSES,
@@ -93,11 +107,13 @@ import {
 } from './access.js';
 import {
   assertAccepted,
+  changedSincePin,
   briefIndex,
   connectionOf,
   harnessVerdict,
   harnessVerdicts,
   pastPin,
+  pinnedRecipient,
   runningBriefs,
   insertImportedMemories,
   liveMemories,
@@ -1246,7 +1262,14 @@ export async function listPromptProposals(
   actor: Actor,
   idOrSlug: string,
 ): Promise<PromptProposalDto[]> {
-  const { agent } = await requireRepoAgent(idOrSlug, actor, 'prompt');
+  const access = await requireRepoAgent(idOrSlug, actor, 'prompt');
+  const { agent } = access;
+  // Changes nobody has accepted are newer than anything a pinned recipient
+  // runs, so their connection does not read them; the person reviews them in the app.
+  if (actor.kind !== 'user' && pinnedRecipient(access, actor.user.id))
+    throw forbidden(
+      `You run v${access.recipient?.acceptedVersion ?? 0} of '${agent.slug}', the version you accepted. The changes waiting for review are read in On My Radar.`,
+    );
   const t = schema.repoAgentPromptProposals;
   const rows = await getDb()
     .select()
@@ -1455,14 +1478,23 @@ async function profileDto(row: ProfileRow): Promise<ProfileDto> {
   };
 }
 
+/**
+ * An agent's tool profiles. A connection of a pinned recipient gets those it
+ * runs: a profile changed since they accepted is left out, as `load_agent`
+ * leaves it out. The person reads them all, to review the update.
+ */
 export async function listProfiles(actor: Actor, idOrSlug: string): Promise<ProfileDto[]> {
-  const { agent } = await requireRepoAgent(idOrSlug, actor, 'read');
-  const rows = await getDb()
-    .select()
+  const access = await requireRepoAgent(idOrSlug, actor, 'read');
+  const pinnedFor = actor.kind === 'user' ? null : pinnedRecipient(access, actor.user.id);
+  return Promise.all((await profilesAsRun(access.agent.id, pinnedFor)).map(profileDto));
+}
+
+async function profilesAsRun(agentId: string, pinnedFor: string | null): Promise<ProfileRow[]> {
+  return getDb()
+    .select(getTableColumns(schema.agentProfiles))
     .from(schema.agentProfiles)
-    .where(eq(schema.agentProfiles.agentId, agent.id))
+    .where(and(eq(schema.agentProfiles.agentId, agentId), not(changedSincePin(agentId, pinnedFor))))
     .orderBy(asc(schema.agentProfiles.harness));
-  return Promise.all(rows.map(profileDto));
 }
 
 async function upsertProfile(
@@ -3059,10 +3091,8 @@ export async function exportAgent(actor: Actor, idOrSlug: string): Promise<Impor
   const { agent } = access;
   const prompt = agent.promptVersion ? await getPromptVersion(actor, agent.id) : null;
   const memories = access.memory === 'none' ? [] : await liveMemories(agent.id);
-  const profiles = await getDb()
-    .select()
-    .from(schema.agentProfiles)
-    .where(eq(schema.agentProfiles.agentId, agent.id));
+  // The profiles as the caller runs them, like the prompt.
+  const profiles = await profilesAsRun(agent.id, pinnedRecipient(access, actor.user.id));
   // The briefs the caller runs, as the prompt is the version they run — none
   // before a recipient accepts, as memory is left out when it is not shared.
   const briefs = await acceptedBriefs(access, actor.user.id);

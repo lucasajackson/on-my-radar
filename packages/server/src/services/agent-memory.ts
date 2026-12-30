@@ -625,14 +625,25 @@ export function composeLoad(input: {
 /**
  * The profile a tool gets: its own, else `default`, else none. The alias table
  * in the contract folds the names agents guess (`codex-cli`, `claude_code`).
+ *
+ * A pinned recipient (`pinnedFor`, their user id) runs the profile as it stood
+ * when they accepted, as they run the prompt: a profile changed since then is
+ * left out rather than replaced by another one, until they take the update.
+ * Compared in Postgres against the stored timestamps, as `runningBriefs` does.
  */
 export async function resolveProfile(
   agentId: string,
   harness: string | undefined,
+  pinnedFor: string | null = null,
 ): Promise<LoadedProfileDto | null> {
   const key: ProfileKey | null = harness ? resolveHarness(harness) : null;
   const rows = await getDb()
-    .select()
+    .select({
+      harness: schema.agentProfiles.harness,
+      settings: schema.agentProfiles.settings,
+      addendum: schema.agentProfiles.addendum,
+      changedSincePin: changedSincePin(agentId, pinnedFor),
+    })
     .from(schema.agentProfiles)
     .where(
       and(
@@ -643,9 +654,26 @@ export async function resolveProfile(
   const row =
     (key ? rows.find((r) => r.harness === key) : undefined) ??
     rows.find((r) => r.harness === 'default');
-  return row
+  return row && !row.changedSincePin
     ? { harness: row.harness as ProfileKey, settings: row.settings, addendum: row.addendum }
     : null;
+}
+
+/**
+ * Whether a profile row was written after `pinnedFor` accepted the agent;
+ * always false for nobody pinned.
+ */
+export function changedSincePin(agentId: string, pinnedFor: string | null) {
+  return pinnedFor
+    ? sql<boolean>`coalesce(${schema.agentProfiles.updatedAt} > (
+        SELECT accepted_at FROM agent_recipients
+         WHERE agent_id = ${agentId}::uuid AND user_id = ${pinnedFor}::uuid), true)`
+    : sql<boolean>`false`;
+}
+
+/** The user id whose acceptance pins what `access` runs, or null when nothing is pinned. */
+export function pinnedRecipient(access: RepoAgentAccess, userId: string): string | null {
+  return access.recipient && !access.recipient.followUpdates ? userId : null;
 }
 
 /**
@@ -884,7 +912,7 @@ export async function loadAgent(
     sessionId: session.id,
     verdict: await harnessVerdict({ sessionId: session.id, harness: session.harness }),
     prompt,
-    profile: await resolveProfile(agent.id, named.harness),
+    profile: await resolveProfile(agent.id, named.harness, pinnedRecipient(access, actor.user.id)),
     memories,
     memoryShared,
     budget: input.budget,
