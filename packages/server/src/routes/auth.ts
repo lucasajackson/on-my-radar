@@ -23,7 +23,6 @@ import {
   ensureDefaultWorkspace,
   findOrCreateUser,
   findUserByEmail,
-  SIGNUP_REFUSED,
   touchLastSeen,
   type UserRow,
 } from '../auth/accounts.js';
@@ -831,14 +830,7 @@ async function finishIdentitySignIn(
   handoff?: NativeHandoff,
 ): Promise<Response> {
   const fail = (reason: string) => c.redirect(`/login?error=${encodeURIComponent(reason)}`);
-  let resolved;
-  try {
-    resolved = await resolveIdentityUser(provider, profile);
-  } catch (err) {
-    // An extension's sign-up policy said no (`auth/accounts.ts`): say so on the login screen.
-    if (err instanceof ApiError && err.code === SIGNUP_REFUSED) return fail(err.message);
-    throw err;
-  }
+  const resolved = await resolveIdentityUser(provider, profile);
   if ('refusal' in resolved) return fail(resolved.refusal);
   const { user, created } = resolved;
 

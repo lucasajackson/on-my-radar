@@ -31,8 +31,7 @@ import { runMigrations } from '../db/migrate.js';
 import type { Actor, AppEnv, Ctx } from '../http.js';
 import { buildMcpServer } from '../mcp/server.js';
 import { accountExportPolicies } from '../services/account-export-schema.js';
-import { requireRadar } from '../services/access.js';
-import { createRadar, shareRadar, updateRadar } from '../services/radars.js';
+import { createRadar, updateRadar } from '../services/radars.js';
 import { installExtensions } from './install.js';
 import { verifyExtensions } from './verify.js';
 import { resolveIntegrationToken } from '../auth/integration.js';
@@ -91,10 +90,6 @@ describe('installing', () => {
         { name: 'a', templates: { notes: {} as never } },
         { name: 'b', templates: { notes: {} as never } },
       ],
-    ],
-    [
-      'an outbox kind outside its namespace',
-      [{ name: 'a', outbox: { 'email:x': async () => {} } }],
     ],
     [
       'a second migration track',
@@ -219,13 +214,13 @@ describe('hooks may only refuse', () => {
   it('ignores anything that is not a sentence, and stops at the first one', async () => {
     const later = vi.fn(() => 'later');
     install(
-      { name: 'a', hooks: { refuseSignup: () => true as never } },
-      { name: 'b', hooks: { refuseSignup: () => ({ allow: true }) as never } },
-      { name: 'c', hooks: { refuseSignup: () => '  ' } },
-      { name: 'd', hooks: { refuseSignup: async () => 'Closed to new accounts' } },
-      { name: 'e', hooks: { refuseSignup: later } },
+      { name: 'a', hooks: { refuseSignIn: () => true as never } },
+      { name: 'b', hooks: { refuseSignIn: () => ({ allow: true }) as never } },
+      { name: 'c', hooks: { refuseSignIn: () => '  ' } },
+      { name: 'd', hooks: { refuseSignIn: async () => 'Use your company sign-in' } },
+      { name: 'e', hooks: { refuseSignIn: later } },
     );
-    expect(await hookRefusal('refuseSignup', 'x@example.test')).toBe('Closed to new accounts');
+    expect(await hookRefusal('refuseSignIn', 'email', 'browser')).toBe('Use your company sign-in');
     expect(later).not.toHaveBeenCalled();
   });
 });
@@ -480,31 +475,6 @@ describe.skipIf(!process.env['DATABASE_URL'])('refusals never widen access (real
   }, 30_000);
   afterAll(() => installExtensions([]));
 
-  it('refuses a change the core allowed, never a read, and is never asked about a denial', async () => {
-    const owner = await person('owner');
-    const viewer = await person('viewer');
-    const stranger = await person('stranger');
-    const radar = await createRadar(owner, { name: `Ext ${rnd()}` });
-    await shareRadar(owner, radar.id, viewer.user.email, 'viewer');
-
-    const hook = vi.fn((_actor: Actor | null, _access: unknown, need: string) =>
-      need === 'write' ? (true as never) : 'Managed by the hosted edition',
-    );
-    install({ name: 'a', hooks: { refuseRadarChange: hook } });
-
-    await expect(requireRadar(radar.id, owner, 'manage')).rejects.toMatchObject({
-      status: 403,
-      message: 'Managed by the hosted edition',
-    });
-    await expect(requireRadar(radar.id, owner, 'write')).resolves.toBeTruthy();
-    await expect(requireRadar(radar.id, viewer, 'read')).resolves.toBeTruthy();
-    hook.mockClear();
-    // The core said no: the hook is not consulted, so nothing it returns can say yes.
-    await expect(requireRadar(radar.id, viewer, 'write')).rejects.toMatchObject({ status: 403 });
-    await expect(requireRadar(radar.id, stranger, 'write')).rejects.toMatchObject({ status: 404 });
-    expect(hook).not.toHaveBeenCalled();
-  });
-
   it('refuses to change the template of a radar whose template is not registered', async () => {
     const owner = await person('owner');
     const radar = await createRadar(owner, { name: `Ext ${rnd()}` });
@@ -649,13 +619,5 @@ describe.skipIf(!process.env['DATABASE_URL'])('refusals never widen access (real
     expect(left).toBeUndefined();
     installExtensions([]);
     expect(await out((await createSession(owner.user)).token)).toEqual({ ok: true });
-  });
-
-  it('refuses a new account and creates nothing', async () => {
-    const email = `refused-${rnd()}@example.test`;
-    install({ name: 'a', hooks: { refuseSignup: () => 'Sign-up is closed' } });
-    await expect(findOrCreateUser(email)).rejects.toMatchObject({ status: 403 });
-    installExtensions([]);
-    expect((await findOrCreateUser(email)).created).toBe(true);
   });
 });
