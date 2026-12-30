@@ -61,14 +61,36 @@ function decodeEntities(value: string): string {
     .trim();
 }
 
-/** Meta-tag scraping without an HTML parser dependency; good enough for OG tags. */
-function readMeta(html: string, names: string[]): string | null {
+/**
+ * The attributes of every `<meta …>` tag: what follows each `<meta`, up to the
+ * first `>` after it.
+ *
+ * Meta-tag scraping without an HTML parser dependency; good enough for OG tags.
+ * The page is somebody else's and may be anything up to the size cap, so it is
+ * walked once, left to right: each step starts where the last one ended, and
+ * the cost follows the page's length whatever the page holds.
+ */
+function metaTags(html: string): string[] {
+  const tags: string[] = [];
+  const open = /<meta/gi;
+  while (open.exec(html)) {
+    const end = html.indexOf('>', open.lastIndex);
+    // No tag closes after this point, so none of the remaining ones can either.
+    if (end === -1) break;
+    tags.push(html.slice(open.lastIndex, end));
+    open.lastIndex = end + 1;
+  }
+  return tags;
+}
+
+/** The content of the first tag carrying one of `names`, tried in order. */
+function readMeta(tags: string[], names: string[]): string | null {
   for (const name of names) {
-    const pattern = new RegExp(
-      `<meta[^>]+(?:property|name)\\s*=\\s*["']${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["'][^>]*>`,
+    const named = new RegExp(
+      `[\\s\\S](?:property|name)\\s*=\\s*["']${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["']`,
       'i',
     );
-    const tag = pattern.exec(html)?.[0];
+    const tag = tags.find((attributes) => named.test(attributes));
     if (!tag) continue;
     const content = /content\s*=\s*["']([^"']*)["']/i.exec(tag)?.[1];
     if (content?.trim()) return decodeEntities(content).slice(0, 500);
@@ -76,9 +98,21 @@ function readMeta(html: string, names: string[]): string | null {
   return null;
 }
 
+/** The first `<title>` whose closing tag comes within 500 characters. */
 function readTitle(html: string): string | null {
-  const match = /<title[^>]*>([\s\S]{0,500}?)<\/title>/i.exec(html);
-  return match?.[1] ? decodeEntities(match[1].replace(/\s+/g, ' ')).slice(0, 300) : null;
+  const open = /<title/gi;
+  while (open.exec(html)) {
+    const start = html.indexOf('>', open.lastIndex) + 1;
+    if (start === 0) return null;
+    const window = html.slice(start, start + 500 + '</title>'.length);
+    const close = /<\/title>/i.exec(window);
+    if (close) {
+      const text = window.slice(0, close.index);
+      return text ? decodeEntities(text.replace(/\s+/g, ' ')).slice(0, 300) : null;
+    }
+    open.lastIndex = start;
+  }
+  return null;
 }
 
 /**
@@ -138,13 +172,14 @@ export async function unfurl(rawUrl: string): Promise<LinkPreviewDto | null> {
       }
 
       const html = res.body;
-      const image = readMeta(html, ['og:image', 'twitter:image', 'twitter:image:src']);
+      const meta = metaTags(html);
+      const image = readMeta(meta, ['og:image', 'twitter:image', 'twitter:image:src']);
 
       return {
-        title: readMeta(html, ['og:title', 'twitter:title']) ?? readTitle(html),
-        description: readMeta(html, ['og:description', 'twitter:description', 'description']),
+        title: readMeta(meta, ['og:title', 'twitter:title']) ?? readTitle(html),
+        description: readMeta(meta, ['og:description', 'twitter:description', 'description']),
         siteName:
-          readMeta(html, ['og:site_name']) ?? bareHost(current.hostname).replace(/^www\./, ''),
+          readMeta(meta, ['og:site_name']) ?? bareHost(current.hostname).replace(/^www\./, ''),
         imageUrl: image ? safeImageUrl(image, current) : null,
         fetchedAt: new Date().toISOString(),
       };
