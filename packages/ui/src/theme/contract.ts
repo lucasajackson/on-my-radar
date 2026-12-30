@@ -8,7 +8,7 @@
  */
 export const THEME_API = 1;
 
-type Kind = 'colour' | 'font' | 'length' | 'shadow';
+type Kind = 'colour' | 'font' | 'length' | 'shadow' | 'percentage';
 
 /** Every token a theme must give, in both schemes, and what kind of value it holds. */
 export const THEME_TOKENS = {
@@ -64,6 +64,20 @@ export const OPTIONAL_THEME_TOKENS = {
   highlight: 'colour',
   /** An added line in a text diff. */
   'diff-add': 'colour',
+  /**
+   * How far the focus ring, a field's focus border, checkboxes, radios and the primary button
+   * move from a radar's accent (and, outside one, the core's own) to the theme's `focus` and
+   * `primary` colours. 0% (the default) keeps them; 100% paints them in the theme's everywhere.
+   */
+  'primary-weight': 'percentage',
+  /** A signed-in page's title. Unset, each page keeps its own size. */
+  'text-title': 'length',
+  /** Body text on a signed-in page. Unset, 1rem. */
+  'text-body': 'length',
+  /** The widest a settings, list or reading page grows. Unset, each page keeps its own. */
+  'page-narrow': 'length',
+  /** The widest a radar, the home page or an agent's page grows. Unset, each keeps its own. */
+  'page-wide': 'length',
 } as const satisfies Record<string, Kind>;
 
 export type ThemeToken = keyof typeof THEME_TOKENS;

@@ -220,7 +220,7 @@ export function RadarEmailCapture({ radarId, isDropBox }: { radarId: string; isD
           <label className="flex items-start gap-3">
             <input
               type="checkbox"
-              className="mt-0.5 h-4 w-4 accent-[color:var(--accent-from)]"
+              className="mt-0.5 h-4 w-4"
               checked={settings.enabled}
               disabled={
                 busy || (!settings.enabled && (!settings.available || !settings.identityConfigured))

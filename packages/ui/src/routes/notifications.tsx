@@ -56,7 +56,10 @@ export function NotificationsRoute() {
   const unreadIds = items.filter((n) => !n.read).map((n) => n.id);
 
   return (
-    <div className="mx-auto flex max-w-[820px] flex-col gap-4 px-4 py-5 sm:px-6">
+    <div
+      data-omr-page="narrow"
+      className="mx-auto flex max-w-[var(--omr-page-narrow,820px)] flex-col gap-4 px-4 py-5 sm:px-6"
+    >
       <header className="flex flex-wrap items-center gap-3">
         {/*
           `basis-full` below `sm`, so the controls wrap onto their own line
@@ -65,7 +68,12 @@ export function NotificationsRoute() {
           the buttons — this page had never been seen at a phone width.
         */}
         <div className="min-w-0 basis-full sm:flex-1 sm:basis-auto">
-          <h1 className="text-[21px] font-semibold tracking-tight">Activity</h1>
+          <h1
+            data-omr-title
+            className="text-[length:var(--omr-text-title,21px)] font-semibold tracking-tight"
+          >
+            Activity
+          </h1>
           {/* Silent at zero. The empty state below is the one place this
               product says "nothing outstanding", and it said it here as well —
               the same fact, twice, 200px apart. */}
@@ -85,9 +93,7 @@ export function NotificationsRoute() {
             style={{
               borderColor: unreadOnly ? 'var(--omr-primary)' : 'var(--omr-line-strong)',
               color: unreadOnly ? 'var(--omr-primary)' : undefined,
-              background: unreadOnly
-                ? 'color-mix(in srgb, var(--omr-primary) 14%, var(--omr-surface))'
-                : undefined,
+              background: unreadOnly ? 'var(--omr-primary-soft)' : undefined,
             }}
             onClick={() => setUnreadOnly((v) => !v)}
           >

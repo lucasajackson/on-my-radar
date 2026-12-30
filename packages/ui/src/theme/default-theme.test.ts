@@ -4,7 +4,7 @@
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { THEME_TOKENS, type UiTheme } from './contract';
+import { OPTIONAL_THEME_TOKENS, THEME_TOKENS, type UiTheme } from './contract';
 import { runThemeContract } from './kit';
 import { DEFAULT_THEME, RENAMED, STYLES_CSS, legacy } from './test-support';
 
@@ -89,6 +89,27 @@ describe('the default theme', () => {
     expect(runThemeContract(DEFAULT_THEME)).toEqual([]);
   });
 
+  it('reads every token a theme must give, and every optional one', () => {
+    const src = new URL('..', import.meta.url);
+    const walk = (dir: URL): URL[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+        e.isDirectory()
+          ? walk(new URL(`${e.name}/`, dir))
+          : /\.(tsx?|css)$/.test(e.name) &&
+              !/\.test\.tsx?$/.test(e.name) &&
+              e.name !== 'default.css'
+            ? [new URL(e.name, dir)]
+            : [],
+      );
+    const code = walk(src)
+      .map((file) => readFileSync(file, 'utf8'))
+      .join('\n');
+    const unread = [...Object.keys(THEME_TOKENS), ...Object.keys(OPTIONAL_THEME_TOKENS)].filter(
+      (name) => !code.includes(`var(--omr-${name})`) && !code.includes(`var(--omr-${name},`),
+    );
+    expect(unread).toEqual([]);
+  });
+
   it('declares its layer under the theme layer, before anything else', () => {
     expect(STYLES_CSS.trimStart()).toMatch(/^(\/\*[\s\S]*?\*\/\s*)?@layer omr-default, omr-theme;/);
   });
@@ -117,6 +138,16 @@ describe('the contract kit', () => {
     ['a colour for a shadow', broken({ shadow: '#000' }), /--omr-shadow is not a box-shadow/],
     ['a malformed length', broken({ 'touch-min': '4..4px' }), /touch-min is not a px or rem/],
     ['a see-through canvas', broken({ canvas: '#fafafa80' }), /--omr-canvas is not opaque/],
+    [
+      'a weight over 100%',
+      broken({ 'primary-weight': '120%' }),
+      /primary-weight is not a percentage/,
+    ],
+    [
+      'a weight that is not a percentage',
+      broken({ 'primary-weight': '1' }),
+      /primary-weight is not/,
+    ],
     [
       'a translucent primary',
       broken({ primary: '#00000080', 'on-primary': '#fff' }),

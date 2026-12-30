@@ -133,6 +133,8 @@ const pixels = (value: string): number | undefined => {
 /** A font-family list: quoted names, or unquoted names that do not start with a digit. */
 const FONT_LIST =
   /^(?:var\(--omr-[a-z-]+\)|(?:'[^']+'|"[^"]+"|[a-z_-][\w-]*(?: [a-z_-][\w-]*)*)(?:,\s*(?:'[^']+'|"[^"]+"|[a-z_-][\w-]*(?: [a-z_-][\w-]*)*))*)$/i;
+/** 0% to 100%. */
+const PERCENTAGE = /^(?:100(?:\.0+)?|\d{1,2}(?:\.\d+)?)%$/;
 const LENGTH = new RegExp(String.raw`^-?${NUM}(?:px|rem)$|^-?0$`);
 
 /**
@@ -222,6 +224,8 @@ export function runThemeContract(theme: UiTheme): string[] {
         say(`--omr-${name} is not a colour this kit can read: ${value}`);
       else if (kind === 'length' && pixels(value) === undefined)
         say(`--omr-${name} is not a px or rem length: ${value}`);
+      else if (kind === 'percentage' && !PERCENTAGE.test(value.trim()))
+        say(`--omr-${name} is not a percentage from 0% to 100%: ${value}`);
       else if (kind === 'font' && !FONT_LIST.test(value.trim()))
         say(`--omr-${name} is not a font-family list: ${value}`);
       else if (kind === 'shadow') {

@@ -71,13 +71,19 @@ export function TagRoute() {
   }
 
   return (
-    <div className="mx-auto flex max-w-[760px] flex-col gap-4 px-4 py-5 sm:px-6">
+    <div
+      data-omr-page="narrow"
+      className="mx-auto flex max-w-[var(--omr-page-narrow,760px)] flex-col gap-4 px-4 py-5 sm:px-6"
+    >
       <header className="flex flex-wrap items-start gap-3">
         <span className="mt-0.5 text-[color:var(--accent-from)]">
           <Hash className="h-5 w-5" />
         </span>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[19px] leading-tight font-semibold tracking-tight">
+          <h1
+            data-omr-title
+            className="truncate text-[length:var(--omr-text-title,19px)] leading-tight font-semibold tracking-tight"
+          >
             #{tag}
           </h1>
           <p className="instrument mt-1">

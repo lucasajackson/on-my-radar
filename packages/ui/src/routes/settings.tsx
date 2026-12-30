@@ -111,9 +111,15 @@ export function SettingsLayout() {
   const current = sections.find((section) => section.key === active);
   useDocumentTitle(current ? `${current.label} · Settings` : 'Settings');
   return (
-    <div className="mx-auto flex w-full max-w-[760px] flex-col gap-6 px-4 py-6 sm:px-6">
+    <div
+      data-omr-page="narrow"
+      className="mx-auto flex w-full max-w-[var(--omr-page-narrow,760px)] flex-col gap-6 px-4 py-6 sm:px-6"
+    >
       <header>
-        <h1 className="text-[21px] font-semibold tracking-tight">
+        <h1
+          data-omr-title
+          className="text-[length:var(--omr-text-title,21px)] font-semibold tracking-tight"
+        >
           {current ? (
             <>
               <span className="lg:hidden">{current.label}</span>

@@ -18,7 +18,7 @@
     --omr-text-subtle: #999999;
     --omr-primary: color-mix(in srgb, #60a5fa 80%, var(--omr-text));
     --omr-primary-hover: color-mix(in srgb, var(--omr-primary) 88%, #fff);
-    --omr-primary-soft: color-mix(in srgb, var(--omr-primary) 14%, transparent);
+    --omr-primary-soft: color-mix(in srgb, var(--omr-primary) 14%, var(--omr-surface));
     --omr-on-primary: color-mix(in srgb, #1e1b4b 85%, #000);
     --omr-focus: var(--omr-primary);
     --omr-danger: #ff6b6b;
@@ -34,7 +34,8 @@
     --omr-font-mono:
       ui-monospace, 'SF Mono', SFMono-Regular, 'JetBrains Mono', Menlo, Consolas, monospace;
     --omr-font-display: var(--omr-font-ui);
-    --omr-radius-sm: 6px;
+    /* Controls and menus share one corner in this theme. */
+    --omr-radius-sm: 10px;
     --omr-radius-md: 10px;
     --omr-radius-card: 14px;
     --omr-radius-pill: 999px;
@@ -45,6 +46,8 @@
     --omr-shade: #000;
     --omr-highlight: #fff;
     --omr-diff-add: #2f9e44;
+    /* Radar accents keep the focus ring and the primary button; a theme may move them to its own. */
+    --omr-primary-weight: 0%;
   }
 
   :root[data-theme='light'] {

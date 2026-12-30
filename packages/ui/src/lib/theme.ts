@@ -78,6 +78,8 @@ export function accentStyle(accent: string | undefined): React.CSSProperties {
     ['--accent-to' as string]: value.to,
     ['--accent-ink' as string]: value.ink,
     ['--accent' as string]: 'var(--accent-from)',
+    // A radar's focus ring is its accent; outside every radar it is the theme's (styles.css).
+    ['--accent-focus' as string]: 'var(--accent-from)',
     // The unmixed value, so a themed surface can pull the accent toward its own
     // ink without a self-referential cycle. See `.radar-theme` in styles.css.
     ['--accent-raw-from' as string]: value.from,

@@ -184,7 +184,8 @@ export function RadarSettingsRoute() {
 
   return (
     <div
-      className="mx-auto flex max-w-[760px] flex-col gap-5 px-4 py-5 sm:px-6"
+      data-omr-page="narrow"
+      className="mx-auto flex max-w-[var(--omr-page-narrow,760px)] flex-col gap-5 px-4 py-5 sm:px-6"
       style={accentStyle(radar.accent)}
     >
       <header className="flex items-start gap-3">
@@ -192,7 +193,12 @@ export function RadarSettingsRoute() {
           <RadarGlyph glyph={radar.glyph} className="h-6 w-6" />
         </span>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[21px] font-semibold tracking-tight">{radar.name}</h1>
+          <h1
+            data-omr-title
+            className="truncate text-[length:var(--omr-text-title,21px)] font-semibold tracking-tight"
+          >
+            {radar.name}
+          </h1>
           <p className="instrument mt-1 truncate">
             settings · {templateFor(radar.template).label.toLowerCase()}
             {radar.visibility === 'public' ? ' · public' : ''}

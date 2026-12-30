@@ -45,7 +45,10 @@ export function RadarLayout({
 }: RadarLayoutProps) {
   return (
     <div className={contained ? 'radar-pane' : undefined}>
-      <div className={`mx-auto flex flex-col gap-4 px-4 py-4 sm:px-6 ${measure}`}>
+      <div
+        data-omr-page="wide"
+        className={`mx-auto flex flex-col gap-4 px-4 py-4 sm:px-6 ${measure}`}
+      >
         {rail ? (
           <div className="radar-cols">
             {composer ? <div className="radar-composer">{composer}</div> : null}

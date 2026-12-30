@@ -40,9 +40,17 @@ export function AdminRoute() {
     return <Empty title="Admins only" hint="This screen is for account administrators." />;
   }
   return (
-    <div className="mx-auto flex max-w-[900px] flex-col gap-5 px-4 py-6 sm:px-6">
+    <div
+      data-omr-page="narrow"
+      className="mx-auto flex max-w-[var(--omr-page-narrow,900px)] flex-col gap-5 px-4 py-6 sm:px-6"
+    >
       <header>
-        <h1 className="text-[21px] font-semibold tracking-tight">Admin</h1>
+        <h1
+          data-omr-title
+          className="text-[length:var(--omr-text-title,21px)] font-semibold tracking-tight"
+        >
+          Admin
+        </h1>
         <p className="instrument mt-1">This instance, its people, and what agents may run on.</p>
       </header>
 

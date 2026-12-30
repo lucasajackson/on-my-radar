@@ -82,13 +82,15 @@ export function NewAgentRoute() {
     })();
 
   return (
-    <div className="repo-page new-agent" style={accentStyle(accent)}>
+    <div data-omr-page="wide" className="repo-page new-agent" style={accentStyle(accent)}>
       <Link to="/repo" className="btn btn-ghost agent-back hidden lg:inline-flex">
         <ArrowLeft className="h-4 w-4" />
         Agents
       </Link>
       <header className="repo-head">
-        <h1 className="repo-title">New agent</h1>
+        <h1 data-omr-title className="repo-title">
+          New agent
+        </h1>
         <Link to="/repo" className="btn">
           Cancel
         </Link>

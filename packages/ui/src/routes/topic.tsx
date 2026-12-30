@@ -83,7 +83,10 @@ export function TopicRoute() {
   if (error) return <QueryError error={error} resource="Array" retry={() => refetch()} />;
   if (!data) {
     return (
-      <div className="mx-auto max-w-[760px] px-4 py-5 sm:px-6">
+      <div
+        data-omr-page="narrow"
+        className="mx-auto max-w-[var(--omr-page-narrow,760px)] px-4 py-5 sm:px-6"
+      >
         <Empty
           title="Array not found"
           hint="It may have been deleted, or shared with a different account."
@@ -144,7 +147,8 @@ export function TopicRoute() {
 
   return (
     <div
-      className="mx-auto flex max-w-[760px] flex-col gap-6 px-4 py-5 sm:px-6"
+      data-omr-page="narrow"
+      className="mx-auto flex max-w-[var(--omr-page-narrow,760px)] flex-col gap-6 px-4 py-5 sm:px-6"
       style={accentStyle(topic.accent)}
     >
       <header className="flex items-start gap-3">
@@ -152,7 +156,12 @@ export function TopicRoute() {
           <Users className="h-6 w-6" />
         </span>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[21px] font-semibold tracking-tight">{topic.name}</h1>
+          <h1
+            data-omr-title
+            className="truncate text-[length:var(--omr-text-title,21px)] font-semibold tracking-tight"
+          >
+            {topic.name}
+          </h1>
           <p className="instrument mt-1">
             {[
               `${topic.radarCount} radar${topic.radarCount === 1 ? '' : 's'}`,

@@ -190,7 +190,10 @@ function RadarContent() {
           className="radar-header sticky top-0 z-20"
           style={{ background: 'var(--omr-canvas)' }}
         >
-          <div className={`mx-auto flex ${measure} items-start gap-3 px-4 pt-5 pb-3 sm:px-6`}>
+          <div
+            data-omr-page="wide"
+            className={`mx-auto flex ${measure} items-start gap-3 px-4 pt-5 pb-3 sm:px-6`}
+          >
             <span className="mt-0.5 text-[color:var(--accent-from)]">
               {isSmart ? (
                 <Target className="h-5 w-5" />
@@ -199,7 +202,10 @@ function RadarContent() {
               )}
             </span>
             <div className="min-w-0 flex-1">
-              <h1 className="truncate text-[19px] leading-tight font-semibold tracking-tight">
+              <h1
+                data-omr-title
+                className="truncate text-[length:var(--omr-text-title,19px)] leading-tight font-semibold tracking-tight"
+              >
                 <span className="theme-headline">{radar.name}</span>
               </h1>
               {/* One line everywhere, with the whole of it in `title`. A tagline that wrapped made the
