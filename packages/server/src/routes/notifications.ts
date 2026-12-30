@@ -4,6 +4,7 @@ import {
   removePushDevice,
 } from '../services/push-devices.js';
 import { apnsConfigured } from '../services/apns.js';
+import { writeAsAgent } from '../services/agents.js';
 /**
  * The notification stream, its read state, and the settings that govern it.
  *
@@ -45,10 +46,10 @@ import {
 
 export const notificationRoutes = new Hono<AppEnv>();
 
+// `session` reads or clears a loaded agent's own queue, as it does on MCP.
 notificationRoutes.get('/', async (c) => {
-  const actor = requireActor(c);
-  const query = readQuery(c, listNotificationsSchema);
-  return c.json(await listNotifications(actor, query));
+  const { session, ...query } = readQuery(c, listNotificationsSchema);
+  return c.json(await listNotifications(await writeAsAgent(requireActor(c), session), query));
 });
 
 /**
@@ -57,14 +58,13 @@ notificationRoutes.get('/', async (c) => {
  * grouped by radar.
  */
 notificationRoutes.get('/counts', async (c) => {
-  const actor = requireActor(c);
-  return c.json(await notificationCounts(actor, readQuery(c, notificationCountsSchema).box));
+  const { session, box } = readQuery(c, notificationCountsSchema);
+  return c.json(await notificationCounts(await writeAsAgent(requireActor(c), session), box));
 });
 
 notificationRoutes.post('/read', async (c) => {
-  const actor = requireActor(c);
-  const input = await readJson(c, markNotificationsReadSchema);
-  return c.json(await markRead(actor, input));
+  const { session, ...input } = await readJson(c, markNotificationsReadSchema);
+  return c.json(await markRead(await writeAsAgent(requireActor(c), session), input));
 });
 
 /**

@@ -634,6 +634,23 @@ describe.skipIf(!process.env['DATABASE_URL'])('charter S3 and S4 (real postgres)
       ).rejects.toMatchObject({ code: 'already_ratified' });
     });
 
+    it('audits a decider named without a date', async () => {
+      const id = await fresh();
+      const { adr } = await propose(id, 'all billing truth', 'payment truth only');
+      await decideAdr(owner, adr.id, { decision: 'accept', decidedBy: 'Lucas' });
+      const audit = await getDb().execute<{ meta: Record<string, string> }>(
+        sql`SELECT meta FROM audit_log WHERE action = 'adr.decide.dated' AND subject_id = ${adr.id}`,
+      );
+      expect(audit.rows[0]?.meta).toMatchObject({ decidedBy: 'Lucas' });
+      // An undated decision names nobody, so it writes no such row.
+      const plain = (await propose(await fresh(), 'all billing truth', 'payment truth only')).adr;
+      await decideAdr(owner, plain.id, { decision: 'accept' });
+      const none = await getDb().execute(
+        sql`SELECT 1 FROM audit_log WHERE action = 'adr.decide.dated' AND subject_id = ${plain.id}`,
+      );
+      expect(none.rows).toHaveLength(0);
+    });
+
     it('refuses a future date, a date before 2000, and a date on anything but accept', async () => {
       const id = await fresh();
       const { adr } = await propose(id, 'all billing truth', 'payment truth only');

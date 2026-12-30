@@ -546,7 +546,8 @@ async function decideOnce(
       arbitrate: (tx) => record(tx, adrId),
     },
   );
-  if (decided && input.decidedAt !== undefined)
+  // Audited whenever the caller supplied either: a decider named alone is a historical claim too.
+  if (decided && dated)
     await recordAudit(actor, 'adr.decide.dated', 'blip', adrId, {
       radarId: radar.id,
       decidedAt: decided.at.toISOString(),

@@ -1075,6 +1075,97 @@ describe.skipIf(!process.env['DATABASE_URL'])('the Agent Repo over MCP', () => {
     expect(res.status).toBe(403);
   });
 
+  it('REST takes the load session on deletes and on the notification queue, as MCP does', async () => {
+    const agent = await createRepoAgent(owner, {
+      name: 'Rest Queue',
+      slug: 'rest-queue',
+      prompt: 'p',
+    });
+    const { access } = await grant(owner, 'omr_agent_repo_rest_queue');
+    const other = (await grant(owner, 'omr_agent_repo_rest_other')).access;
+    const rest = async (
+      path: string,
+      init: { method?: string; body?: unknown } = {},
+      token = access,
+    ) => {
+      const res = await fetch(new URL(path, endpoint), {
+        method: init.method ?? 'GET',
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+        ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
+      });
+      const body: unknown = await res.json().catch(() => null);
+      return { status: res.status, body };
+    };
+    const loaded = await rest(`/api/repo-agents/${agent.id}/load`, {
+      method: 'POST',
+      body: { harness: 'codex' },
+    });
+    const session = (loaded.body as { loaded: { session: { id: string } } }).loaded.session.id;
+
+    // The agent's queue, not the person's.
+    const [queued] = await getDb()
+      .insert(schema.notifications)
+      .values({
+        userId: owner.user.id,
+        agentId: agent.id,
+        kind: 'mention',
+        groupKey: `rest-queue:${randomToken(6)}`,
+        subject: 'REST-QUEUE',
+        excerpt: 'REST-QUEUE excerpt',
+      })
+      .returning({ id: schema.notifications.id });
+    const ids = (body: unknown) =>
+      (body as { items: Array<{ id: string }> }).items.map((n) => n.id);
+    const theirs = await rest(`/api/notifications?session=${session}`);
+    expect(theirs.status).toBe(200);
+    expect(ids(theirs.body)).toEqual([must(queued).id]);
+    expect(ids((await rest('/api/notifications')).body)).not.toContain(must(queued).id);
+    const counted = await rest(`/api/notifications/counts?session=${session}`);
+    expect(counted.status).toBe(200);
+    const cleared = await rest('/api/notifications/read', {
+      method: 'POST',
+      body: { ids: [must(queued).id], session },
+    });
+    expect(cleared.body).toMatchObject({ updated: 1 });
+    // A session is bound to the connection that loaded it.
+    expect((await rest(`/api/notifications?session=${session}`, {}, other)).status).toBe(400);
+
+    // Deletes take it too: the agent's own blip and comment, and only on its own connection.
+    const radar = await createRadar(owner, { name: 'Rest deletes' });
+    const blip = (
+      (
+        await rest(`/api/radars/${radar.id}/blips`, {
+          method: 'POST',
+          body: { body: 'mine', session },
+        })
+      ).body as { blip: { id: string } }
+    ).blip.id;
+    const comment = (
+      (
+        await rest(`/api/blips/${blip}/comments`, {
+          method: 'POST',
+          body: { body: 'note', session },
+        })
+      ).body as { comment: { id: string } }
+    ).comment.id;
+    expect(
+      (await rest(`/api/comments/${comment}?session=${session}`, { method: 'DELETE' }, other))
+        .status,
+    ).toBe(400);
+    expect(
+      (await rest(`/api/comments/${comment}?session=${session}`, { method: 'DELETE' })).status,
+    ).toBe(204);
+    expect(
+      (await rest(`/api/blips/${blip}?session=${session}`, { method: 'DELETE' }, other)).status,
+    ).toBe(400);
+    expect(
+      (await rest(`/api/blips/${blip}?session=not-a-session`, { method: 'DELETE' })).status,
+    ).toBe(400);
+    expect((await rest(`/api/blips/${blip}?session=${session}`, { method: 'DELETE' })).status).toBe(
+      204,
+    );
+  });
+
   it('queueOf: a session reads and clears the loaded agent’s queue, never the person’s', async () => {
     const agent = await createRepoAgent(owner, { name: 'Queue Agent', slug: 'queue', prompt: 'p' });
     const row = async (agentId: string | null, kind: NotificationKind, subject: string) =>

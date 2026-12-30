@@ -15,6 +15,7 @@ import {
   claimBlipSchema,
   updateBlipSchema,
   releaseCommentSchema,
+  sessionQuerySchema,
   updateCommentSchema,
   updateWebhookSchema,
 } from '@onmyradar/contract';
@@ -112,9 +113,11 @@ blipRoutes.post('/:id/decisions/:requestId/answer', async (c) => {
   return c.json({ request });
 });
 
+// `?session=` deletes as that loaded agent, as delete_blip does on MCP.
 blipRoutes.delete('/:id', async (c) => {
   const actor = requireActor(c);
-  await deleteBlip(actor, c.req.param('id'));
+  const { session } = readQuery(c, sessionQuerySchema);
+  await deleteBlip(actor, c.req.param('id'), { session });
   return c.body(null, 204);
 });
 
@@ -199,7 +202,8 @@ commentRoutes.post('/:id/release', async (c) => {
 
 commentRoutes.delete('/:id', async (c) => {
   const actor = requireActor(c);
-  await deleteComment(actor, c.req.param('id'));
+  const { session } = readQuery(c, sessionQuerySchema);
+  await deleteComment(actor, c.req.param('id'), { session });
   return c.body(null, 204);
 });
 
