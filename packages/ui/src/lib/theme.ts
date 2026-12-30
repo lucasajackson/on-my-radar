@@ -28,7 +28,7 @@ export function applyTheme(preference: ThemePreference): void {
   try {
     localStorage.setItem(STORAGE_KEY, preference);
   } catch {
-    // Private browsing; the server-side preference still applies next load.
+    // Private browsing: the account's own preference is applied again when the session loads.
   }
 }
 

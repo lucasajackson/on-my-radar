@@ -513,7 +513,7 @@ async function sweepCascadedNotifications(
 /**
  * Put a radar into a topic, or take it out with `topicId: null`.
  *
- * **Granting needs both sides; revoking needs either.** Adding requires `manage`
+ * **Granting needs both sides; withdrawing needs the radar's.** Adding requires `manage`
  * on the radar *and* `manage` on the topic, which in practice means owning both.
  * That is deliberately strict: if a topic editor could drop their own radar into
  * somebody else's cascading topic, that radar's access would from then on be
@@ -524,8 +524,8 @@ async function sweepCascadedNotifications(
  * topic's owner, which is what lets `getRadarAccess` skip a topic-owner branch
  * entirely.
  *
- * Removal needs `manage` on only one of the two, because either party should be
- * able to withdraw from the arrangement without the other's cooperation.
+ * Removal needs `manage` on the radar, and nothing on the topic: whoever manages the radar can
+ * withdraw it from the arrangement without the topic's cooperation.
  */
 /**
  * Two kinds of radar are never in a topic, and both are refused here as well as
@@ -1078,7 +1078,7 @@ export async function removeTopicMember(
   const access = await requireTopic(topicId, actor, 'manage');
   if (userId === access.topic.ownerId) throw conflict('The owner cannot be removed');
 
-  // Sweep while the membership still exists to derive the lost radars from.
+  // Their notifications on the radars they reached only through this cascade carry excerpts.
   if (access.topic.cascade) await sweepCascadedNotifications(access.topic, { userId });
 
   await getDb()

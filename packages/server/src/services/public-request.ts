@@ -1,8 +1,8 @@
 /**
- * Public outbound HTTP transport shared by link previews and Web Push.
- * Resolve once, reject every private candidate, and connect only to the vetted
- * addresses. Host and TLS SNI retain the original hostname. Redirects are never
- * followed here: callers must vet each new hop (unfurl) or refuse it (push).
+ * Public outbound HTTP transport for every request to an address a person chose: link
+ * previews, feeds, outbound webhooks and Web Push. Resolve once, reject every private
+ * candidate, and connect only to the vetted addresses. Host and TLS SNI retain the original
+ * hostname. Redirects are never followed here: callers vet each new hop or refuse it.
  */
 import { Resolver } from 'node:dns/promises';
 import { request as httpRequest, type IncomingHttpHeaders } from 'node:http';
