@@ -171,8 +171,7 @@ export const emailDeliverySchema = z
         hasHtml: z.boolean(),
         attachmentCount: z.number().int().min(0).max(EMAIL_LIMITS.attachments),
       })
-      .strict()
-      .optional(),
+      .strict(),
     files: z
       .array(
         z
@@ -249,13 +248,11 @@ export async function authorizeEmailDelivery(input: EmailDelivery) {
         sender: input.sender,
         body: input.body,
         files,
-        email: input.email
-          ? {
-              ...input.email,
-              payloadKey: `${objectPrefix}/email-content.json`,
-              originalKey: `${objectPrefix}/original.eml`,
-            }
-          : null,
+        email: {
+          ...input.email,
+          payloadKey: `${objectPrefix}/email-content.json`,
+          originalKey: `${objectPrefix}/original.eml`,
+        },
       })
       .onConflictDoNothing()
       .returning({ id: emailCaptureReceipts.id });
@@ -306,7 +303,9 @@ export async function finalizeEmailDelivery(id: string, signal?: AbortSignal) {
     .where(eq(emailCaptureReceipts.id, id));
   if (!receipt) throw badRequest('Email delivery was not authorized.');
   if (receipt.completedAt) return { captured: true };
-  if (Date.now() - receipt.createdAt.getTime() > 86400000)
+  // Every receipt is written with its email summary, and cleared only once captured.
+  const email = receipt.email;
+  if (!email || Date.now() - receipt.createdAt.getTime() > 86400000)
     throw badRequest('This upload authorization expired. Send the email again.');
   const [target] = await db
     .select({ radar: radars, owner: users, settings: radarEmailCapture })
@@ -322,11 +321,9 @@ export async function finalizeEmailDelivery(id: string, signal?: AbortSignal) {
     ![target.owner.email.toLowerCase(), ...target.settings.allowedSenders].includes(receipt.sender)
   )
     throw badRequest('Email capture is no longer authorized.');
-  if (receipt.email) {
-    for (const key of [receipt.email.payloadKey, receipt.email.originalKey]) {
-      if (!(await headObject(key, signal)))
-        throw badRequest('Email content upload was not completed.');
-    }
+  for (const key of [email.payloadKey, email.originalKey]) {
+    if (!(await headObject(key, signal)))
+      throw badRequest('Email content upload was not completed.');
   }
   const actor: Actor = { kind: 'webhook', user: target.owner };
   try {
@@ -336,9 +333,7 @@ export async function finalizeEmailDelivery(id: string, signal?: AbortSignal) {
       {
         body: receipt.body,
         attachments: receipt.files,
-        ...(receipt.email?.subject
-          ? { title: receipt.email.subject.slice(0, LIMITS.blipTitle) }
-          : {}),
+        ...(email.subject ? { title: email.subject.slice(0, LIMITS.blipTitle) } : {}),
       },
       {
         signal,
@@ -360,23 +355,13 @@ export async function finalizeEmailDelivery(id: string, signal?: AbortSignal) {
           }
         },
         afterInsert: async (tx, blipId) => {
-          if (receipt.email)
-            await tx.insert(blipEmails).values({
-              ...receipt.email,
-              sentAt: receipt.email.sentAt ? new Date(receipt.email.sentAt) : null,
-              blipId,
-              senderAddress: receipt.sender,
-              receivedAt: receipt.createdAt,
-            });
-          else
-            await tx.insert(blipEmails).values({
-              blipId,
-              senderAddress: receipt.sender,
-              receivedAt: receipt.createdAt,
-              preview: receipt.body.replace(/\s+/g, ' ').slice(0, 220),
-              legacy: true,
-              attachmentCount: receipt.files.length,
-            });
+          await tx.insert(blipEmails).values({
+            ...email,
+            sentAt: email.sentAt ? new Date(email.sentAt) : null,
+            blipId,
+            senderAddress: receipt.sender,
+            receivedAt: receipt.createdAt,
+          });
           await tx
             .update(emailCaptureReceipts)
             .set({ blipId, body: '', files: [], email: null })

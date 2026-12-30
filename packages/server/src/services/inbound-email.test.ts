@@ -25,7 +25,8 @@ import {
 
 vi.mock('./storage.js', async (original) => ({
   ...(await original<typeof StorageModule>()),
-  headObject: vi.fn(),
+  // Every uploaded object is present unless a test says otherwise.
+  headObject: vi.fn(async () => ({ size: 10, contentType: 'text/plain' })),
 }));
 import { headObject } from './storage.js';
 import { must } from '../errors.js';
@@ -75,6 +76,14 @@ describe.skipIf(!process.env['DATABASE_URL'])('email capture (isolated postgres)
     recipient,
     sender: 'owner@example.test',
     body: 'Captured by email',
+    email: {
+      subject: 'Captured',
+      senderName: null,
+      sentAt: null,
+      preview: 'Captured by email',
+      hasHtml: false,
+      attachmentCount: 0,
+    },
     files: [],
   });
   it('atomically creates and enables the default inbox on first username claim', async () => {

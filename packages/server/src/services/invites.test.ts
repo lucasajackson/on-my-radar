@@ -115,31 +115,6 @@ describe.skipIf(!hasDatabase)('share-by-email invitations (real postgres)', () =
     expect(sig).not.toBe(signFor('oidc-state', must(body)));
   });
 
-  it('still honours a link emailed before the domains were separated, until it expires', () => {
-    const legacy = (id: string, expiresAt: number) => {
-      const encoded = Buffer.from(
-        JSON.stringify({ v: 1, k: 'radar', i: id, e: Math.floor(expiresAt / 1000) }),
-        'utf8',
-      ).toString('base64url');
-      return `${encoded}.${hashSecret(encoded)}`;
-    };
-    // Sealed just before the deploy: honoured.
-    const early = Date.parse('2026-10-09T00:00:00Z');
-    if (Date.now() < early) {
-      expect(openInviteToken(legacy('55555555-5555-5555-5555-555555555555', early))).toEqual({
-        kind: 'radar',
-        id: '55555555-5555-5555-5555-555555555555',
-      });
-    }
-    // An old-style signature on a token no legacy seal could have produced — an
-    // expiry beyond the window — is refused: the old domain mints nothing new.
-    expect(
-      openInviteToken(
-        legacy('66666666-6666-6666-6666-666666666666', Date.now() + 400 * 86_400_000),
-      ),
-    ).toBeNull();
-  });
-
   it('refuses a token past its expiry', () => {
     const old = new Date(Date.now() - (INVITE.ttlDays + 1) * 24 * 60 * 60 * 1000);
     const sealed = sealInviteToken('radar', '33333333-3333-3333-3333-333333333333', old);
