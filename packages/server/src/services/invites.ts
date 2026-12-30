@@ -317,6 +317,23 @@ export function mayBypassWaitlist(actor: Actor): boolean {
 export const SHARE_MAIL_BUDGET = { perMinute: 70 / (24 * 60), burst: 30 };
 export const SHARE_MAIL_PER_DAY = 100;
 
+/** How old a pending invitation is before sharing it again at the same role sends it again. */
+export const INVITE_RESEND_AFTER_MS = 60 * 60 * 1000;
+
+/**
+ * Whether a share sends the invitation email: always for a new invitation or
+ * a new role, and for the same role once the invitation is an hour old, so a
+ * lost email can be sent again. The share budget bounds the rest.
+ */
+export function invitationSends(
+  pending: { role: string; createdAt: Date } | undefined,
+  role: string,
+  now: number = Date.now(),
+): boolean {
+  if (!pending || pending.role !== role) return true;
+  return now - pending.createdAt.getTime() >= INVITE_RESEND_AFTER_MS;
+}
+
 /**
  * Charges the person for one share email, whichever share sends it (a radar or
  * an array, an invitation or a new member) and from whichever session or

@@ -53,6 +53,7 @@ import { topicSharedMessage } from './mail.js';
 import {
   assertMayInvite,
   chargeShareMail,
+  invitationSends,
   invitationBypassFor,
   inviteUrl,
   mayBypassWaitlist,
@@ -936,10 +937,10 @@ export async function shareTopic(
 
   if (!existingUser) {
     assertMayInvite(actor);
-    // Sharing again at the role a pending invitation already has changes
-    // nothing, so it sends nothing either.
+    // Sharing again at the role a pending invitation already has sends the
+    // email again only once the invitation is an hour old (`invitationSends`).
     const [pending] = await db
-      .select({ role: schema.topicInvites.role })
+      .select({ role: schema.topicInvites.role, createdAt: schema.topicInvites.createdAt })
       .from(schema.topicInvites)
       .where(
         and(
@@ -949,7 +950,7 @@ export async function shareTopic(
         ),
       )
       .limit(1);
-    const sends = pending?.role !== role;
+    const sends = invitationSends(pending, role);
     if (sends) await chargeShareMail(actor);
     // `onConflictDoUpdate` against the partial unique index, exactly as
     // `shareRadar` does and for the same reason: re-sharing a pending
