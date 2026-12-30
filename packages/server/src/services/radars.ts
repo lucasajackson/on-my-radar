@@ -81,6 +81,7 @@ import { radarSharedMessage } from './mail.js';
 import {
   assertMayInvite,
   chargeShareMail,
+  invitationSends,
   invitationBypassFor,
   inviteUrl,
   mayBypassWaitlist,
@@ -1723,10 +1724,10 @@ export async function shareRadar(
     // Also what keeps an agent from rewriting a pending invitation to co-own:
     // it may not touch invitations at all.
     assertMayInvite(actor);
-    // Sharing again at the role a pending invitation already has changes
-    // nothing, so it sends nothing either.
+    // Sharing again at the role a pending invitation already has sends the
+    // email again only once the invitation is an hour old (`invitationSends`).
     const [pending] = await db
-      .select({ role: schema.radarInvites.role })
+      .select({ role: schema.radarInvites.role, createdAt: schema.radarInvites.createdAt })
       .from(schema.radarInvites)
       .where(
         and(
@@ -1736,7 +1737,7 @@ export async function shareRadar(
         ),
       )
       .limit(1);
-    const sends = pending?.role !== role;
+    const sends = invitationSends(pending, role);
     if (sends) await chargeShareMail(actor);
     // `onConflictDoUpdate`, not `onConflictDoNothing`: re-sharing a pending
     // invitation at a higher role used to be swallowed, so the person arrived as

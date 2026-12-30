@@ -130,6 +130,36 @@ describe.skipIf(!process.env['DATABASE_URL'])('share emails (real PostgreSQL)', 
     expect(await mailTo(refused)).toBe(1);
   });
 
+  it('sends a pending invitation again at the same role once it is an hour old', async () => {
+    const owner = await person('resend');
+    const radar = await createRadar(owner, { name: 'Resend' });
+    const topic = await createTopic(owner, { name: 'Resend group' });
+    const guest = address('resend-guest');
+    await shareRadar(owner, radar.id, guest, 'viewer');
+    await shareTopic(owner, topic.id, guest, 'viewer');
+    const age = (minutes: number) =>
+      Promise.all([
+        getDb()
+          .update(schema.radarInvites)
+          .set({ createdAt: new Date(Date.now() - minutes * 60_000) })
+          .where(eq(schema.radarInvites.email, guest)),
+        getDb()
+          .update(schema.topicInvites)
+          .set({ createdAt: new Date(Date.now() - minutes * 60_000) })
+          .where(eq(schema.topicInvites.email, guest)),
+      ]);
+
+    await age(59);
+    expect(await shareRadar(owner, radar.id, guest, 'viewer')).toMatchObject({ emailed: false });
+    await shareTopic(owner, topic.id, guest, 'viewer');
+    expect(await mailTo(guest)).toBe(2);
+
+    await age(61);
+    expect(await shareRadar(owner, radar.id, guest, 'viewer')).toMatchObject({ emailed: true });
+    await shareTopic(owner, topic.id, guest, 'viewer');
+    expect(await mailTo(guest)).toBe(4);
+  });
+
   it('refills a person’s share emails by the day, and the idle sweep keeps that bucket', async () => {
     useLimits(true);
     const owner = await person('daily');
