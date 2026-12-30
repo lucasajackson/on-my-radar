@@ -94,7 +94,7 @@ hookRoutes.put('/:id/:token', deliver);
 /**
  * A GET is not a delivery, but senders (and people) will try one to see whether
  * the URL is live. Answer it without creating anything and without confirming
- * whether the token is right — the same 404 either way.
+ * whether the token is right: the same 200 for every id and token.
  */
 hookRoutes.get('/:id/:token', (c) =>
   c.json({ ok: true, message: 'This webhook accepts POST. Nothing was captured.' }),

@@ -1040,8 +1040,9 @@ export async function requireScope(
 
 /**
  * `requireScope` for an act that is already narrowed to the agent's radars afterwards:
- * reading or arranging dashboards, marking its own notifications, deleting a comment on a
- * radar it was given. A limited agent passes this; the token's ceiling still applies.
+ * reading a dashboard widget's results, marking its own notifications, deleting a comment on a
+ * radar it was given. A limited agent passes this; the token's ceiling still applies. Dashboards
+ * themselves are the person's and go through `requireScope`, so a limited agent is refused them.
  */
 export function requireScopeWithinGrants(
   actor: Actor | null,

@@ -855,7 +855,7 @@ membership/invitation removal, and webhook changes require `radars:manage`.
   loses it at once and their stored notifications for it are swept, because a
   notification carries an excerpt of the content. Filing in needs `manage` on the
   radar **and** on the array; taking it out (`set_radar_array` with `arrayId: null`) needs `manage` on
-  only one of the two, so either side can withdraw without the other's help. A
+  the radar alone, so the radar's side can withdraw without the array's help. A
   array holds at most 200 radars, and deleting an array makes its radars ungrouped
   rather than deleting them.
 - **The drop box and smart radars can never be in an array.** The drop box is the
