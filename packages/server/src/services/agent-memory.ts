@@ -129,7 +129,10 @@ export async function startSession(
       )
       .then((r) => r.rows);
     if (!live) throw notFound('Agent not found');
-    if (connection.kind !== 'session')
+    // Only the owner's own credentials carry the limit: it bounds what the owner's agent reaches
+    // of the owner's radars. A recipient's connection reads what the recipient may read, and
+    // an agent shared with them does not narrow it.
+    if (connection.kind !== 'session' && agent.ownerId === actor.user.id)
       await tx
         .insert(schema.connectionAgentFences)
         .values({

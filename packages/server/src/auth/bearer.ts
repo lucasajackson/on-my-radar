@@ -213,8 +213,8 @@ function withScopes(
 
 /**
  * The agents whose radar scope binds this connection: the one its credential was minted for,
- * and every agent this credential has ever loaded (`connection_agent_fences`, written by
- * `load_agent`). Whether a given agent is limited is read live, in `fenceCaps`.
+ * and every agent of its own person this credential has ever loaded (`connection_agent_fences`,
+ * written by `load_agent`). Whether a given agent is limited is read live, in `fenceCaps`.
  *
  * A credential that loaded a limited agent stays limited for its life, reads and writes alike,
  * because a read carries no agent and the credential is all there is to bind. The record is
@@ -234,6 +234,12 @@ async function fencedBy(agentId: string | null | undefined, actor: BearerActor |
         eq(schema.connectionAgentFences.userId, actor.user.id),
         eq(schema.connectionAgentFences.connectionKind, actor.connection.kind),
         eq(schema.connectionAgentFences.connectionId, actor.connection.id),
+        // Only an agent of this person's own limits their credential (`startSession`); a row
+        // recorded when they loaded somebody else's shared agent binds nothing.
+        or(
+          isNull(schema.connectionAgentFences.agentId),
+          eq(schema.agents.ownerId, schema.connectionAgentFences.userId),
+        ),
       ),
     );
   // Limited by an agent that has since been deleted: the limit can no longer be read, and

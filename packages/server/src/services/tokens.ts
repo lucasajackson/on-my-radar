@@ -316,6 +316,8 @@ export async function revokeAgentCredentials(
       and(
         eq(schema.connectionAgentFences.agentId, agentId),
         eq(schema.agents.radarScope, 'selected'),
+        // The owner's own connections only: a recipient's connection is theirs, not the agent's.
+        eq(schema.connectionAgentFences.userId, schema.agents.ownerId),
       ),
     );
   const fencedGrants = fenced.filter((f) => f.kind === 'oauth');

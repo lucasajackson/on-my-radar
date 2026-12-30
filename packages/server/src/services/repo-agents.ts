@@ -956,10 +956,12 @@ export async function deleteRepoAgent(actor: Actor, idOrSlug: string): Promise<v
     // A carrier of a limited agent was revoked above, inside the agent's lock. What is left
     // names an agent that never limited anybody; those rows go, and a row of a limited one
     // would be kept (as NULL) and refuse its credential, rather than let it go unrestricted.
+    // So do rows recorded for other people's connections, which never limited anything either.
     await tx.execute(sql`
       DELETE FROM connection_agent_fences f
        USING agents a
-       WHERE f.agent_id = ${id}::uuid AND a.id = f.agent_id AND a.radar_scope <> 'selected'`);
+       WHERE f.agent_id = ${id}::uuid AND a.id = f.agent_id
+         AND (a.radar_scope <> 'selected' OR f.user_id <> a.owner_id)`);
     await tx.delete(schema.repoAgents).where(eq(schema.repoAgents.id, id));
   });
   await recordAudit(actor, 'repo_agent.delete', 'repo_agent', access.agent.id, {

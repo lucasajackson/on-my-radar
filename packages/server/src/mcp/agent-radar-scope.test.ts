@@ -772,13 +772,44 @@ describe.skipIf(!process.env['DATABASE_URL'])('an agent limited to selected rada
     expect(
       (await call(client, 'create_blip', { radarId: granted, body: 'ok', session })).error,
     ).toBe(false);
-    // Loading narrowed his whole connection, with or without the session on the call.
-    expect((await call(client, 'create_blip', { radarId: withheld, body: 'x' })).text).toMatch(
-      NOT_FOUND,
-    );
+    // His own connection is his: without the session it reads and writes what he may.
+    expect((await call(client, 'read_radar', { radarId: withheld })).error).toBe(false);
+    const own = (await createRadar(bob, { name: 'Bob’s own' })).id;
+    expect((await call(client, 'create_blip', { radarId: own, body: 'mine' })).error).toBe(false);
     // The recipient is not told which radars the owner chose.
     const seen = await call(client, 'get_agent_brief', { agent: shared.id, name: 'none' });
     expect(seen.text).not.toContain(granted);
+
+    // Nothing the owner does to the agent narrows or ends his connection.
+    await setAgentRadars(owner, shared.id, { scope: 'selected', grants: [] });
+    expect((await call(client, 'read_radar', { radarId: withheld })).error).toBe(false);
+    await deleteRepoAgent(owner, shared.id);
+    expect((await call(client, 'read_radar', { radarId: withheld })).error).toBe(false);
+  });
+
+  it('a fence row recorded for somebody else’s connection binds nothing and revokes nothing', async () => {
+    const theirs = await createRepoAgent(owner, {
+      name: 'Recorded',
+      slug: 'recorded',
+      prompt: 'p',
+    });
+    await setAgentRadars(owner, theirs.id, { scope: 'selected', grants: [] });
+    const client = await connect((await oauthFor(null, 'omr_bob_recorded', false, bob)).access);
+    // A row as `load_agent` wrote it for a recipient before it stopped doing so.
+    await getDb().insert(schema.connectionAgentFences).values({
+      userId: bob.user.id,
+      connectionKind: 'oauth',
+      connectionId: 'omr_bob_recorded',
+      agentId: theirs.id,
+    });
+    expect((await call(client, 'read_radar', { radarId: withheld })).error).toBe(false);
+    await deleteRepoAgent(owner, theirs.id);
+    expect((await call(client, 'read_radar', { radarId: withheld })).error).toBe(false);
+    const left = await getDb()
+      .select()
+      .from(schema.connectionAgentFences)
+      .where(eq(schema.connectionAgentFences.connectionId, 'omr_bob_recorded'));
+    expect(left).toEqual([]);
   });
 
   it('load_agent of a limited agent narrows an unbound connection, reads and writes, for good', async () => {
