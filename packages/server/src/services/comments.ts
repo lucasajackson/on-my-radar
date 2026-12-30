@@ -349,10 +349,11 @@ async function hydrate(
     'comment',
     rows.map((r) => r.id),
   );
-  // The byline card's owner and link, for a signed-in viewer only (§V2.5).
+  // The byline card's owner and link, for a signed-in viewer only (§V2.5),
+  // and never for one who holds only the public link.
   const agents = await agentsByIds(
     [...new Set(rows.map((r) => r.agentId).filter((v): v is string => v !== null))],
-    actor?.user.id ?? undefined,
+    isPublicOnly(access) ? undefined : (actor?.user.id ?? undefined),
   );
   // Named only when someone other than the creator made the last edit.
   const edits = rows.filter(
