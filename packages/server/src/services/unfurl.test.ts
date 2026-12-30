@@ -47,12 +47,37 @@ const resolved: string[] = [];
 /** hostname -> what DNS says, when it says anything. */
 const dns = new Map<string, Array<{ address: string; family: number }>>();
 
+/** Hostnames whose nameserver never answers. */
+const silent = new Set<string>();
+/** How many resolvers were cancelled, and how often the system resolver was asked. */
+const calls = { cancelled: 0, systemLookups: 0 };
+
+async function answer(hostname: string, family: number): Promise<string[]> {
+  if (silent.has(hostname)) return new Promise<string[]>(() => undefined);
+  const all = dns.get(hostname);
+  if (!all) throw Object.assign(new Error('ENOTFOUND'), { code: 'ENOTFOUND' });
+  const addresses = all.filter((a) => a.family === family).map((a) => a.address);
+  if (addresses.length === 0) throw Object.assign(new Error('ENODATA'), { code: 'ENODATA' });
+  return addresses;
+}
+
 vi.mock('node:dns/promises', () => ({
-  lookup: async (hostname: string) => {
-    resolved.push(hostname);
-    const answer = dns.get(hostname);
-    if (!answer) throw Object.assign(new Error('ENOTFOUND'), { code: 'ENOTFOUND' });
-    return answer;
+  lookup: async () => {
+    calls.systemLookups += 1;
+    throw new Error('the system resolver is not used');
+  },
+  // One A and one AAAA query per hostname; `resolved` records the pair once.
+  Resolver: class {
+    resolve4(hostname: string) {
+      resolved.push(hostname);
+      return answer(hostname, 4);
+    }
+    resolve6(hostname: string) {
+      return answer(hostname, 6);
+    }
+    cancel() {
+      calls.cancelled += 1;
+    }
   },
 }));
 
@@ -105,6 +130,9 @@ beforeEach(() => {
   routes.clear();
   dialled.length = 0;
   resolved.length = 0;
+  silent.clear();
+  calls.cancelled = 0;
+  calls.systemLookups = 0;
   dns.clear();
 });
 

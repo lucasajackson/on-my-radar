@@ -4,7 +4,7 @@
  * addresses. Host and TLS SNI retain the original hostname. Redirects are never
  * followed here: callers must vet each new hop (unfurl) or refuse it (push).
  */
-import { lookup } from 'node:dns/promises';
+import { Resolver } from 'node:dns/promises';
 import { request as httpRequest, type IncomingHttpHeaders } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
@@ -46,21 +46,10 @@ export async function vetPublicUrl(
   options: { httpsOnly?: boolean; timeoutMs?: number } = {},
 ): Promise<void> {
   assertSupportedUrl(url, options.httpsOnly);
-  let deadline: ReturnType<typeof setTimeout> | undefined;
   try {
-    await Promise.race([
-      resolvePublicHost(url.hostname),
-      new Promise<never>((_, reject) => {
-        deadline = setTimeout(
-          () => reject(new Error('outbound DNS timed out')),
-          options.timeoutMs ?? 3_000,
-        );
-      }),
-    ]);
+    await resolvePublicHost(url.hostname, options.timeoutMs ?? 3_000);
   } catch (err) {
     if (err instanceof UnsafeOutboundUrlError) throw err;
-  } finally {
-    clearTimeout(deadline);
   }
 }
 
@@ -77,22 +66,11 @@ export async function publicRequest(url: URL, options: PublicRequestOptions = {}
   assertSupportedUrl(url, options.httpsOnly);
   const timeoutMs = options.timeoutMs ?? 6_000;
   const started = Date.now();
-  let deadline: ReturnType<typeof setTimeout> | undefined;
-  try {
-    const addresses = await Promise.race([
-      resolvePublicHost(url.hostname),
-      new Promise<never>((_, reject) => {
-        deadline = setTimeout(() => reject(new Error('outbound DNS timed out')), timeoutMs);
-      }),
-    ]);
-    clearTimeout(deadline);
-    return await requestOnce(url, addresses, {
-      ...options,
-      timeoutMs: Math.max(1, timeoutMs - (Date.now() - started)),
-    });
-  } finally {
-    clearTimeout(deadline);
-  }
+  const addresses = await resolvePublicHost(url.hostname, timeoutMs);
+  return await requestOnce(url, addresses, {
+    ...options,
+    timeoutMs: Math.max(1, timeoutMs - (Date.now() - started)),
+  });
 }
 
 function isPrivateIpv4(ip: string): boolean {
@@ -250,7 +228,7 @@ interface VettedAddress {
  * version validated a set of addresses and then discarded it, which left the
  * actual connection free to be made to a different one.
  */
-async function resolvePublicHost(hostname: string): Promise<VettedAddress[]> {
+async function resolvePublicHost(hostname: string, timeoutMs: number): Promise<VettedAddress[]> {
   const host = bareHost(hostname);
   const literal = isIP(host);
   if (literal === 4) {
@@ -266,13 +244,45 @@ async function resolvePublicHost(hostname: string): Promise<VettedAddress[]> {
     throw new UnsafeOutboundUrlError('internal hostname');
   }
 
-  const addresses = await lookup(host, { all: true });
+  const addresses = await askDns(host, timeoutMs);
   if (addresses.length === 0) throw new Error('unresolvable host');
   for (const { address, family } of addresses) {
     const blocked = family === 4 ? isPrivateIpv4(address) : isPrivateIpv6(address);
     if (blocked) throw new UnsafeOutboundUrlError('resolves to a private address');
   }
-  return addresses.map(({ address, family }) => ({ address, family }));
+  return addresses;
+}
+
+/**
+ * Every A and AAAA address of `host`, IPv4 first, asked of DNS directly.
+ *
+ * Through c-ares (`Resolver`), not getaddrinfo (`lookup`): getaddrinfo holds one
+ * of libuv's four shared threads until the nameserver answers, whatever deadline
+ * the caller sets, and the database, object storage and mail need those threads
+ * too. c-ares runs on the event loop with its own timeout, and the deadline here
+ * cancels whatever is still outstanding. It does not read the hosts file; nothing
+ * this transport fetches is meant to be found there.
+ */
+async function askDns(host: string, timeoutMs: number): Promise<VettedAddress[]> {
+  const resolver = new Resolver({ timeout: Math.max(1, Math.min(timeoutMs, 2_000)), tries: 2 });
+  let deadline: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const [v4, v6] = await Promise.race([
+      Promise.allSettled([resolver.resolve4(host), resolver.resolve6(host)]),
+      new Promise<never>((_, reject) => {
+        deadline = setTimeout(() => reject(new Error('outbound DNS timed out')), timeoutMs);
+      }),
+    ]);
+    const addresses = [
+      ...(v4.status === 'fulfilled' ? v4.value.map((address) => ({ address, family: 4 })) : []),
+      ...(v6.status === 'fulfilled' ? v6.value.map((address) => ({ address, family: 6 })) : []),
+    ];
+    if (addresses.length === 0 && v4.status === 'rejected') throw v4.reason;
+    return addresses;
+  } finally {
+    clearTimeout(deadline);
+    resolver.cancel();
+  }
 }
 
 /**
