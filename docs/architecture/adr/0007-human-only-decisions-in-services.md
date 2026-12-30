@@ -22,4 +22,4 @@ A ceiling that one call can raise is not a ceiling. Early on, the fences lived i
 ## Consequences
 
 - Good: the rule holds for every transport added later.
-- Cost: one open question is recorded in `components/mcp-server.md`: a session cookie or `omr_s_` bearer accepted on `/mcp` is a `user` and passes these fences.
+- The fence also reads how the call arrived: through `/mcp` it refuses a session cookie or an `omr_s_` bearer exactly as it refuses a token (`invocation: 'mcp'`), so a person's decision is made through `/api`.

@@ -325,7 +325,16 @@ describe.skipIf(!hasDatabase)('comment visibility on helpdesk radars (real postg
     expect(viaMcp.isError).toBe(false);
     expect(viaMcp.json().visibility).toBe('client_pending');
 
-    for (const id of [restDto.id, viaMcp.json().id]) {
+    // The owner's own session through /mcp is a connection writing too: it drafts.
+    const sessionOnMcp = await mcp<{ id: string; visibility: string }>(
+      { ...lucas, viaCookie: true },
+      'create_comment',
+      { blipId, body: 'Session draft over MCP', visibility: 'client' },
+    );
+    expect(sessionOnMcp.isError, sessionOnMcp.text).toBe(false);
+    expect(sessionOnMcp.json().visibility).toBe('client_pending');
+
+    for (const id of [restDto.id, viaMcp.json().id, sessionOnMcp.json().id]) {
       const stored = await row(id);
       expect(stored?.visibility).toBe('client_pending');
       expect(stored?.releasedAt).toBeNull();

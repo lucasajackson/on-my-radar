@@ -971,9 +971,14 @@ function assertScope(ceiling: RadarRole, need: AccessNeed, actor?: Actor | null)
  * never in the tool router.** A tool that refuses something the service allows
  * is documentation, not a boundary. `assertMayInvite` in `services/invites.ts`
  * had this right; the topic fences did not.
+ *
+ * **How the call arrived counts as well as who made it.** A call through `/mcp` is a
+ * connection acting, whatever credential it carries: a session cookie or a session token
+ * on `/mcp` is refused here exactly as a personal access token is. The person makes these
+ * decisions on screen, through `/api`.
  */
 export function assertHumanDecision(actor: Actor | null, message: string): void {
-  if (actor?.kind === 'user') return;
+  if (actor?.kind === 'user' && actor.invocation !== 'mcp') return;
   throw forbidden(message);
 }
 

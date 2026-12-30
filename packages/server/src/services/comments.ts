@@ -233,7 +233,8 @@ const NO_CLIENT_SIDE =
  * acts as exactly this account.
  */
 function publishesDirectly(actor: Actor, radar: RadarRow): boolean {
-  return actor.kind === 'user' && radar.ownerId === actor.user.id;
+  // Through /mcp it is a connection writing, whatever credential it carries, so it drafts.
+  return actor.kind === 'user' && actor.invocation !== 'mcp' && radar.ownerId === actor.user.id;
 }
 
 /**
