@@ -15,6 +15,7 @@ import { queryKeys } from '../lib/session';
 import { CopyButton } from './copy-button';
 import { notify } from './primitives';
 import { Select } from './select';
+import { formatDate } from '../lib/format';
 
 /** 90 days is the default; "Never" is a choice, never the fallback. */
 const TOKEN_EXPIRY_OPTIONS = [
@@ -37,7 +38,7 @@ export function MintToken({
   onMinted?: (token: string) => void;
 }) {
   const client = useQueryClient();
-  const today = new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const today = formatDate(Date.now(), { month: 'short', day: 'numeric' });
   const [open, setOpen] = useState(false);
   const [name, setName] = useState([agent.slug, tool, today].filter(Boolean).join(' · '));
   const [expiry, setExpiry] = useState(String(DEFAULT_TOKEN_EXPIRY_DAYS));

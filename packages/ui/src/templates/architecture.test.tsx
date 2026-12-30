@@ -416,6 +416,29 @@ it('has no Open map button on a wide screen: the map is already beside its detai
   expect(host.querySelector('.arch-seams')).toBeNull();
 });
 
+it('opens the map on a phone as a modal layer: the page behind is inert, Escape closes it, focus returns', async () => {
+  viewport(false);
+  await show('accepted', false, mapped());
+  await tab('Map');
+  const open = must(
+    [...host.querySelectorAll<HTMLButtonElement>('button')].find((b) =>
+      b.textContent.includes('Open map'),
+    ),
+  );
+  open.focus();
+  await act(async () => open.click());
+  const layer = must(document.querySelector<HTMLElement>('.arch-overlay[role=dialog]'));
+  expect(layer.parentElement).toBe(document.body);
+  expect(host.closest('body > *')?.getAttribute('aria-hidden')).toBe('true');
+  expect(layer.contains(document.activeElement)).toBe(true);
+  await act(async () => {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  });
+  expect(document.querySelector('.arch-overlay')).toBeNull();
+  expect(host.closest('body > *')?.hasAttribute('aria-hidden')).toBe(false);
+  expect(document.activeElement).toBe(open);
+});
+
 it('puts the detail rail beside the map in one grid, and zooms the drawing in place', async () => {
   viewport(true);
   await show('accepted', false, mapped());

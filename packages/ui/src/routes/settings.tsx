@@ -33,7 +33,7 @@ import {
 } from '@onmyradar/contract';
 import { ApiError, api } from '../lib/api';
 import { applyTheme, type ThemePreference } from '../lib/theme';
-import { fullTime } from '../lib/format';
+import { formatDate, fullTime } from '../lib/format';
 import { queryKeys, useSession, useSignOut, useSingleUser } from '../lib/session';
 import { ConfirmDialog, Modal, Section, Spinner, notify } from '../components/primitives';
 import { NotificationSettings } from '../components/notification-settings';
@@ -607,7 +607,7 @@ function ConnectedApps() {
                 <div className="instrument truncate">
                   {scopeWords(grant.scopes)} ·{' '}
                   {grant.lastUsedAt ? `last used ${fullTime(grant.lastUsedAt)}` : 'not used yet'} ·{' '}
-                  {`lapses ${new Date(grant.lapsesAt).toLocaleDateString(undefined, { dateStyle: 'medium' })} if unused`}
+                  {`lapses ${formatDate(grant.lapsesAt, { dateStyle: 'medium' })} if unused`}
                 </div>
                 {/* What tells two apps with one name apart: an app names itself,
                     so two "LM Studio"s are only distinguishable by where they

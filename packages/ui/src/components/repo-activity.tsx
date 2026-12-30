@@ -15,6 +15,7 @@ import { QueryError } from './query-error';
 import { HarnessChip, useWho } from './repo-common';
 import { Segmented } from './tabs';
 import { useAgentPage } from './repo-context';
+import { formatDate, formatTime } from '../lib/format';
 
 type Filter = 'all' | 'prompt' | 'briefs' | 'memory' | 'sessions' | 'sharing';
 
@@ -49,7 +50,7 @@ function dayOf(iso: string): string {
   yesterday.setDate(today.getDate() - 1);
   if (date.toDateString() === today.toDateString()) return 'Today';
   if (date.toDateString() === yesterday.toDateString()) return 'Yesterday';
-  return date.toLocaleDateString(undefined, {
+  return formatDate(date, {
     weekday: 'long',
     month: 'short',
     day: 'numeric',
@@ -57,8 +58,7 @@ function dayOf(iso: string): string {
   });
 }
 
-const timeOf = (iso: string) =>
-  new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+const timeOf = (iso: string) => formatTime(iso, { hour: '2-digit', minute: '2-digit' });
 
 export function ActivityTab() {
   const { agent } = useAgentPage();

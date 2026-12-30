@@ -8,6 +8,7 @@ import { useDocumentTitle } from '../lib/title';
 import { Mark, Spinner } from '../components/primitives';
 import { QueryError } from '../components/query-error';
 import { Select } from '../components/select';
+import { formatDateTime } from '../lib/format';
 
 const labels = {
   account: 'Account and access',
@@ -202,7 +203,7 @@ export function SupportRoute() {
                             <li key={item.id} className="border-t border-[color:var(--rule)] pt-4">
                               <p className="instrument">
                                 {item.from === 'you' ? 'You' : 'Support'} ·{' '}
-                                {new Date(item.createdAt).toLocaleString()}
+                                {formatDateTime(item.createdAt)}
                               </p>
                               <p className="mt-2 whitespace-pre-wrap break-words">{item.body}</p>
                             </li>

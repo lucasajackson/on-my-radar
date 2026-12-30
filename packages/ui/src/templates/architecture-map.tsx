@@ -18,6 +18,8 @@ import {
   type ArchitectureDto,
   type MapLayout,
 } from '@onmyradar/contract';
+import { createPortal } from 'react-dom';
+import { ModalDepth, useModalLayer } from '../components/primitives';
 import { Select } from '../components/select';
 import type { PanelSlot } from '../components/side-panel';
 import { DESKTOP_QUERY, useMediaQuery } from '../lib/viewport';
@@ -662,20 +664,32 @@ function MapOverlay({
   onAdr,
   onClose,
 }: Handlers & { data: Data; focus: string | null; onClose: () => void }) {
-  return (
-    <div className="arch-overlay" role="dialog" aria-modal="true" aria-label="Map">
-      <div className="arch-overlay-bar">
-        <button type="button" className="btn" onClick={onClose}>
-          Close map
-        </button>
-      </div>
-      <MapStage data={data} focus={focus} onFocus={onFocus} />
-      {focus ? (
-        <div className="arch-overlay-detail">
-          <Detail id={focus} data={data} onFocus={onFocus} onAdr={onAdr} />
+  const layer = useRef<HTMLDivElement>(null);
+  const depth = useModalLayer(layer, onClose);
+  return createPortal(
+    <ModalDepth.Provider value={depth}>
+      <div
+        ref={layer}
+        tabIndex={-1}
+        className="arch-overlay"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Map"
+      >
+        <div className="arch-overlay-bar">
+          <button type="button" className="btn" onClick={onClose}>
+            Close map
+          </button>
         </div>
-      ) : null}
-    </div>
+        <MapStage data={data} focus={focus} onFocus={onFocus} />
+        {focus ? (
+          <div className="arch-overlay-detail">
+            <Detail id={focus} data={data} onFocus={onFocus} onAdr={onAdr} />
+          </div>
+        ) : null}
+      </div>
+    </ModalDepth.Provider>,
+    document.body,
   );
 }
 

@@ -10,6 +10,7 @@ import { queryKeys } from '../lib/session';
 import { ConfirmDialog, Modal, Section, Spinner, notify } from './primitives';
 import { QueryError } from './query-error';
 import { focusWhenPresent } from '../lib/focus';
+import { formatDateTime } from '../lib/format';
 
 export function RadarSubscriptions({ radarId }: { radarId: string }) {
   const client = useQueryClient();
@@ -242,7 +243,7 @@ export function RadarSubscriptions({ radarId }: { radarId: string }) {
                     {d.status ? `HTTP ${d.status}` : 'Connection failed'}
                   </div>
                   <div className="text-xs text-[color:var(--omr-text-muted)]">
-                    {new Date(d.createdAt).toLocaleString()}
+                    {formatDateTime(d.createdAt)}
                   </div>
                   <code className="break-all text-xs">{d.eventId}</code>
                   {d.error && <p>{d.error}</p>}

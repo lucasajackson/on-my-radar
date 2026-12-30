@@ -6,6 +6,7 @@
  */
 import { Bell, CalendarClock } from 'lucide-react';
 import type { BlipDto } from '@onmyradar/contract';
+import { formatDateTime } from '../lib/format';
 
 export function DueChip({ blip, personal = false }: { blip: BlipDto; personal?: boolean }) {
   if (!blip.dueAt) return null;
@@ -16,7 +17,7 @@ export function DueChip({ blip, personal = false }: { blip: BlipDto; personal?: 
       <CalendarClock size={14} />
       <time dateTime={blip.dueAt}>
         {overdue ? 'Overdue · ' : 'Due '}
-        {new Date(blip.dueAt).toLocaleString(undefined, {
+        {formatDateTime(blip.dueAt, {
           month: 'short',
           day: 'numeric',
           hour: 'numeric',
