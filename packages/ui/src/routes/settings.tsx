@@ -37,6 +37,7 @@ import { fullTime } from '../lib/format';
 import { queryKeys, useSession, useSignOut, useSingleUser } from '../lib/session';
 import { ConfirmDialog, Modal, Section, Spinner, notify } from '../components/primitives';
 import { NotificationSettings } from '../components/notification-settings';
+import { TabNav, tabLink } from '../components/tabs';
 import { useDocumentTitle } from '../lib/title';
 import {
   SETTINGS_SECTIONS,
@@ -125,21 +126,17 @@ export function SettingsLayout() {
         <p className="instrument mt-1 truncate">{user?.email}</p>
       </header>
       {/* Desktop only: on a phone the sections are the list at /settings. */}
-      <nav className="section-tabs rv-tabs hidden lg:flex" aria-label="Settings sections">
-        {sections.map((section) => {
-          const selected = (active ?? 'profile') === section.key;
-          return (
-            <Link
-              key={section.key}
-              to={section.to}
-              className={`section-tab rv-tab ${selected ? 'is-active' : ''}`}
-              aria-current={selected ? 'page' : undefined}
-            >
-              {section.label}
-            </Link>
-          );
-        })}
-      </nav>
+      <TabNav label="Settings sections" className="hidden lg:flex">
+        {sections.map((section) => (
+          <Link
+            key={section.key}
+            to={section.to}
+            {...tabLink('pills', (active ?? 'profile') === section.key)}
+          >
+            {section.label}
+          </Link>
+        ))}
+      </TabNav>
       <Outlet />
     </div>
   );

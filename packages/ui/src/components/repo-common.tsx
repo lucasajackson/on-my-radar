@@ -1,13 +1,13 @@
 /**
  * Small pieces every Agent Repo screen shares: the glyph, the meta lines, the
- * "who wrote this" sentences, the switch and the segmented control.
+ * "who wrote this" sentences and the switch. The segmented control is in `tabs.tsx`.
  *
  * The vocabulary is the mental model's (docs/AGENT_REPO.md §V2.1): an *agent*
  * lives here; a *tool* runs it; a *profile* is its settings for one tool; and a
  * person always *cosigns* what an agent writes — set in the human colour, so
  * the two names never read as one.
  */
-import { useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useLayoutEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useBlocker } from '@tanstack/react-router';
 import {
@@ -221,38 +221,6 @@ export function Switch({
       className={`switch ${checked ? 'is-on' : ''}`}
       onClick={() => onChange(!checked)}
     />
-  );
-}
-
-/** A segmented control: one of a few, all visible. Pressed state, not tabs. */
-export function Segmented<T extends string>({
-  value,
-  onChange,
-  options,
-  label,
-  className = '',
-}: {
-  value: T;
-  onChange: (next: T) => void;
-  options: ReadonlyArray<{ value: T; label: ReactNode }>;
-  label: string;
-  /** More classes for the group, e.g. `rv-seg` where a host's stylesheet (Sapphire) draws it. */
-  className?: string;
-}) {
-  return (
-    <div className={`segmented ${className}`.trim()} role="group" aria-label={label}>
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          aria-pressed={option.value === value}
-          className={option.value === value ? 'is-on' : ''}
-          onClick={() => onChange(option.value)}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
   );
 }
 

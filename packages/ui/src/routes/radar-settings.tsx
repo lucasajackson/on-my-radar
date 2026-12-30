@@ -92,6 +92,7 @@ import { entry } from '../lib/registry';
 import { LaneEditor } from '../components/lane-editor';
 import { RadarAttachments } from '../components/radar-attachments';
 import { useDocumentTitle } from '../lib/title';
+import { TabNav, tabLink } from '../components/tabs';
 
 const SECTION_LABELS: Record<RadarSettingsSection, string> = {
   identity: 'Identity & behaviour',
@@ -219,7 +220,7 @@ export function RadarSettingsRoute() {
         the page as the only scroll region, which is the actual fix for the
         three-nested-scrollers problem.
       */}
-      <nav className="scroll-area section-tabs rv-tabs" aria-label="Settings sections">
+      <TabNav label="Settings sections" className="scroll-area">
         {sections.map((key) => (
           <Link
             key={key}
@@ -227,8 +228,7 @@ export function RadarSettingsRoute() {
             params={{ radarId }}
             search={{ section: key }}
             replace
-            className={`section-tab rv-tab ${active === key ? 'is-active' : ''}`}
-            aria-current={active === key ? 'page' : undefined}
+            {...tabLink('pills', active === key)}
             // At 390 the strip scrolls, and the sixth tab (Client portal) sat
             // past its edge while active: a page open on a tab you cannot see.
             ref={
@@ -246,7 +246,7 @@ export function RadarSettingsRoute() {
             </span>
           </Link>
         ))}
-      </nav>
+      </TabNav>
 
       <div hidden={active !== 'identity' && active !== 'appearance'}>
         <RadarForm

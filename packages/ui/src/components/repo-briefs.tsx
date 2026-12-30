@@ -38,7 +38,6 @@ import { DiffView, VersionCompare, compareView, type CompareView } from './repo-
 import {
   Cosigned,
   LeaveGuard,
-  Segmented,
   ago,
   personName,
   plural,
@@ -48,6 +47,7 @@ import {
   writerOf,
 } from './repo-common';
 import { useAgentPage } from './repo-context';
+import { Segmented } from './tabs';
 import { BindingDialog, BriefRepoStatus, RepoChip, useCanBind } from './repo-brief-repo';
 
 const CAP = AGENT_REPO.briefBodyBytes;

@@ -9,7 +9,7 @@ import {
 } from '@onmyradar/contract';
 import { ApiError, api } from '../lib/api';
 import { MarkdownEditor, type MarkdownEditorApi } from './markdown-editor';
-import { Segmented } from './repo-common';
+import { Segmented } from './tabs';
 import { Select } from './select';
 import { SidePanel } from './side-panel';
 

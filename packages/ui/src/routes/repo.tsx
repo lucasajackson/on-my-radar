@@ -21,7 +21,8 @@ import { useDocumentTitle } from '../lib/title';
 import { BearingStrip, Modal, Spinner, notify } from '../components/primitives';
 import { QueryError } from '../components/query-error';
 import { Select } from '../components/select';
-import { AgentGlyph, Segmented, agentMeta } from '../components/repo-common';
+import { AgentGlyph, agentMeta } from '../components/repo-common';
+import { Segmented } from '../components/tabs';
 
 type View = 'mine' | 'shared' | 'archived';
 type Sort = 'used' | 'name' | 'changed';

@@ -16,7 +16,8 @@ import { useMemo, useState } from 'react';
 import { lineDiff, withContext, wordDiff, type WordPart } from '../lib/diff';
 import { plainText, renderMarkdown } from '../lib/markdown';
 import { Spinner } from './primitives';
-import { Segmented, Switch } from './repo-common';
+import { Switch } from './repo-common';
+import { Segmented } from './tabs';
 
 /** Markdown → the words it renders to, one line per block. Formatting-blind. */
 export function renderedText(markdown: string): string {

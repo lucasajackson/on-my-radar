@@ -30,7 +30,7 @@ import { ConfirmDialog, Modal, Spinner, notify } from '../components/primitives'
 import { ApiError, api } from '../lib/api';
 import { renderMarkdown } from '../lib/markdown';
 import { DESKTOP_QUERY, WIDE_QUERY, useMediaQuery } from '../lib/viewport';
-import { Segmented } from '../components/repo-common';
+import { Segmented } from '../components/tabs';
 import { MapKey, MapTab, MatrixTab } from './architecture-map';
 import {
   BoundaryForm,
@@ -77,6 +77,10 @@ const TABS: Array<[Tab, string]> = [
   ['charter', 'Charter'],
   ['map', 'Map'],
   ['matrix', 'Matrix'],
+];
+const CHARTER_TEXT: Array<{ value: View; label: string }> = [
+  { value: 'written', label: 'As written' },
+  { value: 'amended', label: 'As amended' },
 ];
 
 /**
@@ -509,29 +513,31 @@ export function ArchitectureView(props: TemplateViewProps) {
           {editingCharter ? <CharterLeaveGuard editing={editing} /> : null}
           <div className="arch-bar">
             <div className="arch-bar-tabs">
-              <div className="segmented arch-tabs" role="tablist" aria-label="Architecture views">
-                {TABS.map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    role="tab"
-                    className={`arch-tab ${shown === id ? 'is-on' : ''}`}
-                    aria-selected={shown === id}
-                    onClick={() => pick(id)}
-                  >
-                    {label}
-                    {id === 'charter' && orphans.length > 0 ? (
-                      <span
-                        className="arch-tab-count"
-                        aria-label={`${orphans.length} orphaned`}
-                        title={`${orphans.length} orphaned`}
-                      >
-                        {orphans.length}
-                      </span>
-                    ) : null}
-                  </button>
-                ))}
-              </div>
+              <Segmented
+                as="tabs"
+                label="Architecture views"
+                className="arch-tabs"
+                buttonClassName="arch-tab"
+                value={shown}
+                onChange={pick}
+                options={TABS.map(([id, label]) => ({
+                  value: id,
+                  label: (
+                    <>
+                      {label}
+                      {id === 'charter' && orphans.length > 0 ? (
+                        <span
+                          className="arch-tab-count"
+                          aria-label={`${orphans.length} orphaned`}
+                          title={`${orphans.length} orphaned`}
+                        >
+                          {orphans.length}
+                        </span>
+                      ) : null}
+                    </>
+                  ),
+                }))}
+              />
             </div>
             <div className="arch-bar-rest">
               {shown === 'charter' && history.active ? (
@@ -540,14 +546,14 @@ export function ArchitectureView(props: TemplateViewProps) {
                 <>
                   <span className="chip-status is-edit">Editing charter</span>
                   {/* Amendments are made on the written text, so it stays As written while editing. */}
-                  <div className="segmented is-locked" role="group" aria-label="Charter text">
-                    <button type="button" className="is-on" aria-pressed="true" disabled>
-                      As written
-                    </button>
-                    <button type="button" aria-pressed="false" disabled>
-                      As amended
-                    </button>
-                  </div>
+                  <Segmented
+                    label="Charter text"
+                    className="is-locked"
+                    disabled
+                    value="written"
+                    onChange={() => undefined}
+                    options={CHARTER_TEXT}
+                  />
                   <span className="charter-edit-hint">
                     You edit the plain text. ADRs show as underlines.
                   </span>
@@ -557,10 +563,7 @@ export function ArchitectureView(props: TemplateViewProps) {
                   label="Charter text"
                   value={view}
                   onChange={choose}
-                  options={[
-                    { value: 'written', label: 'As written' },
-                    { value: 'amended', label: 'As amended' },
-                  ]}
+                  options={CHARTER_TEXT}
                 />
               ) : (
                 <div className="arch-bar-end">
@@ -735,19 +738,16 @@ export function ArchitectureView(props: TemplateViewProps) {
                 <aside className="arch-rail" aria-label="Amendments and proposals">
                   <div className="arch-rail-inner">
                     <OrphanTray data={data} />
-                    <div className="segmented arch-rail-tabs" role="group" aria-label="Rail">
-                      {(['decisions', 'outline'] as const).map((id) => (
-                        <button
-                          key={id}
-                          type="button"
-                          aria-pressed={rail === id}
-                          className={rail === id ? 'is-on' : ''}
-                          onClick={() => setRail(id)}
-                        >
-                          {id === 'decisions' ? 'Decisions' : 'Outline'}
-                        </button>
-                      ))}
-                    </div>
+                    <Segmented
+                      label="Rail"
+                      className="arch-rail-tabs"
+                      value={rail}
+                      onChange={setRail}
+                      options={[
+                        { value: 'decisions', label: 'Decisions' },
+                        { value: 'outline', label: 'Outline' },
+                      ]}
+                    />
                     {rail === 'outline' ? (
                       <section className="arch-section" aria-label="Outline">
                         <h2 className="instrument">Outline</h2>

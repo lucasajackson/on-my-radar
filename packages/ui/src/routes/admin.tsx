@@ -13,6 +13,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { Link, Outlet, useLocation } from '@tanstack/react-router';
 import { useSession } from '../lib/session';
 import { Empty } from '../components/primitives';
+import { TAB_ACTIVE, TabNav, tabLink } from '../components/tabs';
 
 const SECTIONS = [
   { to: '/admin', label: 'Overview', exact: true },
@@ -45,19 +46,19 @@ export function AdminRoute() {
         <p className="instrument mt-1">This instance, its people, and what agents may run on.</p>
       </header>
 
-      <nav ref={sections} className="scroll-area section-tabs rv-tabs" aria-label="Admin sections">
+      <TabNav label="Admin sections" className="scroll-area" navRef={sections}>
         {SECTIONS.map(({ to, label, exact }) => (
           <Link
             key={to}
             to={to}
-            className="section-tab rv-tab"
+            {...tabLink('pills')}
             activeOptions={{ exact }}
-            activeProps={{ className: 'is-active', 'aria-current': 'page' }}
+            activeProps={TAB_ACTIVE}
           >
             {label}
           </Link>
         ))}
-      </nav>
+      </TabNav>
 
       <Outlet />
     </div>

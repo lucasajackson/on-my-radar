@@ -21,7 +21,7 @@ import {
   useNotificationCounts,
   useRefreshOnEnter,
 } from '../components/notifications';
-import { Segmented } from '../components/repo-common';
+import { Segmented } from '../components/tabs';
 import { useDocumentTitle } from '../lib/title';
 
 export function NotificationsRoute() {
