@@ -51,9 +51,7 @@ export type OutboxKind =
   | 'decision-event'
   | 'email'
   | 'object-cleanup'
-  | 'push'
-  // An extension's own kinds, namespaced `<extension>:<kind>` (`extensions/install.ts`).
-  | `${string}:${string}`;
+  | 'push';
 
 export interface OutboxJob {
   id: string;

@@ -116,7 +116,6 @@ import {
   type Actor,
 } from '../http.js';
 import { env } from '../env.js';
-import { hasHook, hookRefusal } from '../extensions/registry.js';
 
 type AccessDb = Pick<Db, 'select' | 'selectDistinct'>;
 
@@ -884,12 +883,12 @@ export async function requireRadarOf(
   return assertRadarAccess(await getRadarAccess(radarId, actor, db), actor, need, thing);
 }
 
-async function assertRadarAccess(
+function assertRadarAccess(
   access: RadarAccess | null,
   actor: Actor | null,
   need: AccessNeed,
   thing: 'Radar' | 'Blip' | 'Comment' | 'Attachment',
-): Promise<RadarAccess> {
+): RadarAccess {
   if (!access) throw notFound(`${thing} not found`);
   // The agent's own limit is named first: re-authorizing the token would not lift it.
   assertGrant(access.agentCeiling, need, actor);
@@ -902,12 +901,6 @@ async function assertRadarAccess(
   if (need === 'write' && !access.canWrite)
     throw forbidden('You have read-only access to this radar');
   if (need === 'manage' && !access.canManage) throw forbidden('Only the owner can do that');
-  // Outside `decide()`, after every core check has passed: an extension can only say no here.
-  // Reads are never offered to it, so a listing and a lookup cannot disagree about a radar.
-  if (need !== 'read' && hasHook('refuseRadarChange')) {
-    const refusal = await hookRefusal('refuseRadarChange', actor, access, need);
-    if (refusal) throw forbidden(refusal);
-  }
   return access;
 }
 

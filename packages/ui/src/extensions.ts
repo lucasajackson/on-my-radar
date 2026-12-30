@@ -5,7 +5,7 @@
  * A build that is not the open core imports a module that calls `registerUiExtensions` before
  * it imports the router; the core's own `main.tsx` registers nothing, and with nothing
  * registered every slot below is empty and the app renders exactly as it did. An extension
- * adds pages, sidebar entries, frame slots, settings sections, template views and a theme; it never
+ * adds pages, a frame, settings sections, template views and a theme; it never
  * replaces a core page, section or view, and sign-in buttons come from the server
  * (`/api/auth/config`), which is the side that decides what a person may sign in with.
  */
@@ -19,16 +19,13 @@ import type { Pane, TemplateViewProps } from './templates';
 
 export interface UiExtension {
   name: string;
-  /** Pages. `signedIn` ones render inside the app frame; the rest beside /login. */
-  routes?: readonly { path: `/${string}`; component: () => ReactElement; signedIn?: boolean }[];
-  /** Sidebar entries, after the core's own. */
-  nav?: readonly { to: `/${string}`; label: string; icon: ReactNode }[];
+  /** Pages beside /login, outside the signed-in frame. */
+  routes?: readonly { path: `/${string}`; component: () => ReactElement }[];
   /**
-   * The frame's slots: above every signed-in page, and at the foot of the sidebar. `shell` draws
-   * the signed-in frame itself; it is handed the core's frame and renders that for any session it
-   * leaves alone. One extension at most.
+   * `shell` draws the signed-in frame itself; it is handed the core's frame and renders that for
+   * any session it leaves alone. One extension at most.
    */
-  frame?: { top?: ComponentType; rail?: ComponentType; shell?: ComponentType<FrameShellProps> };
+  frame?: { shell?: ComponentType<FrameShellProps> };
   /**
    * Panels at the foot of Settings → Connections, after the core's own. Each decides for itself
    * whether it shows (it renders `null` when not), so a panel only some people see adds no section.
@@ -51,7 +48,10 @@ export interface UiExtension {
    * session it leaves alone. Core's page stands when none is registered. One extension at most.
    */
   notFound?: ComponentType<NotFoundProps>;
-  /** Account settings sections, each at `/settings/<key>`, after the core's. */
+  /**
+   * Account settings sections, each at `/settings/<key>`, after the core's. Nothing in this
+   * repository registers one; it stays as the place a host adds settings of its own.
+   */
   settingsSections?: readonly {
     key: string;
     label: string;

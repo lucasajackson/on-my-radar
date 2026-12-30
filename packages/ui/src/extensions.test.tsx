@@ -87,15 +87,12 @@ describe('registering', () => {
 });
 
 describe('what an extension adds', () => {
-  it('adds pages inside and outside the frame, and settings sections', async () => {
+  it('adds pages beside /login, and settings sections', async () => {
     const { registerUiExtensions } = await fresh();
     registerUiExtensions([
       {
         name: 'hosted',
-        routes: [
-          { path: '/home-card', component: Page },
-          { path: '/billing', component: Page, signedIn: true },
-        ],
+        routes: [{ path: '/home-card', component: Page }],
         settingsSections: [
           {
             key: 'plan',
@@ -109,7 +106,7 @@ describe('what an extension adds', () => {
     ]);
     const { router } = await import('./router');
     expect(Object.keys(router.routesById)).toEqual(
-      expect.arrayContaining(['/home-card', '/_app/billing', '/_app/settings/plan']),
+      expect.arrayContaining(['/home-card', '/_app/settings/plan']),
     );
   });
 
@@ -124,18 +121,16 @@ describe('what an extension adds', () => {
     // The router's duplicate-route invariant; production builds drop only its message.
     vi.stubEnv('NODE_ENV', 'production');
     const { registerUiExtensions } = await fresh();
-    registerUiExtensions([
-      { name: 'a', routes: [{ path: '/radars', component: Page, signedIn: true }] },
-    ]);
+    registerUiExtensions([{ name: 'a', routes: [{ path: '/login', component: Page }] }]);
     await expect(import('./router')).rejects.toThrow(/Invariant failed/);
     vi.unstubAllEnvs();
   });
 
   it.each([
-    ['outside the frame', { path: '/radars' as const }],
-    ['inside the frame', { path: '/login/' as const, signedIn: true }],
+    ['a page', { path: '/radars' as const }],
+    ['a trailing slash', { path: '/login/' as const }],
     ['a parameter over a core parameter', { path: '/radar/$otherId' as const }],
-    ['a name a core parameter matches', { path: '/repo/known' as const, signedIn: true }],
+    ['a name a core parameter matches', { path: '/repo/known' as const }],
   ])('never takes a core URL from %s', async (_where, page) => {
     vi.stubEnv('NODE_ENV', 'production');
     const { registerUiExtensions } = await fresh();
@@ -193,7 +188,7 @@ describe('what an extension adds', () => {
 describe('the signed-in frame', () => {
   it.each<[string, UiExtension[]]>([
     ['nothing is registered', []],
-    ['extensions fill other slots', [{ name: 'a', frame: { top: Page, rail: Page }, nav: [] }]],
+    ['extensions fill other slots', [{ name: 'a', notFound: Page, connectionsPanels: [Page] }]],
   ])("is the core's own component, unchanged, when %s", async (_why, list) => {
     const { registerUiExtensions, signedInFrame } = await fresh();
     registerUiExtensions(list);
@@ -202,7 +197,7 @@ describe('the signed-in frame', () => {
 
   it.each<[string, UiExtension[]]>([
     ['nothing is registered', []],
-    ['extensions fill other slots', [{ name: 'a', frame: { shell: Shell }, nav: [] }]],
+    ['extensions fill other slots', [{ name: 'a', frame: { shell: Shell } }]],
   ])('leaves the default theme standing when %s', async (_why, list) => {
     const { registerUiExtensions, uiTheme } = await fresh();
     registerUiExtensions(list);

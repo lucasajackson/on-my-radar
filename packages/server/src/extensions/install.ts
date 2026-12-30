@@ -7,7 +7,6 @@
 import { RADAR_TEMPLATES, registerRadarTemplates } from '@onmyradar/contract';
 import { CORE_ENV_KEYS, env } from '../env.js';
 import { CORE_EXPORT_TABLES } from '../services/account-export-schema.js';
-import { registerOutboxHandler } from '../services/outbox.js';
 import { ExtensionError, setInstalled, type ServerExtension, type SignInCopy } from './registry.js';
 
 const NAME = /^[a-z][a-z0-9-]*$/;
@@ -88,11 +87,6 @@ export function installExtensions(
         refuse(`sign-in method "${method.id}" needs a lower-case kebab id`);
       claim('loginMethod', method.id);
     }
-    // Namespaced by the extension's own name, so it can collide with neither the core's kinds
-    // (which have no colon) nor another extension's.
-    for (const kind of Object.keys(ext.outbox ?? {}))
-      if (!kind.startsWith(`${ext.name}:`))
-        refuse(`outbox kind "${kind}" must start "${ext.name}:"`);
     if (ext.migrations !== undefined && ++migrationTracks > 1)
       refuse('adds a second migration track; only one extension may');
     for (const table of ext.exportTables ?? []) claim('exportTable', table.table);
@@ -109,7 +103,4 @@ export function installExtensions(
     Object.fromEntries(list.flatMap((ext) => Object.entries(ext.templates ?? {}))),
   );
   setInstalled(list, parsed);
-  for (const ext of list)
-    for (const [kind, handler] of Object.entries(ext.outbox ?? {}))
-      registerOutboxHandler(kind as `${string}:${string}`, handler);
 }

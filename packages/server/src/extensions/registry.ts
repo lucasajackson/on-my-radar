@@ -7,22 +7,19 @@
  * was: no route, tool, setting, field or lane is added and no hook is called.
  *
  * **An extension may add and may refuse; it never widens access.** That is held by shape, not
- * by trust: an extension cannot replace a core route, tool, template, setting, outbox kind or
- * export table (`install.ts` and the seams refuse each with a named error at boot); its hooks
+ * by trust: an extension cannot replace a core route, tool, template, setting or export table (`install.ts` and the seams refuse each with a named error at boot); its hooks
  * run only after the core has already allowed something and can only turn that into a
  * refusal; and no extension code runs inside `decide()` in `services/access.ts`.
  *
  * State lives here and validation in `install.ts`, so the service modules that read the
- * registry (access, accounts, outbox) never import the modules validation needs.
+ * registry (accounts, the auth middleware) never import the modules validation needs.
  */
 import type { RadarTemplateDef } from '@onmyradar/contract';
 import type { Hono } from 'hono';
 import type { ToolAnnotations, CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import type { z } from 'zod';
 import type { Actor, AppEnv } from '../http.js';
-import type { AccessNeed, RadarAccess } from '../services/access.js';
 import type { ExportTablePolicy } from '../services/account-export-tables.js';
-import type { OutboxHandler } from '../services/outbox.js';
 
 /** A seam refused an extension. Thrown at boot, so a bad build never starts serving. */
 export class ExtensionError extends Error {
@@ -86,14 +83,6 @@ export type Refusal = string | null | undefined;
 
 /** Hooks that can only refuse. Each runs after the core has already allowed the act. */
 export interface ExtensionHooks {
-  /** Before a new account is created. */
-  refuseSignup?: (email: string) => Refusal | Promise<Refusal>;
-  /** After the core allowed a change to a radar (`requireRadar` at write or manage). */
-  refuseRadarChange?: (
-    actor: Actor | null,
-    access: RadarAccess,
-    need: Exclude<AccessNeed, 'read'>,
-  ) => Refusal | Promise<Refusal>;
   /**
    * Before a core sign-in method signs someone in: `browser` gets a cookie, `app` is a native or
    * CLI client that is handed a token. A refused browser method is also left off the login screen.
@@ -135,7 +124,7 @@ export interface SignInCopy {
 }
 
 export interface ServerExtension {
-  /** Lower-case kebab; it also namespaces the extension's outbox kinds (`<name>:<kind>`). */
+  /** Lower-case kebab. */
   name: string;
   /** Settings, validated at boot like the core's; read with `extensionSettings(name)`. */
   env?: z.ZodObject<z.ZodRawShape>;
@@ -144,7 +133,6 @@ export interface ServerExtension {
   /** Templates the extension adds; a core id cannot be replaced. */
   templates?: Readonly<Record<string, RadarTemplateDef>>;
   loginMethods?: readonly LoginMethod[];
-  outbox?: Readonly<Record<`${string}:${string}`, OutboxHandler>>;
   workerLanes?: readonly WorkerLane[];
   /** Housekeeping run in the worker's retention sweep, by name. */
   retentionSweeps?: Readonly<Record<string, () => Promise<unknown>>>;

@@ -649,16 +649,9 @@ sealUiExtensions();
 // The core's `AppShell` itself unless an extension draws the frame (`extensions.ts`).
 const SignedInFrame = signedInFrame(AppShell);
 const extensionPages = uiSlots('routes').flat();
-const extensionRoutes = (signedIn: boolean) =>
-  extensionPages
-    .filter((page) => (page.signedIn ?? false) === signedIn)
-    .map((page) =>
-      createRoute({
-        getParentRoute: () => (signedIn ? appRoute : rootRoute) as typeof rootRoute,
-        path: page.path,
-        component: page.component,
-      }),
-    ) as never[];
+const extensionRoutes = extensionPages.map((page) =>
+  createRoute({ getParentRoute: () => rootRoute, path: page.path, component: page.component }),
+) as never[];
 const extensionSettingsRoutes = uiSlots('settingsSections')
   .flat()
   .map((section) =>
@@ -686,7 +679,7 @@ const routeTree = rootRoute.addChildren([
   oauthErrorRoute,
   legacyTopicsRoute,
   legacyTopicRoute,
-  ...extensionRoutes(false),
+  ...extensionRoutes,
   appRoute.addChildren([
     homeRoute,
     radarsRoute,
@@ -722,7 +715,6 @@ const routeTree = rootRoute.addChildren([
       adminAgentsRoute,
       adminModelsRoute,
     ]),
-    ...extensionRoutes(true),
   ]),
 ]);
 
@@ -733,7 +725,7 @@ export const router = createRouter({
 });
 
 // An extension page never takes a core URL. The router refuses two routes with one id, but a
-// public page and a signed-in one at the same path have different ids, and `/radar/$a` and
+// public page and a signed-in core page at the same path have different ids, and `/radar/$a` and
 // `/radar/$b` are one URL: compare segments, a `$param` matching anything and `$` the rest.
 const segments = (path: string) => path.replace(/\/$/, '').split('/');
 const sameUrl = (a: string, b: string) => {
