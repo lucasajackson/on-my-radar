@@ -65,6 +65,7 @@ import {
 } from '@onmyradar/contract';
 import { getDb, schema } from '../db/client.js';
 import { API_TOKEN_PREFIX, hashSecret } from './crypto.js';
+import { staleBefore, staleUse } from './last-used.js';
 import type { Actor, ActorAgent, ActorConnection } from '../http.js';
 import type { UserRow } from './accounts.js';
 import { orgHonours, orgStanding, type OrgStanding } from '../services/access.js';
@@ -253,16 +254,6 @@ async function fencedBy(agentId: string | null | undefined, actor: BearerActor |
   ];
   return ids.length ? { ...actor, radarFence: ids } : actor;
 }
-
-/**
- * `last_used_at` is for a person asking "is this token still in use?", which a minute's
- * precision answers as well as a millisecond's. Writing it on every request made every
- * call by one token an UPDATE of the same row, in the same hot path as the authentication.
- */
-const LAST_USED_RESOLUTION_MS = 60_000;
-const staleUse = (last: Date | null, now: Date) =>
-  last === null || now.getTime() - last.getTime() > LAST_USED_RESOLUTION_MS;
-const staleBefore = (now: Date) => new Date(now.getTime() - LAST_USED_RESOLUTION_MS);
 
 export async function resolveBearerToken(token: string): Promise<BearerActor | null> {
   return token.startsWith(API_TOKEN_PREFIX)
