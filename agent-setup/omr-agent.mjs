@@ -158,8 +158,9 @@ export function parseServer(raw) {
   if (url.username || url.password) {
     throw new BootError('pointer', 'the server URL must not carry credentials');
   }
-  const mcpUrl = url.pathname === '/' ? `${url.origin}/mcp` : `${url.origin}${url.pathname}`;
-  return { origin: url.origin, mcpUrl };
+  // Only the origin is taken from what was named: credentials go to that server's /mcp and
+  // nowhere else on it, whatever path a pointer or a flag carries.
+  return { origin: url.origin, mcpUrl: `${url.origin}/mcp` };
 }
 
 /** The origins credentials may go to: the default server plus OMR_ALLOWED_SERVERS. */

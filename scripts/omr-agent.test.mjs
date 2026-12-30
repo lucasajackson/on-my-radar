@@ -39,6 +39,7 @@ import {
   macKeychainStore,
   packBlocks,
   otherOmrServers,
+  parseServer,
   readPointer,
   run,
   run as run0,
@@ -1901,4 +1902,14 @@ test('update never follows a redirect, for the sums or the file', async () => {
     hop.close();
   }
   await evil.close();
+});
+
+/* ------------------------- where credentials go -------------------------- */
+
+test('pointer: whatever path the server names, credentials go to its /mcp', () => {
+  const box = sandbox('https://onmyradar.io', { server: 'https://onmyradar.io/some/other/path' });
+  const p = readPointer(join(box.home, 'ws', '.omr', 'agent.json'));
+  assert.equal(p.mcpUrl, 'https://onmyradar.io/mcp');
+  assert.equal(parseServer('https://onmyradar.io/a/b?c=d').mcpUrl, 'https://onmyradar.io/mcp');
+  assert.equal(parseServer('http://localhost:3500').mcpUrl, 'http://localhost:3500/mcp');
 });
