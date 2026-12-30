@@ -12,6 +12,8 @@ import {
 } from './storage.js';
 import { lockOwner } from './owner-lock.js';
 import { writeAsAgent } from './agents.js';
+import { storageKeyReferenced } from './storage-cleanup.js';
+import { logger } from '../logger.js';
 
 export async function requestAttachmentUpload(
   actor: Actor,
@@ -68,4 +70,24 @@ export async function getAttachmentUrl(
     attachment.contentType,
     download ? 'attachment' : 'inline',
   );
+}
+
+/**
+ * Upload tickets older than a week whose object nothing refers to: issued, perhaps uploaded,
+ * never attached. A ticket's signed upload lasts minutes, so a week is far past any upload
+ * still in flight. This counts and logs them; it removes nothing, neither rows nor objects.
+ */
+export async function countAbandonedUploads(): Promise<number> {
+  const { rows } = await getDb().execute<{ count: number; oldest: Date | null }>(sql`
+    SELECT count(*)::int AS count, min(t.created_at) AS oldest
+    FROM upload_tickets t
+    WHERE t.created_at < now() - interval '7 days'
+      AND NOT ${storageKeyReferenced(sql`t.object_key`)}`);
+  const count = rows[0]?.count ?? 0;
+  if (count > 0)
+    logger.info(
+      { count, oldest: rows[0]?.oldest ?? null },
+      'upload tickets older than 7 days were never attached; nothing was removed',
+    );
+  return count;
 }
