@@ -15,8 +15,8 @@ import { closeDb, getDb, schema } from '../db/client.js';
 import { runMigrations } from '../db/migrate.js';
 import type { Actor } from '../http.js';
 import { requireRadar } from './access.js';
-import { createRadar, getRadarDto, listRadars, shareRadar } from './radars.js';
-import { createTopic, setRadarTopic, shareTopic } from './topics.js';
+import { createRadar, getRadarDto, listMembers, listRadars, shareRadar } from './radars.js';
+import { createTopic, setCascade, setRadarTopic, shareTopic } from './topics.js';
 
 const hasDatabase = Boolean(process.env['DATABASE_URL']);
 process.env['SESSION_SECRET'] ??= 'test-only-session-secret-not-used-anywhere-else';
@@ -97,5 +97,29 @@ describe.skipIf(!hasDatabase)('who is shown a radar’s topic (real postgres)', 
       expect(body, path).not.toContain(topicName);
       expect(body, path).not.toContain(topicId);
     }
+  });
+  it('does not name a cascading topic in the member list of a radar-only member', async () => {
+    const name = `Cascading group ${Math.random()}`;
+    const cascading = await createTopic(owner, { name });
+    await setCascade(owner, cascading.id, true);
+    const filed = (await createRadar(owner, { name: 'Filed in a cascade' })).id;
+    await setRadarTopic(owner, filed, cascading.id);
+    await shareTopic(owner, cascading.id, topicMember.user.email, 'viewer');
+    await shareRadar(owner, filed, radarOnly.user.email, 'viewer');
+
+    const theirs = await listMembers(await requireRadar(filed, radarOnly, 'read'));
+    const viaTopic = theirs.filter((m) => m.via === 'topic');
+    // Positive control: the people the topic gives access are still listed.
+    expect(viaTopic.map((m) => m.userId)).toContain(topicMember.user.id);
+    for (const member of viaTopic) expect(member.viaTopic).toBeNull();
+    const mine = await listMembers(await requireRadar(filed, owner, 'read'));
+    expect(mine.find((m) => m.via === 'topic')?.viaTopic?.name).toBe(name);
+
+    const cookie = `${SESSION_COOKIE}=${(await createSession(radarOnly.user)).token}`;
+    const res = await createApp().request(`/api/radars/${filed}/members`, { headers: { cookie } });
+    expect(res.status).toBe(200);
+    const body = await res.text();
+    expect(body).not.toContain(name);
+    expect(body).not.toContain(cascading.id);
   });
 });

@@ -1559,10 +1559,10 @@ export async function listMembers(access: RadarAccess): Promise<MemberDto[]> {
       : [];
 
   const directIds = new Set([access.radar.ownerId, ...members.map((m) => m.userId)]);
-  // A connection limited to selected radars reaches no topic, so it is not told the name or id
-  // of the one this radar is filed in. The people it gives access are still listed.
+  // Named only to a caller who may be shown the topic: not to a member of this radar alone, and
+  // not to a connection limited to selected radars. The people it gives access are still listed.
   const topicRef =
-    access.topic && access.agentCeiling === undefined
+    access.topic && access.topicVisible && access.agentCeiling === undefined
       ? { id: access.topic.id, name: access.topic.name }
       : null;
 
