@@ -215,6 +215,7 @@ export const attachActor = (): MiddlewareHandler<AppEnv> => async (c, next) => {
           ...(bearer.voice ? { voice: bearer.voice } : {}),
           ...(bearer.retiredAgent ? { retiredAgent: bearer.retiredAgent } : {}),
           ...(bearer.radarFence ? { radarFence: bearer.radarFence } : {}),
+          ...(bearer.credentialAgent ? { credentialAgent: bearer.credentialAgent } : {}),
           connection: bearer.connection,
         });
       }

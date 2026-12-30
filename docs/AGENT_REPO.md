@@ -53,7 +53,7 @@ Invariants:
 - The voice decides what is rendered, never what is recorded: `author_id` is the human, `agent_id` the agent, both written on every agent-borne write.
 - `agent_id` comes only from a server-issued binding (session row or credential), never an argument (grep test in `persona.test.ts`).
 - One human owner. Archive, not delete, keeps the name on the past.
-- Reach is the owner's access, clamped by the connection's scope ceiling. An agent can be limited further with `radar_scope = 'selected'`: only radars in `agent_radar_grants`, each at no more than its ceiling (`connection_agent_fences` keeps the limit on a credential that loaded it). Such a connection reaches no other agent in the Agent Repo: to it every other agent is not found. No default radar; `drop` captures without choosing.
+- Reach is the owner's access, clamped by the connection's scope ceiling. An agent can be limited further with `radar_scope = 'selected'`: only radars in `agent_radar_grants`, each at no more than its ceiling (`connection_agent_fences` keeps the limit on a credential that loaded it). A connection bound to such an agent (its token or grant was minted for it) reaches no other agent in the Agent Repo: to it every other agent is not found. A person's own sign-in that loaded one keeps the radar limit and still reaches the person's other agents. No default radar; `drop` captures without choosing.
 
 How a connection writes as an agent, in order:
 

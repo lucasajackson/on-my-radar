@@ -177,7 +177,7 @@ export async function writeAsAgent(
   if (!access)
     throw badRequest(
       (await agentFenceOf(actor))
-        ? 'This connection is limited to selected radars, so it runs only the agent it is limited by; that session is for another.'
+        ? 'This connection is bound to an agent limited to selected radars, so it runs only that agent; that session is for another.'
         : 'The agent that session was opened for is no longer shared with you.',
     );
   if (access.agent.archivedAt) throw conflict(`'${access.agent.slug}' is archived.`);

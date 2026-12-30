@@ -127,6 +127,13 @@ export interface Actor {
    * (`writeAsAgent`): loading a wider agent must not shed a narrower one's limit.
    */
   radarFence?: readonly string[];
+  /**
+   * The agent this connection's credential was minted for: a token or grant bound to an agent.
+   * Only such a connection, when its agent is limited to selected radars, is confined to the
+   * agents it runs as in the Agent Repo (`agentFenceOf` in `services/access.ts`). A person's own
+   * sign-in that loaded a limited agent carries that agent's radar limit, not this.
+   */
+  credentialAgent?: string;
 }
 
 /**
