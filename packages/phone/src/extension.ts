@@ -12,6 +12,7 @@ import { isAbsolute, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Page } from 'puppeteer-core';
 import type { Seeded } from './seed.js';
+import type { PhoneSignIn } from './sign-in.js';
 import type { SweepResult } from './sweep.js';
 
 export interface PhoneExtensionContext {
@@ -31,13 +32,20 @@ export interface PhoneExtension {
    * checks, failures and notes join the core's: any failure fails the run.
    */
   sweep: (context: PhoneExtensionContext) => Promise<SweepResult>;
+  /**
+   * How the suite signs a person in, for a server that does not take the core's emailed code
+   * from it. Given, it replaces the emailed code everywhere the suite signs someone in, the seed
+   * included; at most one extension may give one.
+   */
+  signIn?: PhoneSignIn;
 }
 
 const isExtension = (value: unknown): value is PhoneExtension =>
   typeof value === 'object' &&
   value !== null &&
   typeof (value as PhoneExtension).name === 'string' &&
-  typeof (value as PhoneExtension).sweep === 'function';
+  typeof (value as PhoneExtension).sweep === 'function' &&
+  ['undefined', 'function'].includes(typeof (value as PhoneExtension).signIn);
 
 /** The extensions `OMR_PHONE_EXTENSIONS` names, in order. A module that cannot be loaded throws. */
 export async function loadPhoneExtensions(
@@ -56,11 +64,13 @@ export async function loadPhoneExtensions(
     for (const extension of Array.isArray(exported) ? exported : [exported]) {
       if (!isExtension(extension))
         throw new Error(
-          `OMR_PHONE_EXTENSIONS: ${specifier} must export a { name, sweep } (or a list of them) as its default`,
+          `OMR_PHONE_EXTENSIONS: ${specifier} must export a { name, sweep, signIn? } (or a list of them) as its default`,
         );
       loaded.push(extension);
     }
   }
+  if (loaded.filter((extension) => extension.signIn).length > 1)
+    throw new Error('OMR_PHONE_EXTENSIONS: more than one extension gives a signIn');
   return loaded;
 }
 

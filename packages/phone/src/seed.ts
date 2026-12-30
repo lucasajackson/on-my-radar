@@ -12,6 +12,7 @@
  * is widened afterwards.
  */
 import { PAGE_02, PAGE_03 } from '../../server/src/__fixtures__/acme-architecture.js';
+import { signInCookie } from './sign-in.js';
 import {
   RADAR_TEMPLATES,
   type RadarAccent,
@@ -300,20 +301,9 @@ class Session {
     return this.call<T>(path, { method: 'PATCH', body: JSON.stringify(body) });
   }
 
-  /**
-   * The magic-link flow, taken at its word. With NODE_ENV !== production and no
-   * RESEND_API_KEY the six-digit code comes back in the response instead of
-   * being emailed, which is the documented development behaviour — not a
-   * back door this suite opened.
-   */
+  /** Signs in through the suite's sign-in (`sign-in.ts`) and keeps the session cookie. */
   async signIn(email: string): Promise<void> {
-    const { devCode } = await this.post<{ devCode?: string }>('/api/auth/request-code', { email });
-    if (!devCode) {
-      throw new Error(
-        `no devCode for ${email}: the server must run with NODE_ENV!=production and no RESEND_API_KEY`,
-      );
-    }
-    await this.post('/api/auth/verify-code', { email, code: devCode });
+    this.cookie = await signInCookie(this.base, email);
   }
 }
 

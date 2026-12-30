@@ -3,6 +3,7 @@ import type { Page } from 'puppeteer-core';
 import type { GuestSupportThreadDto } from '@onmyradar/contract';
 import { PHONE, must } from './harness.js';
 import type { Seeded } from './seed.js';
+import { signInCookie } from './sign-in.js';
 import type { Check, SweepResult } from './sweep.js';
 
 async function staff<T>(
@@ -43,29 +44,7 @@ export async function supportQueue(seeded: Seeded): Promise<{ radarId: string; o
 }
 
 async function mateCookie(seeded: Seeded): Promise<string> {
-  const email = 'mate@example.test';
-  const response = await fetch(`${seeded.baseUrl}/api/auth/request-code`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email }),
-  });
-  if (!response.ok) throw new Error(`Scratch staff login: ${response.status}`);
-  const { devCode } = (await response.json()) as { devCode?: string };
-  if (!devCode) throw new Error('Scratch staff requires documented no-mail development login');
-  const challenge = response.headers
-    .getSetCookie()
-    .map((item) => item.split(';')[0])
-    .join('; ');
-  const verified = await fetch(`${seeded.baseUrl}/api/auth/verify-code`, {
-    method: 'POST',
-    headers: { cookie: challenge, 'content-type': 'application/json' },
-    body: JSON.stringify({ email, code: devCode }),
-  });
-  if (!verified.ok) throw new Error(`Scratch staff verification: ${verified.status}`);
-  return verified.headers
-    .getSetCookie()
-    .map((item) => item.split(';')[0])
-    .join('; ');
+  return signInCookie(seeded.baseUrl, 'mate@example.test');
 }
 
 async function click(page: Page, text: string) {

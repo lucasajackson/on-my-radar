@@ -5,6 +5,7 @@ import type { Page } from 'puppeteer-core';
 import { LIMITS, type BlipDto, type RadarDto } from '@onmyradar/contract';
 import { must, PHONE, IOS_UA, PATIENCE_MS } from './harness.js';
 import type { Seeded } from './seed.js';
+import { signInCookie } from './sign-in.js';
 import type { Check, SweepResult } from './sweep.js';
 
 type Phase =
@@ -60,32 +61,8 @@ async function replaceText(page: Page, selector: string, text: string) {
   await page.keyboard.type(text);
 }
 
-export async function viewerLogin(base: string, email: string) {
-  const challenge = await fetch(base + '/api/auth/request-code', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email }),
-    signal: AbortSignal.timeout(PATIENCE_MS),
-  });
-  assert(challenge.ok, 'Synthetic viewer challenge refused');
-  const code = must(((await challenge.json()) as { devCode?: string }).devCode);
-  const cookie = challenge.headers
-    .getSetCookie()
-    .map((part) => part.split(';')[0])
-    .join('; ');
-  const response = await fetch(base + '/api/auth/verify-code', {
-    method: 'POST',
-    headers: { cookie, 'content-type': 'application/json' },
-    body: JSON.stringify({ email, code }),
-    signal: AbortSignal.timeout(PATIENCE_MS),
-  });
-  assert(response.ok, 'Synthetic viewer login refused');
-  return must(
-    response.headers
-      .getSetCookie()
-      .map((part) => part.split(';')[0])
-      .find((part) => part?.startsWith('omr_session=')),
-  );
+export function viewerLogin(base: string, email: string): Promise<string> {
+  return signInCookie(base, email);
 }
 
 async function geometry(page: Page) {

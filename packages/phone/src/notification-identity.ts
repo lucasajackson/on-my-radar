@@ -7,6 +7,7 @@ import pg from 'pg';
 import { PHONE, PATIENCE_MS, shot, must } from './harness.js';
 import { scratchDatabase } from './database.js';
 import type { Seeded } from './seed.js';
+import { signInCookie } from './sign-in.js';
 import type { Check, SweepResult } from './sweep.js';
 
 export async function runNotificationIdentity(
@@ -113,27 +114,17 @@ export async function runNotificationIdentity(
   await reply(grouped, 'First agent reply.', lulu.bearer);
   await reply(grouped, 'Second agent reply.', mia.bearer);
 
-  // Ordinary magic-code authentication on the suite's development-mode scratch
-  // app, exactly as seed.ts does. No production/dev-host auth or SQL patching.
+  // A second human, signed in the way the suite signs everyone in (sign-in.ts).
   const email = 'notification-human@example.test';
-  let humanCookie = '';
-  let code = '';
-  let human: UserDto | undefined;
-  for (const path of ['/api/auth/request-code', '/api/auth/verify-code']) {
-    const response = await fetch(seeded.baseUrl + path, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', cookie: humanCookie },
-      body: JSON.stringify(path.endsWith('request-code') ? { email } : { email, code }),
-    });
-    if (!response.ok) throw new Error(`identity human sign-in: ${response.status}`);
-    for (const raw of response.headers.getSetCookie())
-      humanCookie = raw.split(';')[0] ?? humanCookie;
-    const result = (await response.json()) as { devCode?: string; user?: UserDto };
-    if (path.endsWith('request-code'))
-      code = must(result.devCode, 'CI development login did not return a code');
-    else human = result.user;
-  }
-  const humanId = must(human).id;
+  const humanCookie = await signInCookie(seeded.baseUrl, email);
+  const { user: human } = await call<{ user: UserDto }>(
+    '/api/auth/session',
+    'GET',
+    undefined,
+    undefined,
+    humanCookie,
+  );
+  const humanId = human.id;
   await call('/api/auth/profile', 'PATCH', { name: 'Lulu' }, undefined, humanCookie);
   await call(`/api/radars/${radar.id}/members`, 'POST', { email, role: 'editor' });
   const mixed = await thought('Agent and human same name');

@@ -6,6 +6,7 @@ import type { Page } from 'puppeteer-core';
 import type { BlipDto, DashboardDto, DashboardQueryResultDto, RadarDto } from '@onmyradar/contract';
 import { must, PHONE } from './harness.js';
 import { OWNER_EMAIL, type Seeded } from './seed.js';
+import { signInCookie } from './sign-in.js';
 import type { Check, SweepResult } from './sweep.js';
 
 export async function runMissionControl(
@@ -34,35 +35,7 @@ export async function runMissionControl(
     if (!response.ok) throw new Error(`Mission Control ${method} ${path}: HTTP${response.status}`);
     return (await response.json()) as T;
   };
-  const login = async (email: string): Promise<string> => {
-    const challenge = await fetch(seeded.baseUrl + '/api/auth/request-code', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email }),
-    });
-    if (!challenge.ok) throw new Error(`Mission Control login challenge: HTTP${challenge.status}`);
-    const body = (await challenge.json()) as { devCode?: string };
-    const cookie = challenge.headers
-      .getSetCookie()
-      .map((value) => value.split(';')[0])
-      .join('; ');
-    const verified = await fetch(seeded.baseUrl + '/api/auth/verify-code', {
-      method: 'POST',
-      headers: { cookie, 'content-type': 'application/json' },
-      body: JSON.stringify({
-        email,
-        code: must(body.devCode, 'documented scratch development code'),
-      }),
-    });
-    if (!verified.ok) throw new Error(`Mission Control login verification: HTTP${verified.status}`);
-    return must(
-      verified.headers
-        .getSetCookie()
-        .map((value) => value.split(';')[0])
-        .find((value) => value?.startsWith('omr_session=')),
-      'normal scratch human session',
-    );
-  };
+  const login = (email: string): Promise<string> => signInCookie(seeded.baseUrl, email);
   const dashboards = async (cookie: string) =>
     (await request<{ dashboards: DashboardDto[] }>(cookie, '/api/dashboards')).dashboards;
   const existing = await dashboards(seeded.ownerCookie);
@@ -256,7 +229,7 @@ export async function runMissionControl(
     checks,
     failures,
     notes: [
-      'Mission Control acceptance uses ordinary scratch development request-code/verify-code login, native isolated browser interactions and normal human APIs. No production mail or live deployment claim.',
+      "Mission Control acceptance uses the suite's ordinary scratch sign-in (sign-in.ts), native isolated browser interactions and normal human APIs. No production mail or live deployment claim.",
     ],
   };
 }
