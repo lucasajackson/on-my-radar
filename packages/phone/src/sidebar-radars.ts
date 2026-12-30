@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { Page } from 'puppeteer-core';
 import { must, PHONE, PATIENCE_MS } from './harness.js';
 import type { Seeded } from './seed.js';
+import { signInCookie } from './sign-in.js';
 import type { Check, SweepResult } from './sweep.js';
 
 export async function runSidebarRadars(
@@ -20,29 +21,7 @@ export async function runSidebarRadars(
     if (!ok) failures.push(name);
   };
   const email = `sidebar-${randomUUID()}@example.test`;
-  const challenge = await fetch(seeded.baseUrl + '/api/auth/request-code', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email }),
-  });
-  if (!challenge.ok) throw new Error(`Sidebar challenge HTTP${challenge.status}`);
-  const code = must(((await challenge.json()) as { devCode?: string }).devCode);
-  const challengeCookie = challenge.headers
-    .getSetCookie()
-    .map((value) => value.split(';')[0])
-    .join('; ');
-  const login = await fetch(seeded.baseUrl + '/api/auth/verify-code', {
-    method: 'POST',
-    headers: { cookie: challengeCookie, 'content-type': 'application/json' },
-    body: JSON.stringify({ email, code }),
-  });
-  if (!login.ok) throw new Error(`Sidebar login HTTP${login.status}`);
-  const cookie = must(
-    login.headers
-      .getSetCookie()
-      .map((value) => value.split(';')[0])
-      .find((value) => value?.startsWith('omr_session=')),
-  );
+  const cookie = await signInCookie(seeded.baseUrl, email);
   const request = async <T>(path: string, method = 'GET', body?: unknown): Promise<T> => {
     const response = await fetch(seeded.baseUrl + path, {
       method,

@@ -47,6 +47,7 @@ import { runNotificationIdentity } from './notification-identity.js';
 import { runGuestSupportFlows, supportQueue } from './guest-support-flows.js';
 import { runStaffSupportFlows } from './staff-support-flows.js';
 import { loadPhoneExtensions, runPhoneExtensions } from './extension.js';
+import { useSignIn } from './sign-in.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PACKAGE_ROOT = resolve(HERE, '..');
@@ -264,6 +265,7 @@ async function main(): Promise<number> {
 
   // A build's own checks (docs/PHONE.md); none unless OMR_PHONE_EXTENSIONS names some.
   const extensions = await loadPhoneExtensions();
+  useSignIn(extensions.find((extension) => extension.signIn)?.signIn);
 
   let server = await startServer(port, databaseUrl);
   liveServer = server;

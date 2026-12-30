@@ -74,6 +74,12 @@ desktop widths for the rest). Its checks, failures and notes join the core's in 
 any failure fails the run. With the variable unset nothing is loaded and the suite is unchanged; a
 module that cannot be loaded or does not export a `PhoneExtension` stops the run.
 
+An extension may also give `signIn(baseUrl, email)`, which returns that person's session cookie as
+`omr_session=…`. Given, the suite signs everyone in with it (the seed and every flow that needs a
+second person) instead of the emailed code, for a server that does not take the emailed code from
+it. At most one extension may give one; without one the suite signs in with the emailed code
+(`packages/phone/src/sign-in.ts`).
+
 The port is picked free at runtime, so it does not collide with `pnpm dev` or
 with another agent's session.
 

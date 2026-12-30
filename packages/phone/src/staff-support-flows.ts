@@ -5,6 +5,7 @@ import type { Page } from 'puppeteer-core';
 import { conversationFor, type GuestSupportThreadDto } from '@onmyradar/contract';
 import { must, PHONE, PATIENCE_MS } from './harness.js';
 import type { Seeded } from './seed.js';
+import { signInCookie } from './sign-in.js';
 import type { Check, SweepResult } from './sweep.js';
 
 type StaffPhase =
@@ -51,33 +52,8 @@ async function nativeButton(page: Page, name: string, scope = '') {
   }
 }
 
-async function collaboratorCookie(baseUrl: string) {
-  const email = 'mate@example.test';
-  const challenge = await fetch(baseUrl + '/api/auth/request-code', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email }),
-    signal: AbortSignal.timeout(PATIENCE_MS),
-  });
-  if (!challenge.ok) throw new Error('Scratch collaborator challenge failed');
-  const code = must(((await challenge.json()) as { devCode?: string }).devCode);
-  const cookie = challenge.headers
-    .getSetCookie()
-    .map((part) => part.split(';')[0])
-    .join('; ');
-  const signedIn = await fetch(baseUrl + '/api/auth/verify-code', {
-    method: 'POST',
-    headers: { cookie, 'content-type': 'application/json' },
-    body: JSON.stringify({ email, code }),
-    signal: AbortSignal.timeout(PATIENCE_MS),
-  });
-  if (!signedIn.ok) throw new Error('Scratch collaborator sign-in failed');
-  return must(
-    signedIn.headers
-      .getSetCookie()
-      .map((part) => part.split(';')[0])
-      .find((part) => part?.startsWith('omr_session=')),
-  );
+function collaboratorCookie(baseUrl: string): Promise<string> {
+  return signInCookie(baseUrl, 'mate@example.test');
 }
 
 export async function runStaffSupportFlows(
