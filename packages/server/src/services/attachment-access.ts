@@ -3,7 +3,7 @@ import { eq, sql } from 'drizzle-orm';
 import { uploadTicketSchema } from '@onmyradar/contract';
 import { getDb, schema } from '../db/client.js';
 import { notFound, type Actor } from '../http.js';
-import { requireRadar } from './access.js';
+import { requireRadar, requireRadarOf } from './access.js';
 import {
   createDownloadUrl,
   createUploadTicket,
@@ -54,7 +54,7 @@ export async function getReadableAttachment(actor: Actor | null, attachmentId: s
     .where(eq(schema.attachments.id, attachmentId))
     .limit(1);
   if (!attachment) throw notFound('Attachment not found');
-  const access = await requireRadar(attachment.radarId, actor, 'read');
+  const access = await requireRadarOf('Attachment', attachment.radarId, actor, 'read');
   return { attachment, access };
 }
 

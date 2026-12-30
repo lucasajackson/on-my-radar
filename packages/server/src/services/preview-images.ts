@@ -18,7 +18,7 @@ import { getDb, schema } from '../db/client.js';
 import { env } from '../env.js';
 import { notFound, type Actor } from '../http.js';
 import { logger } from '../logger.js';
-import { requireRadar } from './access.js';
+import { requireRadarOf } from './access.js';
 import { publicRequest } from './public-request.js';
 import { IMAGE_DECODE_LIMITS } from './image-decode-limits.js';
 
@@ -68,7 +68,7 @@ export async function readPreviewImage(actor: Actor, blipId: string): Promise<Pr
     .where(eq(schema.blips.id, blipId))
     .limit(1);
   if (!blip) throw notFound('Blip not found');
-  await requireRadar(blip.radarId, actor, 'read');
+  await requireRadarOf('Blip', blip.radarId, actor, 'read');
   const image = blip.preview?.imageUrl ? await previewImage(blipId, blip.preview.imageUrl) : null;
   if (!image) throw notFound('This blip has no preview image');
   return image;

@@ -420,6 +420,9 @@ export type Env = Omit<
 /** The core's own setting names; an extension may not redefine one (`extensions/install.ts`). */
 export const CORE_ENV_KEYS: readonly string[] = Object.keys(envSchema.shape);
 
+/** The placeholder in `.env.example`: long enough for the length check, and public. */
+export const EXAMPLE_SESSION_SECRET = 'change-me-to-at-least-thirty-two-characters';
+
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const parsed = envSchema.safeParse(source);
   if (!parsed.success) {
@@ -432,6 +435,14 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const mailFrom =
     parsed.data.MAIL_FROM ?? `On My Radar <noreply@${new URL(parsed.data.PUBLIC_URL).hostname}>`;
   validateMail({ ...parsed.data, MAIL_FROM: mailFrom });
+  if (
+    parsed.data.NODE_ENV === 'production' &&
+    parsed.data.SESSION_SECRET === EXAMPLE_SESSION_SECRET
+  ) {
+    throw new Error(
+      'Invalid environment: SESSION_SECRET is the published example value; generate your own (openssl rand -hex 32)',
+    );
+  }
   if (parsed.data.SHUTDOWN_DRAIN_MS >= parsed.data.SHUTDOWN_TIMEOUT_MS) {
     throw new Error('Invalid environment: SHUTDOWN_DRAIN_MS must be less than SHUTDOWN_TIMEOUT_MS');
   }

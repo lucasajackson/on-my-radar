@@ -365,7 +365,7 @@ describe.skipIf(!process.env['DATABASE_URL'])('2026-09 review regressions', () =
     try {
       await mover.query('UPDATE blips SET radar_id = $1 WHERE id = $2', [privateRadar.id, blip.id]);
       const edit = updateBlip(stranger, blip.id, { body: 'Unauthorized after move' });
-      const refused = expect(edit).rejects.toThrow('Radar not found');
+      const refused = expect(edit).rejects.toThrow('Blip not found');
       await expect
         .poll(async () => {
           const result = await mover.query<{ n: number }>(

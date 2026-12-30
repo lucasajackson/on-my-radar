@@ -39,15 +39,25 @@ import {
   VOICE_SCOPE_LIST,
   type Voice,
 } from '@onmyradar/contract';
+import { chargeClientRegistrationNetwork } from '../auth/codes.js';
 import { REFRESH_TOKEN_TTL_MS } from '../auth/lifetimes.js';
 import { hashSecret, randomToken, verifyPkce } from '../auth/crypto.js';
 import { type Db, getDb, schema } from '../db/client.js';
 import { env } from '../env.js';
-import { badRequest, forbidden, readJson, requireUser, type AppEnv } from '../http.js';
+import {
+  badRequest,
+  clientIp,
+  forbidden,
+  readJson,
+  requireUser,
+  tooManyRequests,
+  type AppEnv,
+} from '../http.js';
 import type { Context } from 'hono';
 import { logger } from '../logger.js';
 import { agentDto, listAgents, requireOwnLiveAgent } from '../services/agents.js';
 import { recordAudit } from '../services/audit.js';
+import { networkOf } from '../services/public-request.js';
 import { lockGrant } from '../services/tokens.js';
 import { textValue } from '../text-value.js';
 
@@ -174,6 +184,13 @@ const registrationSchema = z.object({
 oauthRoutes.post('/register', async (c) => {
   const input = await readJson(c, registrationSchema);
   for (const uri of input.redirect_uris) assertRedirectUri(uri);
+  // Registration is unauthenticated and writes a row, so each network has an hourly ceiling.
+  const ip = clientIp(c);
+  const network = ip ? networkOf(ip) : null;
+  const retry = network ? await chargeClientRegistrationNetwork(network) : null;
+  if (retry !== null) {
+    throw tooManyRequests('Too many clients registered from your network. Try again later.', retry);
+  }
 
   const clientId = `omr_client_${randomToken(16)}`;
   await getDb()

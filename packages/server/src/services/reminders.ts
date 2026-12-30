@@ -2,7 +2,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { BlipReminderDto, SetReminderInput } from '@onmyradar/contract';
 import { getDb, schema, type Db } from '../db/client.js';
 import { badRequest, notFound, type Actor } from '../http.js';
-import { assertHumanDecision, readableRadarQuery, requireRadar } from './access.js';
+import { assertHumanDecision, readableRadarQuery, requireRadarOf } from './access.js';
 import { enqueueNotificationEvent } from './notifications.js';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
@@ -94,7 +94,7 @@ export async function remindersFor(
 export async function getReminder(actor: Actor, blipId: string): Promise<BlipReminderDto | null> {
   const [blip] = await getDb().select().from(schema.blips).where(eq(schema.blips.id, blipId));
   if (!blip) throw notFound('Blip not found');
-  await requireRadar(blip.radarId, actor, 'read');
+  await requireRadarOf('Blip', blip.radarId, actor, 'read');
   return (await remindersFor([blip], actor.user.id)).get(blip.id) ?? null;
 }
 export async function setReminder(
@@ -114,7 +114,7 @@ export async function setReminder(
       .where(eq(schema.blips.id, blipId))
       .for('update');
     if (!blip) throw notFound('Blip not found');
-    await requireRadar(blip.radarId, actor, 'read', tx);
+    await requireRadarOf('Blip', blip.radarId, actor, 'read', tx);
     if (!input) {
       await tx
         .update(schema.blipReminders)

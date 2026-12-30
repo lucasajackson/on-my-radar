@@ -29,6 +29,7 @@ import {
   requireParticipation,
   requireRadar,
   type RadarRow,
+  requireRadarOf,
 } from './access.js';
 import { writeAsAgent } from './agents.js';
 import { updateBlip } from './blips.js';
@@ -191,7 +192,7 @@ export async function listDecisionRequests(
     .where(eq(schema.blips.id, blipId))
     .limit(1);
   if (!peek) throw notFound('Blip not found');
-  const access = await requireRadar(peek.radarId, actor, 'read');
+  const access = await requireRadarOf('Blip', peek.radarId, actor, 'read');
   // Reached through a public link: the radar is published read-only, with no questions on it.
   if (access.role === null || !access.radar.commentsEnabled) return [];
   const dr = schema.decisionRequests;

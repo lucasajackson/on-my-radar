@@ -12,7 +12,7 @@ import {
 } from '@onmyradar/contract';
 import { getDb, schema, type Db } from '../db/client.js';
 import { notFound, type Actor } from '../http.js';
-import { requireRadar } from './access.js';
+import { requireRadarOf } from './access.js';
 import { requestMarkings } from './client-facing.js';
 
 type Executor = Pick<Db, 'execute'>;
@@ -165,7 +165,7 @@ export async function listBlipRevisions(
     .where(eq(schema.blips.id, blipId))
     .limit(1);
   if (!blip) throw notFound('Blip not found');
-  await requireRadar(blip.radarId, actor, 'read');
+  await requireRadarOf('Blip', blip.radarId, actor, 'read');
   return revisionsIn(blip.radarId, blipId, query.limit);
 }
 
