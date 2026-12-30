@@ -64,7 +64,7 @@ import {
   dropTopicNotifications,
   enqueueNotificationEvent,
 } from './notifications.js';
-import { dropRadarMentions } from './mentions.js';
+import { dropRadarHolds, dropRadarMentions } from './mentions.js';
 import { enqueue, drainOne } from './outbox.js';
 
 export function toTopicSummary(topic: TopicRow): TopicSummaryDto {
@@ -486,6 +486,7 @@ async function memberUserIds(topicId: string): Promise<string[]> {
 async function sweepLostRadar(userId: string, radarId: string): Promise<void> {
   await dropRadarNotifications(userId, radarId);
   await dropRadarMentions(userId, radarId);
+  await dropRadarHolds(userId, radarId);
 }
 
 /**

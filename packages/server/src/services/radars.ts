@@ -96,7 +96,7 @@ import {
   toTopicSummary,
 } from './topics.js';
 import { dropRadarNotifications, enqueueNotificationEvent } from './notifications.js';
-import { dropRadarMentions } from './mentions.js';
+import { dropRadarHolds, dropRadarMentions } from './mentions.js';
 import { cachedForRadar } from './stats-cache.js';
 import { asStored } from '../db/stored.js';
 import { lockOwner } from './owner-lock.js';
@@ -1918,6 +1918,8 @@ export async function removeMember(actor: Actor, radarId: string, userId: string
     // keep resolving, which is the member list saying one thing and the blip
     // saying another.
     await dropRadarMentions(userId, access.radar.id);
+    // And the cards they hold here: an assignee or a claim names its holder to every reader.
+    await dropRadarHolds(userId, access.radar.id);
   }
   await recordAudit(actor, 'radar.unshare', 'radar', access.radar.id, { userId });
 }
