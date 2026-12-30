@@ -2186,7 +2186,12 @@ export async function runSweep(page: Page, outDir: string, seeded: Seeded): Prom
 
   const inviteFacts = async (
     path: string,
-  ): Promise<{ text: string; email: string | null; overflowingRight: string[] }> => {
+  ): Promise<{
+    text: string;
+    email: string | null;
+    otherWays: string[];
+    overflowingRight: string[];
+  }> => {
     await page.goto(seeded.baseUrl + path, { waitUntil: 'networkidle2' });
     await wait(900);
     return page.evaluate(() => {
@@ -2194,6 +2199,9 @@ export async function runSweep(page: Page, outDir: string, seeded: Seeded): Prom
       return {
         text: document.body.innerText,
         email: field instanceof HTMLInputElement ? field.value : null,
+        otherWays: [...document.querySelectorAll('a[href^="/api/auth/"]')].map(
+          (link) => link.getAttribute('href') ?? '',
+        ),
         overflowingRight: [...document.querySelectorAll('body *')]
           .filter((el) => {
             const r = el.getBoundingClientRect();
@@ -2203,6 +2211,13 @@ export async function runSweep(page: Page, outDir: string, seeded: Seeded): Prom
       };
     });
   };
+
+  // A server can refuse the emailed code and passwords to browsers and sign them in elsewhere. The
+  // page then has no address field, and its "Continue with …" link must do the field's work.
+  const { email: code, password } = (await (
+    await fetch(`${seeded.baseUrl}/api/auth/config`)
+  ).json()) as { email: { enabled: boolean }; password?: { enabled: boolean } };
+  const formOn = code.enabled || password?.enabled === true;
 
   const admin = await inviteFacts(`/invite/${seeded.adminInvite.token}`);
   await shot(page, outDir, 'invite-from-admin');
@@ -2228,10 +2243,17 @@ export async function runSweep(page: Page, outDir: string, seeded: Seeded): Prom
     /straight in/i.test(admin.text) && !/waitlist/i.test(admin.text),
     { straightIn: /straight in/i.test(admin.text), waitlist: /waitlist/i.test(admin.text) },
   );
-  check('[invite] the invited address is pre-filled', admin.email === seeded.adminInvite.email, {
-    email: admin.email,
-    expected: seeded.adminInvite.email,
-  });
+  if (formOn)
+    check('[invite] the invited address is pre-filled', admin.email === seeded.adminInvite.email, {
+      email: admin.email,
+      expected: seeded.adminInvite.email,
+    });
+  else
+    check(
+      '[invite] signing in elsewhere comes back to the invitation',
+      admin.email === null && admin.otherWays.some((href) => href.includes('?next=')),
+      { email: admin.email, otherWays: admin.otherWays },
+    );
   check('[invite] the generic signup line is replaced', !/New here\?/i.test(admin.text));
 
   const ordinary = await inviteFacts(`/invite/${seeded.userInvite.token}`);
@@ -2267,7 +2289,11 @@ export async function runSweep(page: Page, outDir: string, seeded: Seeded): Prom
     '[invite] a dead link says the invitation is no longer open',
     /no longer open/i.test(dead.text),
   );
-  check('[invite] a dead link still offers a working sign-in form', dead.email === '');
+  check(
+    '[invite] a dead link still offers a way to sign in',
+    formOn ? dead.email === '' : dead.email === null && dead.otherWays.length > 0,
+    { email: dead.email, otherWays: dead.otherWays },
+  );
   check(
     '[invite] a dead link names no radar',
     !dead.text.includes(seeded.adminInvite.radarName) &&
