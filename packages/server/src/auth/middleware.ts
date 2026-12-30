@@ -100,11 +100,6 @@ async function resolveSession(token: string, mayRenew: boolean) {
 }
 
 /**
- * A session an extension has not ended (`refuseSession`), however it is presented: in the cookie
- * or as a bearer token. A refused one is revoked and its cookie cleared, so the request goes on
- * as signed out.
- */
-/**
  * A renewed session is handed its cookie again, so it renews only on API and OAuth responses,
  * never on a page or an asset that a shared cache may keep.
  */
@@ -113,6 +108,11 @@ function mayRenewOn(c: Context<AppEnv>): boolean {
   return path.startsWith('/api/') || path.startsWith('/oauth/');
 }
 
+/**
+ * A session an extension has not ended (`refuseSession`), however it is presented: in the cookie
+ * or as a bearer token. A refused one is revoked and its cookie cleared, so the request goes on
+ * as signed out.
+ */
 async function liveSession(c: Context<AppEnv>, token: string) {
   const session = await resolveSession(token, mayRenewOn(c));
   if (!session || !hasHook('refuseSession')) return session;
