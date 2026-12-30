@@ -522,6 +522,9 @@ export const idempotencyKeySchema = z
 
 export const writeSessionSchema = z.string().uuid('A session is the id load_agent returned');
 
+/** `?session=` on a REST read or delete that MCP takes a session for: that agent, not the person. */
+export const sessionQuerySchema = z.object({ session: writeSessionSchema.optional() });
+
 export const dueAtSchema = z.string().datetime({ offset: true }).nullable();
 export const setReminderSchema = z
   .object({ leadMinutes: z.union([z.literal(0), z.literal(60), z.literal(1440)]) })
@@ -1007,9 +1010,14 @@ export const listNotificationsSchema = z.object({
   kind: z.enum(NOTIFICATION_KINDS).optional(),
   /** `needs_you` (waiting on you) or `agents_reported` (the rest). Absent is both. */
   box: z.enum(NOTIFICATION_BOXES).optional(),
+  /** A load session: that agent's queue (its mentions) instead of the person's. */
+  session: writeSessionSchema.optional(),
 });
 
-export const notificationCountsSchema = z.object({ box: z.enum(NOTIFICATION_BOXES).optional() });
+export const notificationCountsSchema = z.object({
+  box: z.enum(NOTIFICATION_BOXES).optional(),
+  session: writeSessionSchema.optional(),
+});
 
 /**
  * Asking a person to decide (`request_decision`). `context` is the TLDR a person reads before
@@ -1052,6 +1060,8 @@ export const markNotificationsReadSchema = z
     all: z.literal(true).optional(),
     /** Set false to put a notification *back*; only meaningful with `ids`. */
     read: z.boolean().optional(),
+    /** A load session: clears that agent's queue instead of the person's. */
+    session: writeSessionSchema.optional(),
   })
   .refine((v) => Boolean(v.ids || v.radarId || v.all), {
     message: 'Say which notifications — ids, radarId, or all: true',

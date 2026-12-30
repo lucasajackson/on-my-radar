@@ -1441,13 +1441,17 @@ export async function createBlip(
   input: CreateBlipInput,
   options: CaptureOptions = {},
 ): Promise<BlipDto> {
-  const { idempotencyKey, ...rest } = input;
+  // The key belongs to the agent the session names, so the session is resolved first and is not
+  // part of the request: a retry under a fresh load of the same agent replays, another agent on
+  // the same connection has keys of its own.
+  const { idempotencyKey, session, ...rest } = input;
+  actor = await writeAsAgent(actor, session);
   const subject = idempotencySubject(actor, 'blip.create', radarId, idempotencyKey, rest);
-  if (!subject) return createBlipOnce(actor, radarId, input, options);
+  if (!subject) return createBlipOnce(actor, radarId, rest, options);
   return withIdempotency(
     subject,
     (record) =>
-      createBlipOnce(actor, radarId, input, {
+      createBlipOnce(actor, radarId, rest, {
         ...options,
         arbitrate: async (tx, blipId) => {
           await record(tx, blipId);
@@ -1465,9 +1469,6 @@ async function createBlipOnce(
   input: CreateBlipInput,
   options: CaptureOptions,
 ): Promise<BlipDto> {
-  // A load session names the agent this write is under (§V2.5); resolved here,
-  // in the service, so REST and MCP bind it identically.
-  actor = await writeAsAgent(actor, input.session);
   if (
     options.nativeSupport &&
     (actor.kind !== 'user' ||

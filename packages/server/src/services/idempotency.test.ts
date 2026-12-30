@@ -15,6 +15,7 @@ import { loadEnv, setEnvForTesting } from '../env.js';
 import { must } from '../errors.js';
 import { createSession, SESSION_COOKIE } from '../auth/session.js';
 import { createRadar } from './radars.js';
+import { createRepoAgent } from './repo-agents.js';
 import { readersOfRadars } from './access.js';
 import { purgeExpiredRequestKeys } from './idempotency.js';
 import type * as StorageModule from './storage.js';
@@ -131,6 +132,55 @@ describe.skipIf(!hasDatabase)('idempotent creates', () => {
     const b = await post(`/api/radars/${radarId}/blips`, patB, { body: marker }, key);
     expect([a.status, b.status]).toEqual([201, 201]);
     expect(await blipCount(marker)).toBe(2);
+  });
+
+  it('REST: each agent loaded on one connection has its own keys, kept across a fresh load', async () => {
+    const as = { user: owner, kind: 'user' } as const;
+    const agentA = (await createRepoAgent(as, { name: `Idem A ${randomUUID()}`, prompt: 'a' })).id;
+    const agentB = (await createRepoAgent(as, { name: `Idem B ${randomUUID()}`, prompt: 'b' })).id;
+    const load = async (agentId: string) => {
+      const res = await post(`/api/repo-agents/${agentId}/load`, patA, { harness: 'test' });
+      expect(res.status).toBe(200);
+      return ((await res.json()) as { loaded: { session: { id: string } } }).loaded.session.id;
+    };
+    const created = async (res: Response) => {
+      expect(res.status).toBe(201);
+      return res;
+    };
+    const key = randomUUID();
+    const marker = `agents-${randomUUID()}`;
+    const path = `/api/radars/${radarId}/blips`;
+    const a = (await (
+      await created(await post(path, patA, { body: marker, session: await load(agentA) }, key))
+    ).json()) as { blip: { id: string; agent: { id: string } } };
+    const b = (await (
+      await created(await post(path, patA, { body: marker, session: await load(agentB) }, key))
+    ).json()) as { blip: { id: string; agent: { id: string } } };
+    expect([a.blip.agent.id, b.blip.agent.id]).toEqual([agentA, agentB]);
+    // A retry after loading agent A again is still agent A's request.
+    const retry = await created(
+      await post(path, patA, { body: marker, session: await load(agentA) }, key),
+    );
+    expect(retry.headers.get('idempotency-replayed')).toBe('true');
+    expect(((await retry.json()) as { blip: { id: string } }).blip.id).toBe(a.blip.id);
+    expect(await blipCount(marker)).toBe(2);
+
+    const ckey = randomUUID();
+    const comments = `/api/blips/${a.blip.id}/comments`;
+    const c1 = await created(
+      await post(comments, patA, { body: 'noted', session: await load(agentA) }, ckey),
+    );
+    const c2 = await created(
+      await post(comments, patA, { body: 'noted', session: await load(agentB) }, ckey),
+    );
+    const c3 = await created(
+      await post(comments, patA, { body: 'noted', session: await load(agentA) }, ckey),
+    );
+    const id = async (res: Response) =>
+      ((await res.json()) as { comment: { id: string } }).comment.id;
+    const [first, second, third] = [await id(c1), await id(c2), await id(c3)];
+    expect(second).not.toBe(first);
+    expect(third).toBe(first);
   });
 
   it('REST: ten concurrent calls with one key make exactly one blip', async () => {

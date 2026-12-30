@@ -552,12 +552,14 @@ export async function createComment(
   input: CreateCommentInput,
   options: CommentOptions = {},
 ): Promise<CommentDto> {
-  const { idempotencyKey, ...rest } = input;
+  // As createBlip: the session is resolved first, so the key is the agent's, not the load's.
+  const { idempotencyKey, session, ...rest } = input;
+  actor = await writeAsAgent(actor, session);
   const subject = idempotencySubject(actor, 'comment.create', blipId, idempotencyKey, rest);
-  if (!subject) return createCommentOnce(actor, blipId, input, options, null);
+  if (!subject) return createCommentOnce(actor, blipId, rest, options, null);
   return withIdempotency(
     subject,
-    (record) => createCommentOnce(actor, blipId, input, options, record),
+    (record) => createCommentOnce(actor, blipId, rest, options, record),
     (commentId) => replayComment(actor, commentId),
     options.onReplay,
   );
@@ -587,9 +589,6 @@ async function createCommentOnce(
   options: CommentOptions,
   record: ((tx: Pick<Db, 'execute'>, resourceId: string) => Promise<void>) | null,
 ): Promise<CommentDto> {
-  // A load session names the agent this write is under (§V2.5); resolved here,
-  // in the service, so REST and MCP bind it identically.
-  actor = await writeAsAgent(actor, input.session);
   const rows = await getDb()
     .select()
     .from(schema.blips)
