@@ -20,6 +20,7 @@ import { sweepDueReminders } from './services/reminders.js';
 import { pollDueFeed, purgeRemovedFeeds } from './services/rss.js';
 import { checkDueBriefBinding } from './services/brief-bindings.js';
 import { cleanupEmailReceipts } from './services/inbound-email.js';
+import { countAbandonedUploads } from './services/attachment-access.js';
 import { drainSubscriptionDeliveries } from './services/subscriptions.js';
 // Import handlers before claiming jobs. API inline kicks remain a fallback.
 import './services/blips.js';
@@ -90,6 +91,7 @@ export async function startWorker(extensions: readonly ServerExtension[]): Promi
               ['requestKeys', purgeExpiredRequestKeys],
               ['relayNonces', purgeExpiredRelayNonces],
               ['rateLimitBuckets', purgeIdleBuckets],
+              ['abandonedUploads', countAbandonedUploads],
               ...slots('retentionSweeps').flatMap(({ extension, value }) =>
                 Object.entries(value).map(
                   ([name, task]) => [`${extension}:${name}`, task] as const,
