@@ -69,15 +69,22 @@ export function postgresCode(err: unknown): string | null {
 }
 
 /**
- * `22P02 invalid_text_representation`: a value Postgres could not read as its
- * column's type. Enums and numbers are validated before they reach SQL, so in
- * practice this is an id that is not a uuid — `/api/blips/abc`, or a hook URL
- * somebody mistyped. That is a request for something that does not exist, not
- * a fault on our side: a 404, rather than a 500 that logs at error level and,
- * outside production, echoes the query.
+ * `22P02 invalid_text_representation` on a uuid: an id that is not a uuid, such as
+ * `/api/blips/abc` or a hook URL somebody mistyped. That is a request for something
+ * that does not exist, not a fault on our side: a 404, rather than a 500 that logs at
+ * error level. The same code on any other type (an enum, a number, json) is a value
+ * this server built wrongly, so it stays a logged 500.
  */
 export function isMalformedId(err: unknown): boolean {
-  return postgresCode(err) === '22P02';
+  let current = err;
+  for (let depth = 0; current && typeof current === 'object' && depth < 5; depth += 1) {
+    // `routine` names the Postgres function that refused the text; unlike the message it
+    // is the same in every server locale.
+    const { code, routine } = current as { code?: unknown; routine?: unknown };
+    if (code === '22P02') return routine === 'string_to_uuid';
+    current = (current as { cause?: unknown }).cause;
+  }
+  return false;
 }
 
 /**
