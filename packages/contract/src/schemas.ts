@@ -1136,7 +1136,6 @@ export type SetReminderInput = z.infer<typeof setReminderSchema>;
 
 /** What someone joining the waitlist says they want it for. */
 export const WAITLIST_USE_CASES = ['personal', 'team', 'agent_builder'] as const;
-export type WaitlistUseCase = (typeof WAITLIST_USE_CASES)[number];
 
 /**
  * `POST /api/waitlist` — the marketing site's form, same-origin, JSON only.
@@ -1180,20 +1179,14 @@ export const adminUserActionSchema = z.object({
 
 export type AdminUserAction = z.infer<typeof adminUserActionSchema>['action'];
 
-export type RequestCodeInput = z.infer<typeof requestCodeSchema>;
 export type SmartFilterInput = z.infer<typeof smartFilterSchema>;
 export type CreateSmartRadarInput = z.infer<typeof createSmartRadarSchema>;
 export type CreateWebhookInput = z.infer<typeof createWebhookSchema>;
 export type UpdateWebhookInput = z.infer<typeof updateWebhookSchema>;
 export type TemplateConfigInput = z.infer<typeof templateConfigSchema>;
 export type RadarThemeInput = z.infer<typeof radarThemeSchema>;
-export type VerifyCodeInput = z.infer<typeof verifyCodeSchema>;
-export type SetPasswordInput = z.infer<typeof setPasswordSchema>;
 export type CreateTopicInput = z.infer<typeof createTopicSchema>;
 export type UpdateTopicInput = z.infer<typeof updateTopicSchema>;
-export type ShareTopicInput = z.infer<typeof shareTopicSchema>;
-export type SetTopicCascadeInput = z.infer<typeof setTopicCascadeSchema>;
-export type SetRadarTopicInput = z.infer<typeof setRadarTopicSchema>;
 export type CreateRadarInput = z.infer<typeof createRadarSchema>;
 export type UpdateRadarInput = z.infer<typeof updateRadarSchema>;
 export type CreateBlipInput = z.infer<typeof createBlipSchema>;
@@ -1207,7 +1200,6 @@ export type UpdateCommentInput = z.infer<typeof updateCommentSchema>;
 export type ReleaseCommentInput = z.infer<typeof releaseCommentSchema>;
 export type ListCommentsQuery = z.infer<typeof listCommentsSchema>;
 export type WidgetLayout = z.infer<typeof widgetLayoutSchema>;
-export type AttachmentRef = z.infer<typeof attachmentRefSchema>;
 export type RequestDecisionInput = z.infer<typeof requestDecisionSchema>;
 export type AnswerDecisionInput = z.infer<typeof answerDecisionSchema>;
 export type ListNotificationsQuery = z.infer<typeof listNotificationsSchema>;
@@ -1215,8 +1207,6 @@ export type MarkNotificationsReadInput = z.infer<typeof markNotificationsReadSch
 export type UpdateNotificationSettingsInput = z.infer<typeof updateNotificationSettingsSchema>;
 export type PushSubscriptionInput = z.infer<typeof pushSubscriptionSchema>;
 export type CreateTokenInput = z.infer<typeof createTokenSchema>;
-export type CreateAgentInput = z.infer<typeof createAgentSchema>;
-export type VoiceArg = z.infer<typeof voiceArgSchema>;
 
 export type DashboardUpdateInput = z.input<typeof updateDashboardSchema>;
 export type WidgetDraft = z.input<typeof widgetDraftSchema>;
@@ -1557,14 +1547,6 @@ export interface ArchitectureAdrDto {
   amends: string[];
   /** Who decided it, when that was recorded as someone other than the person who wrote it down. */
   decidedBy?: string;
-}
-
-export interface ArchitecturePageDto {
-  id: string;
-  title: string;
-  updatedAt: string;
-  /** The whole page, `# title` first. */
-  markdown: string;
 }
 
 export interface ArchitectureBoundaryDto {

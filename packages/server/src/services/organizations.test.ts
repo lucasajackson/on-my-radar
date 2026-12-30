@@ -1,9 +1,9 @@
 /**
  * Organizations (migration 0089), on real PostgreSQL: the invariants the triggers hold for
- * every writer, old release or new, and the read model an organization's admins get.
+ * every writer, old release or new.
  */
 import { randomUUID } from 'node:crypto';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import pg from 'pg';
 import { closeDb, getDb, schema } from '../db/client.js';
@@ -12,7 +12,6 @@ import type { Actor } from '../http.js';
 import { must } from '../errors.js';
 import { assertAccountExportSchema } from './account-export-collector.js';
 import { ACCOUNT_EXPORT_TABLES } from './account-export-tables.js';
-import { homeOrganization, organizationMembers } from './organizations.js';
 
 const hasDatabase = Boolean(process.env['DATABASE_URL']);
 process.env['SESSION_SECRET'] ??= 'test-only-session-secret-not-used-anywhere-else';
@@ -25,6 +24,19 @@ const makeUser = async (label: string): Promise<Actor> => {
     .returning();
   return { user: must(user), kind: 'user' };
 };
+const homeOrganization = async (userId: string) =>
+  (
+    await getDb()
+      .select({
+        id: schema.organizations.id,
+        kind: schema.organizations.kind,
+        name: schema.organizations.name,
+        slug: schema.organizations.slug,
+      })
+      .from(schema.memberships)
+      .innerJoin(schema.organizations, eq(schema.organizations.id, schema.memberships.orgId))
+      .where(and(eq(schema.memberships.userId, userId), eq(schema.memberships.isHome, true)))
+  )[0];
 const homeOf = async (userId: string) => must(await homeOrganization(userId), 'a home org').id;
 const exec = async (text: ReturnType<typeof sql>) => (await getDb().execute(text)).rows;
 
@@ -236,85 +248,6 @@ describe.skipIf(!hasDatabase)('organizations (real postgres)', () => {
         .values({ kind: 'install', name: 'Two', slug: `install-${randomUUID()}` }),
     ).rejects.toMatchObject({ cause: { constraint: 'organizations_one_install' } });
     await getDb().delete(schema.organizations).where(eq(schema.organizations.kind, 'install'));
-  });
-});
-
-describe.skipIf(!hasDatabase)('what an organization’s admins can read (real postgres)', () => {
-  let owner: Actor;
-  let member: Actor;
-  let outsider: Actor;
-  let orgId: string;
-  const SECRET_RADAR = `confidential-roadmap-${randomUUID()}`;
-
-  beforeAll(async () => {
-    await runMigrations();
-    owner = await makeUser('org-owner');
-    member = await makeUser('org-member');
-    outsider = await makeUser('outsider');
-    orgId = randomUUID();
-    await getDb()
-      .insert(schema.organizations)
-      .values({ id: orgId, kind: 'team', name: 'Acme', slug: `acme-${orgId}` });
-    await getDb()
-      .insert(schema.memberships)
-      .values([
-        { orgId, userId: owner.user.id, role: 'owner' },
-        { orgId, userId: member.user.id, role: 'member' },
-      ]);
-    const [radar] = await getDb()
-      .insert(schema.radars)
-      .values({
-        ownerId: member.user.id,
-        slug: 'secret',
-        name: SECRET_RADAR,
-        organizationId: orgId,
-      })
-      .returning();
-    await getDb()
-      .insert(schema.blips)
-      .values({
-        radarId: must(radar).id,
-        authorId: member.user.id,
-        title: 'private title',
-        body: 'private body text',
-      });
-  });
-  afterAll(async () => {
-    await closeDb();
-  });
-
-  it('shows an owner the names, roles and counts, and none of the content', async () => {
-    const result = await organizationMembers(owner, orgId);
-    expect(result.counts).toEqual({
-      total: 2,
-      active: 2,
-      deactivated: 0,
-      owner: 1,
-      admin: 0,
-      member: 1,
-      guest: 0,
-    });
-    expect(result.members.map((m) => m.name).sort()).toEqual(['Name org-member', 'Name org-owner']);
-    const text = JSON.stringify(result);
-    for (const content of [SECRET_RADAR, 'private title', 'private body text'])
-      expect(text).not.toContain(content);
-  });
-
-  it('answers 404 to a plain member, an outsider, an agent, nobody and a deactivated admin, alike', async () => {
-    const missing = await organizationMembers(owner, randomUUID()).catch((e: unknown) => e);
-    expect(missing).toMatchObject({ status: 404 });
-    const agent: Actor = { ...owner, kind: 'agent', ceiling: 'owner', tokenId: 'test' };
-    for (const actor of [member, outsider, agent, null]) {
-      const err = await organizationMembers(actor, orgId).catch((e: unknown) => e);
-      expect(err, String(actor?.kind)).toMatchObject({
-        status: 404,
-        message: (missing as Error).message,
-      });
-    }
-    await exec(
-      sql`UPDATE memberships SET deactivated_at = now() WHERE org_id = ${orgId}::uuid AND user_id = ${owner.user.id}::uuid`,
-    );
-    await expect(organizationMembers(owner, orgId)).rejects.toMatchObject({ status: 404 });
   });
 });
 

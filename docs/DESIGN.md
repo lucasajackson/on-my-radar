@@ -895,8 +895,9 @@ to the new owner's home unless they share its organization. `omr_ensure_home_org
 idempotent and called eagerly, because sign-up can create a user and a container in one
 transaction and the constraint trigger on `users` only runs at commit.
 
-Nothing in `access.ts` reads any of this yet. An organization's owners and admins get names,
-roles and counts (`services/organizations.ts`), never blips, comments, briefs or memories.
+Nothing in `access.ts` reads any of this yet, and no screen or API lists an organization's
+people: when one does, it shows names, roles and counts, never blips, comments, briefs or
+memories.
 
 ## 10. Direct attachments, with a bounded image-view exception
 
@@ -3459,8 +3460,8 @@ path is still the `min` §21 introduced.
 
 Whether an agent acting on somebody's behalf is _named_ to other people on a
 shared radar was Lucas's to decide. **He chose hidden.**
-`PRINCIPAL_VOICE_NAMES_THE_AGENT` in `packages/contract/src/text.ts` is now
-`false`: a `principal`-voice write renders simply as the human, everywhere.
+`bylineFor` in `packages/contract/src/text.ts` prints a `principal`-voice write as
+the human alone, everywhere.
 
 Nothing else changed, because nothing else depends on it. Both identities are
 still written to the row unconditionally and still carried in both DTOs — the

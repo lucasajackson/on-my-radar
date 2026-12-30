@@ -518,7 +518,6 @@ export const transferAgentSchema = z.object({ email: z.string().trim().email().m
 export const followUpdatesSchema = z.object({ follow: z.boolean() });
 
 export const REMEMBER_MODES = ['create', 'update', 'append'] as const;
-export type RememberMode = (typeof REMEMBER_MODES)[number];
 
 export const rememberSchema = z.object({
   /** Required for agent connections; a signed-in person editing in the SPA has none. */
@@ -547,9 +546,7 @@ export const forgetSchema = z.object({
 export type ForgetInput = z.infer<typeof forgetSchema>;
 
 export const MEMORY_AUTHOR_FILTERS = ['agent', 'people', 'import', 'collaborators'] as const;
-export type MemoryAuthorFilter = (typeof MEMORY_AUTHOR_FILTERS)[number];
 export const MEMORY_SORTS = ['recent', 'name', 'type'] as const;
-export type MemorySort = (typeof MEMORY_SORTS)[number];
 
 export const recallSchema = z.object({
   query: trimmedText(500).optional(),

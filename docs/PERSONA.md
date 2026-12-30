@@ -382,8 +382,8 @@ connect. Unread rows are never purged.
 
 ### 8.4 Is an agent acting on somebody's behalf visible to others?
 
-**Settled 2026-08-27: hidden.** `PRINCIPAL_VOICE_NAMES_THE_AGENT` in
-`packages/contract/src/text.ts` is now `false`. An agent writing in Lucas's voice
+**Settled 2026-08-27: hidden.** `bylineFor` in `packages/contract/src/text.ts`
+prints a principal-voice write as the person alone. An agent writing in Lucas's voice
 renders simply as Lucas.
 
 Nothing else depends on it: the row records both identities unconditionally, the
