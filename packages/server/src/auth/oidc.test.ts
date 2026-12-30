@@ -500,14 +500,18 @@ describe.skipIf(!hasDatabase)('OIDC sign-in (mock IdP, real postgres)', () => {
       expect((await identitiesFor(user?.id ?? '')).map((i) => i.subject)).toEqual([subject]);
     });
 
-    it('never lets a userinfo identifier other than the token sub choose the account', async () => {
+    it('never lets a userinfo identifier other than the token sub choose the account, and says how to get back in', async () => {
       const address = email();
       const userinfoId = `uid-${randomUUID()}`;
       const tokenSub = `sub-${randomUUID()}`;
       const user = await legacyRow(address, userinfoId);
       for (const key of ['sub', 'uid', 'user_id']) {
-        refused(
-          await signIn(minimal(address, tokenSub, { data: { [key]: userinfoId, email: address } })),
+        const result = await signIn(
+          minimal(address, tokenSub, { data: { [key]: userinfoId, email: address } }),
+        );
+        refused(result);
+        expect(decodeURIComponent(result.location), key).toMatch(
+          /no longer confirms.*Sign in with an emailed code instead; an administrator can remove the old SSO link/,
         );
       }
       expect((await identitiesFor(user?.id ?? '')).map((i) => i.subject)).toEqual([userinfoId]);

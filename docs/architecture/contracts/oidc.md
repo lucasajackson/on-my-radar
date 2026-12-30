@@ -22,6 +22,7 @@ Client credentials `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET`, sent by `OIDC_TOKE
 ## 4. Errors and refusals
 
 - The ID token must verify against the JWKS and carry the issuer, audience, authorized party, expiry and this attempt's nonce. A token without the nonce is refused unless `OIDC_ALLOW_MISSING_NONCE` is set; a wrong one is always refused.
+- An identity stored under what userinfo called the person (`sub`, `user_id` or `uid`) rather than the ID token's `sub` is never re-keyed or linked by email. That person is refused with a message to sign in with an emailed code. To let SSO sign them in again, an operator removes the old link, and the next SSO sign-in links the verified subject by the (verified) address: `DELETE FROM identities WHERE provider = 'oidc' AND user_id = (SELECT id FROM users WHERE email = '<their address>');`
 - A failed discovery leaves SSO unavailable and is retried after five minutes. There is no guessed fallback: a provider with no discovery document needs its endpoints set explicitly.
 - A failure is logged with what the token endpoint said. Without configuration `/api/auth/oidc/start` answers 400 "SSO is not configured" and `/api/auth/config` reports `oidc.enabled: false`.
 
