@@ -89,6 +89,10 @@ a tool runs, such as a plan or size refusal, has this shape, with this API's own
 `data.code`.)
 Browser sessions and `/health` are not limited by this.
 
+Sharing a radar or an array by email has its own limit per person, across the app and every
+connection: 30 emails at once, refilling at 70 a day, so at most 100 in any 24 hours. Only a
+share that sends an email is charged. It is off when `RATE_LIMIT_ENABLED` is false.
+
 A request body to `/mcp` may be at most 256 KiB (`MCP_BODY_LIMIT_BYTES`); a
 larger one is refused with HTTP `413` and a JSON-RPC error (`-32600`) before it
 is read. That holds a full 100,000-character blip body of ordinary text. Text

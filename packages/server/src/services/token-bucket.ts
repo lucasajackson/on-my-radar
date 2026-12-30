@@ -112,12 +112,15 @@ async function fetchLease(key: string, spec: BucketSpec, now: number): Promise<T
   return { ok: false, retryAfterSeconds: Math.min(3600, Math.max(1, seconds)) };
 }
 
-/** Worker sweep: buckets untouched for an hour have refilled to full and carry no information. */
+/**
+ * Worker sweep: buckets untouched for an hour have refilled to full and carry no information.
+ * A bucket whose key starts `daily:` refills over a day, so it is kept for a day.
+ */
 export async function purgeIdleBuckets(batchSize = 1_000): Promise<number> {
   const result = await getDb().execute(sql`
     WITH picked AS (
       SELECT key FROM rate_limit_buckets
-       WHERE refilled_at < now() - interval '1 hour'
+       WHERE refilled_at < now() - CASE WHEN key LIKE 'daily:%' THEN interval '1 day' ELSE interval '1 hour' END
        LIMIT ${batchSize} FOR UPDATE SKIP LOCKED
     )
     DELETE FROM rate_limit_buckets t USING picked WHERE t.key = picked.key`);
