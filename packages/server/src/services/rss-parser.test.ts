@@ -88,7 +88,13 @@ describe('the fallback identity of an item with no id or link', () => {
 });
 
 describe('reading a feed on its own thread', () => {
-  const slowFeed = `<rss><channel><item><guid>slow</guid><description><![CDATA[<ul>${'<li>item'.repeat(180_000)}]]></description></item></channel></rss>`;
+  // A document at the size limit: far more work than the deadline below allows,
+  // on any machine, so the thread is always still busy when it is stopped.
+  const open = '<rss><channel><item><guid>slow</guid><description><![CDATA[<ul>';
+  const close = ']]></description></item></channel></rss>';
+  const slowFeed = `${open}${'<li>item'.repeat(
+    Math.floor((MAX_FEED_BYTES - open.length - close.length) / 8),
+  )}${close}`;
 
   it('returns what parseFeed returns', async () => {
     const xml =
@@ -106,19 +112,21 @@ describe('reading a feed on its own thread', () => {
   });
 
   it('stops a document that takes too long, and the caller goes on meanwhile', async () => {
+    expect(Buffer.byteLength(slowFeed)).toBeLessThanOrEqual(MAX_FEED_BYTES);
     let ticks = 0;
-    const tick = setInterval(() => (ticks += 1), 50);
+    const tick = setInterval(() => (ticks += 1), 20);
     const started = Date.now();
     try {
-      await expect(parseFeedWithin(slowFeed, 'https://x.test', 3_000)).rejects.toThrow(
+      await expect(parseFeedWithin(slowFeed, 'https://x.test', 250)).rejects.toThrow(
         'Feed took too long to read',
       );
     } finally {
       clearInterval(tick);
     }
-    expect(Date.now() - started).toBeLessThan(10_000);
+    // Stopped at the deadline, not when the document would have been read.
+    expect(Date.now() - started).toBeLessThan(5_000);
     // The caller's own timers kept firing while the document was being read.
-    expect(ticks).toBeGreaterThan(20);
+    expect(ticks).toBeGreaterThanOrEqual(3);
   }, 20_000);
 });
 import { createHash } from 'node:crypto';
