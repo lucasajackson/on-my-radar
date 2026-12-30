@@ -159,6 +159,12 @@ export function ConnectRoute() {
             }
           : {}),
       });
+      // The server only returns an http(s) address; anything else is not followed.
+      if (!/^https?:$/.test(new URL(redirectTo).protocol)) {
+        notify('That app gave an address this page will not open', 'error');
+        setBusy(false);
+        return;
+      }
       window.location.href = redirectTo;
     } catch (err) {
       notify(err instanceof ApiError ? err.message : 'Could not complete that request', 'error');
