@@ -353,8 +353,8 @@ export async function drainSubscriptionDeliveries(): Promise<number> {
     .innerJoin(schema.users, eq(schema.users.id, schema.radarSubscriptions.createdBy))
     .where(eq(schema.radarSubscriptions.id, job.subscription_id));
   let allowed = Boolean(row?.subscription.enabled);
-  // The webhook delivers with its creator's access. Losing it pauses the webhook where its
-  // managers see it, instead of dropping each event unseen.
+  // The webhook delivers with its creator's access. Without it the webhook pauses, with the
+  // reason in its last error, where the radar's managers see it.
   let creatorRefused = allowed && row?.user.state !== 'active';
   if (row && allowed && !creatorRefused) {
     try {

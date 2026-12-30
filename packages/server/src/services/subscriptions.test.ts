@@ -306,7 +306,7 @@ describe.skipIf(!process.env['DATABASE_URL'])('outbound subscriptions (Postgres)
       .values({ radarId, userId: owner.user.id, role: 'viewer' });
     await drainAll();
     expect(publicRequest).not.toHaveBeenCalled();
-    // The radar's manager sees the webhook paused, and why, instead of one that never fires.
+    // The radar's manager sees the webhook paused, and why.
     const manager: Actor = { user: must(other), kind: 'user' };
     const [paused] = await listSubscriptions(manager, radarId);
     expect(paused).toMatchObject({ enabled: false });
