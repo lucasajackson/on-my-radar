@@ -75,12 +75,13 @@ export function narrowMentions(mentions: MentionDto[]): MentionDto[] {
  *
  * A public reader learns that a thought came from an agent and what it is
  * called, which is attribution and is the honest thing to say. They learn no id
- * and nothing about who owns it: `agents.owner_id` never reaches the wire at
- * all, so there is nothing here to blank, which is the same argument as
- * `MentionDto` carrying no address.
+ * and nothing about who owns it: the owner and whether the reader may open the
+ * agent's page are dropped here, whatever the caller hydrated.
  */
 function narrowAgent(agent: AgentDto | null): AgentDto | null {
-  return agent ? { ...agent, id: '' } : null;
+  if (!agent) return null;
+  const { owner: _owner, viewable: _viewable, ...rest } = agent;
+  return { ...rest, id: '' };
 }
 
 /** Attachment hrefs are left alone: they are a routing concern, not a person. */
@@ -95,6 +96,9 @@ export function narrowBlip(blip: BlipDto): BlipDto {
     awaitingClientSince: _awaiting,
     lastEditedBy: _editedBy,
     lastMovedBy: _movedBy,
+    // Who holds a card is a person or an agent by id, for members only.
+    assignee: _assignee,
+    claim: _claim,
     ...publicBlip
   } = blip;
   const narrowed: BlipDto = {

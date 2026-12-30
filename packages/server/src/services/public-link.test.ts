@@ -43,7 +43,10 @@ import { closeDb, getDb, schema } from '../db/client.js';
 import { runMigrations } from '../db/migrate.js';
 import type { Actor } from '../http.js';
 import { requireRadar } from './access.js';
-import { createBlip, radarStream } from './blips.js';
+import { createBlip, radarStream, updateBlip } from './blips.js';
+import { narrowBlip, narrowComment } from './redaction.js';
+import { must } from '../errors.js';
+import type { BlipDto, CommentDto } from '@onmyradar/contract';
 import { createRadar, getRadarDto, listMembers, setVisibility, shareRadar } from './radars.js';
 import { createTopic, setRadarTopic } from './topics.js';
 
@@ -193,6 +196,48 @@ describe.skipIf(!hasDatabase)('a public link is not a membership (real postgres)
     // ...and leaves it alone for a member.
     const mine = await radarStream(await requireRadar(radarId, alice, 'read'), alice, {});
     expect(mine.items[0]?.author?.email).toBe(alice.user.email);
+  });
+
+  it('tells a link-holder nothing about who holds a card', async () => {
+    const board = (await createRadar(alice, { name: `Board ${Math.random()}`, template: 'kanban' }))
+      .id;
+    await shareRadar(alice, board, bob.user.email, 'editor');
+    const card = await createBlip(alice, board, { body: 'A card bob holds' });
+    await updateBlip(alice, card.id, { assigneeUserId: bob.user.id });
+    const published = await setVisibility(alice, board, 'public');
+    const boardSlug = must(published.publicSlug);
+
+    const theirs = await radarStream(await requireRadar(boardSlug, mallory, 'read'), mallory, {});
+    expect(theirs.items.length).toBe(1);
+    for (const blip of theirs.items) {
+      expect(blip.assignee).toBeUndefined();
+      expect(blip.claim).toBeUndefined();
+    }
+    // A member still sees who holds it.
+    const mine = await radarStream(await requireRadar(board, alice, 'read'), alice, {});
+    expect(mine.items[0]?.assignee).toMatchObject({ userId: bob.user.id });
+  });
+
+  it('drops holders and agent owners at the last fence, whatever was hydrated', () => {
+    const agent = {
+      id: 'agent-id',
+      name: 'Helper',
+      handle: 'helper',
+      retired: false,
+      owner: { id: alice.user.id, name: 'Alice' },
+      viewable: true,
+    };
+    const blip = narrowBlip({
+      agent,
+      author: null,
+      assignee: { userId: bob.user.id, agentId: null, name: 'bob' },
+      claim: { userId: bob.user.id, agentId: null, name: 'bob', until: new Date().toISOString() },
+    } as unknown as BlipDto);
+    expect(blip.assignee).toBeUndefined();
+    expect(blip.claim).toBeUndefined();
+    expect(blip.agent).toEqual({ id: '', name: 'Helper', handle: 'helper', retired: false });
+    const comment = narrowComment({ agent, author: null } as unknown as CommentDto);
+    expect(comment.agent).toEqual({ id: '', name: 'Helper', handle: 'helper', retired: false });
   });
 
   it('strips it over the wire on the private blips route too', async () => {

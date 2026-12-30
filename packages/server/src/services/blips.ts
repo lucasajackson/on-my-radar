@@ -849,7 +849,9 @@ export async function radarStream(
     scope.radarIds,
     isPublicOnly(access) ? { ...query, includeArchived: false } : query,
     scope.saved,
-    actor?.user.id ?? null,
+    // A caller holding only the public link reads as the public does: no viewer,
+    // so nothing is hydrated that belongs to a signed-in reader.
+    isPublicOnly(access) ? null : (actor?.user.id ?? null),
     // Smart or standard, the radar's own template decides the order.
     access.radar,
     { agentId: actor?.agent?.agentId ?? null },
