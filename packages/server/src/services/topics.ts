@@ -306,6 +306,20 @@ export async function updateTopic(
  */
 export async function deleteTopic(actor: Actor, topicId: string): Promise<{ radarsFreed: number }> {
   const access = await requireTopic(topicId, actor, 'manage');
+  // Deleting a cascading array takes away the access it gives its members, as
+  // switching the cascade off does, so it is a person's decision in the same case.
+  if (access.topic.cascade) {
+    const others = (await memberUserIds(access.topic.id)).filter(
+      (id) => id !== access.topic.ownerId,
+    );
+    if (others.length > 0)
+      assertHumanDecision(
+        actor,
+        `"${access.topic.name}" cascades and has ${others.length} other ` +
+          `member${others.length === 1 ? '' : 's'}, so deleting it would take away their ` +
+          'access to every radar in it. Ask the user to delete it from the array screen.',
+      );
+  }
 
   // Sweep first, while the membership rows still exist to derive from: anybody
   // who reached a radar only through this cascade is about to stop being able
@@ -552,6 +566,75 @@ export function assertRadarMayJoinTopic(
   }
 }
 
+/**
+ * What filing a radar into a topic needs beyond `manage` on both, whether the
+ * radar is moved there (`setRadarTopic`) or created there (`createRadar`). The
+ * organization check is the caller's: a radar being created has none yet.
+ */
+export async function assertMayFileInto(
+  actor: Actor,
+  topic: TopicRow,
+  radar: { name: string; ownerId: string },
+): Promise<void> {
+  /*
+    An array's cascade grants its members access to every radar in it, so the
+    person who controls the array's membership must be the person who controls
+    the radar. `manage` on both sides is not that: a co-owner of a radar holds
+    `manage` on it, can create an array of their own and file the radar there —
+    and when the owner later removes them, they still own the array, and can add
+    anyone to it. `access.ts` assumes topic owner == radar owner; this is the
+    place that makes it so.
+  */
+  if (topic.ownerId !== radar.ownerId) {
+    throw forbidden(
+      `"${radar.name}" belongs to somebody else, so it can only go in an array its ` +
+        'owner owns. An array shares everything in it with the array’s members, and that ' +
+        'is the radar owner’s decision to make.',
+    );
+  }
+
+  // Filing a radar into a cascading topic that other people are already in hands
+  // it to them the instant it lands. That is a sharing decision, not an
+  // organising one — and it was fenced only in the MCP tool, so
+  // `PUT /api/radars/:id/topic` walked straight past it.
+  //
+  // A cascading topic with no other members grants nobody anything, so filing
+  // into it stays organising and stays an agent's job.
+  if (topic.cascade) {
+    const others = (await memberUserIds(topic.id)).filter((id) => id !== topic.ownerId);
+    if (others.length > 0) {
+      assertHumanDecision(
+        actor,
+        `"${topic.name}" cascades and has ${others.length} other ` +
+          `member${others.length === 1 ? '' : 's'}, so filing a radar into it would ` +
+          'immediately give them access to it. That is a sharing decision rather than an ' +
+          'organising one — ask the user to do it from the array screen.',
+      );
+    }
+  }
+}
+
+/**
+ * Room for one more radar in a topic, counted under a lock on the topic so two
+ * radars filed at once into a topic one short of the limit cannot both see room.
+ * NO KEY UPDATE rather than UPDATE, so it does not hold up somebody being added
+ * to the topic (a foreign key takes KEY SHARE).
+ */
+export async function assertTopicHasRoom(tx: Pick<Db, 'select'>, topicId: string): Promise<void> {
+  await tx
+    .select({ id: schema.topics.id })
+    .from(schema.topics)
+    .where(eq(schema.topics.id, topicId))
+    .for('no key update');
+  const [count] = await tx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(schema.radars)
+    .where(eq(schema.radars.topicId, topicId));
+  if ((count?.n ?? 0) >= LIMITS.radarsPerTopic) {
+    throw conflict(`An array holds at most ${LIMITS.radarsPerTopic} radars.`);
+  }
+}
+
 export async function setRadarTopic(
   actor: Actor,
   radarId: string,
@@ -574,24 +657,7 @@ export async function setRadarTopic(
   }
 
   const topic = await requireTopic(topicId, actor, 'manage');
-
-  /*
-    An array's cascade grants its members access to every radar in it, so the
-    person who controls the array's membership must be the person who controls
-    the radar. `manage` on both sides is not that: a co-owner of a radar holds
-    `manage` on it, can create an array of their own and file the radar there —
-    and when the owner later removes them, they still own the array, and can add
-    anyone to it. `access.ts` assumes topic owner == radar owner; this is the
-    place that makes it so.
-  */
-  if (topic.topic.ownerId !== radar.radar.ownerId) {
-    throw forbidden(
-      `"${radar.radar.name}" belongs to somebody else, so it can only go in an array its ` +
-        'owner owns. An array shares everything in it with the array’s members, and that ' +
-        'is the radar owner’s decision to make.',
-    );
-  }
-
+  await assertMayFileInto(actor, topic.topic, radar.radar);
   // A topic grants within its own organization only (`access.ts` ignores a cascade that
   // crosses one), so a filing that would cross is refused rather than left to do nothing.
   if (topic.topic.organizationId !== radar.radar.organizationId) {
@@ -601,46 +667,10 @@ export async function setRadarTopic(
     );
   }
 
-  // Filing a radar into a cascading topic that other people are already in hands
-  // it to them the instant it lands. That is a sharing decision, not an
-  // organising one — and it was fenced only in the MCP tool, so
-  // `PUT /api/radars/:id/topic` walked straight past it.
-  //
-  // A cascading topic with no other members grants nobody anything, so filing
-  // into it stays organising and stays an agent's job.
-  if (topic.topic.cascade) {
-    const others = (await memberUserIds(topic.topic.id)).filter((id) => id !== topic.topic.ownerId);
-    if (others.length > 0) {
-      assertHumanDecision(
-        actor,
-        `"${topic.topic.name}" cascades and has ${others.length} other ` +
-          `member${others.length === 1 ? '' : 's'}, so filing a radar into it would ` +
-          'immediately give them access to it. That is a sharing decision rather than an ' +
-          'organising one — ask the user to do it from the array screen.',
-      );
-    }
-  }
-
   const previousTopicId = radar.radar.topicId;
   await getDb().transaction(async (tx) => {
-    /*
-      The count and the placement are one step, serialised per array: counted
-      apart, two radars filed at once into an array one short of the limit both
-      saw room. NO KEY UPDATE rather than UPDATE, so it does not hold up
-      somebody being added to the array (a foreign key takes KEY SHARE).
-    */
-    await tx
-      .select({ id: schema.topics.id })
-      .from(schema.topics)
-      .where(eq(schema.topics.id, topic.topic.id))
-      .for('no key update');
-    const [count] = await tx
-      .select({ n: sql<number>`count(*)::int` })
-      .from(schema.radars)
-      .where(eq(schema.radars.topicId, topic.topic.id));
-    if ((count?.n ?? 0) >= LIMITS.radarsPerTopic && radar.radar.topicId !== topic.topic.id) {
-      throw conflict(`An array holds at most ${LIMITS.radarsPerTopic} radars.`);
-    }
+    // The count and the placement are one step, serialised per array.
+    if (radar.radar.topicId !== topic.topic.id) await assertTopicHasRoom(tx, topic.topic.id);
 
     /*
     A move out of a cascading topic revokes access just as surely as a

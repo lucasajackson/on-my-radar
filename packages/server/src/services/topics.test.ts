@@ -332,6 +332,69 @@ describe.skipIf(!hasDatabase)('topic sharing (real postgres)', () => {
     expect(held?.n).toBe(LIMITS.radarsPerTopic);
   });
 
+  it('creating a radar straight into a topic takes the checks filing one does', async () => {
+    const filer = await makeUser('t-create-into');
+    const asAgent: Actor = { ...filer, kind: 'agent', ceiling: 'owner' };
+    const shared = await createTopic(filer, { name: `Shared cascade ${Math.random()}` });
+    await setCascade(filer, shared.id, true);
+    await shareTopic(filer, shared.id, member.user.email, 'viewer');
+
+    // A cascading topic with other members: a person's decision.
+    await expect(
+      createRadar(asAgent, { name: `Agent filed ${Math.random()}`, topicId: shared.id }),
+    ).rejects.toMatchObject({ status: 403 });
+    const [none] = await getDb()
+      .select({ n: sql<number>`count(*)::int` })
+      .from(schema.radars)
+      .where(eq(schema.radars.topicId, shared.id));
+    expect(none?.n).toBe(0);
+    const filed = await createRadar(filer, {
+      name: `Person filed ${Math.random()}`,
+      topicId: shared.id,
+    });
+    expect(await roleOn(filed.id, member)).toBe('viewer');
+
+    // A cascading topic nobody else is in grants nothing: still an agent's job.
+    const alone = await createTopic(filer, { name: `Alone ${Math.random()}` });
+    await setCascade(filer, alone.id, true);
+    await createRadar(asAgent, { name: `Organised ${Math.random()}`, topicId: alone.id });
+
+    // The topic's room.
+    const full = await createTopic(filer, { name: `Full ${Math.random()}` });
+    await getDb()
+      .insert(schema.radars)
+      .values(
+        Array.from({ length: LIMITS.radarsPerTopic }, (_, i) => ({
+          ownerId: filer.user.id,
+          slug: `full-${i}-${Math.random().toString(36).slice(2)}`,
+          name: `Full ${i}`,
+          topicId: full.id,
+        })),
+      );
+    await expect(
+      createRadar(filer, { name: `One too many ${Math.random()}`, topicId: full.id }),
+    ).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('deleting a cascading topic that others are in is a person’s decision', async () => {
+    const holder = await makeUser('t-delete-cascade');
+    const asAgent: Actor = { ...holder, kind: 'agent', ceiling: 'owner' };
+    const topic = await createTopic(holder, { name: `Cascade to delete ${Math.random()}` });
+    await setCascade(holder, topic.id, true);
+    await shareTopic(holder, topic.id, member.user.email, 'viewer');
+    await expect(deleteTopic(asAgent, topic.id)).rejects.toMatchObject({ status: 403 });
+    expect((await listTopicMembers(await requireTopic(topic.id, holder, 'read'))).length).toBe(2);
+    await deleteTopic(holder, topic.id);
+
+    // Nobody else in it, or no cascade: deleting takes nobody's access away.
+    const plain = await createTopic(holder, { name: `Plain ${Math.random()}` });
+    await shareTopic(holder, plain.id, member.user.email, 'viewer');
+    await deleteTopic(asAgent, plain.id);
+    const lonely = await createTopic(holder, { name: `Lonely ${Math.random()}` });
+    await setCascade(holder, lonely.id, true);
+    await deleteTopic(asAgent, lonely.id);
+  });
+
   it('refuses the drop box, with a reason', async () => {
     const topic = await createTopic(owner, { name: `NoDropBox ${Math.random()}` });
     const dropBox = await ensureDropBox(owner);
