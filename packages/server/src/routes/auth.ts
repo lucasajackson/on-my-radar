@@ -653,33 +653,11 @@ async function resolveIdentityUser(
     eq(schema.identities.issuer, profile.issuer),
   );
 
-  let [linked] = await db
+  const [linked] = await db
     .select({ id: schema.identities.id, userId: schema.identities.userId })
     .from(schema.identities)
     .where(and(sameIssuer, eq(schema.identities.subject, profile.subject)))
     .limit(1);
-  if (!linked && profile.legacySubject) {
-    // A row written before ID tokens were verified is keyed by what userinfo
-    // called the person. Find it, and re-key it to the token's subject so the
-    // next sign-in is by the verified one. Never used to create an identity.
-    [linked] = await db
-      .select({ id: schema.identities.id, userId: schema.identities.userId })
-      .from(schema.identities)
-      .where(and(sameIssuer, eq(schema.identities.subject, profile.legacySubject)))
-      .limit(1);
-    if (linked) {
-      try {
-        await db
-          .update(schema.identities)
-          .set({ subject: profile.subject })
-          .where(eq(schema.identities.id, linked.id));
-      } catch (err) {
-        // A concurrent sign-in re-keyed it first (unique violation); the row is
-        // still the same person's, so this sign-in proceeds.
-        logger.debug({ err }, 'oidc legacy identity re-key lost a race');
-      }
-    }
-  }
   if (linked) {
     const [owner] = await db
       .select()
@@ -795,11 +773,11 @@ authRoutes.get('/oidc/callback', async (c) => {
   return finishIdentitySignIn(c, 'oidc', profile, stored.next);
 });
 
-/** Who an identity provider says signed in. `legacySubject` is the core OIDC client's alone. */
+/** Who an identity provider says signed in. */
 export type IdentityProfile = Pick<
   OidcProfile,
   'subject' | 'issuer' | 'email' | 'emailVerified' | 'name' | 'avatarUrl'
-> & { legacySubject?: string | null };
+>;
 
 /** A native app started this sign-in: end it with a handoff code for that app (`HANDOFF`). */
 export interface NativeHandoff {

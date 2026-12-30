@@ -35,11 +35,6 @@ export interface OidcProfile {
   /** From the verified ID token. */
   subject: string;
   /**
-   * What userinfo calls the person when that is not the token's `sub`. Only for
-   * finding an identity stored before tokens were verified; never stored fresh.
-   */
-  legacySubject: string | null;
-  /**
    * The identity key's issuer: the configured `OIDC_ISSUER_URL`, slash-trimmed.
    * Deliberately not the token's `iss`, so the key is stable across discovery.
    */
@@ -469,13 +464,14 @@ export async function exchangeCode(
   // Who signed in is what the signed token says. Userinfo may add a profile,
   // never a different person.
   const subject = pickString(claims, 'sub');
-  const infoSubject = pickString(userinfo, 'sub', 'user_id', 'uid');
   if (!subject) throw new OidcError('SSO did not return a subject identifier');
-  // Before the ID token was verified, identities were stored under whatever
-  // userinfo called the person (`sub`, `user_id` or `uid`), which need not be the
-  // token's `sub`. It is offered ONLY for finding such a legacy row; it is never
-  // used to create or authenticate anything.
-  const legacySubject = infoSubject && infoSubject !== subject ? infoSubject : null;
+  // A userinfo response about someone else describes nobody here (OpenID Connect Core
+  // 5.3.2): drop it whole and use the token's own claims, as when userinfo fails.
+  const infoSubject = pickString(userinfo, 'sub');
+  if (infoSubject && infoSubject !== subject) {
+    logger.warn('oidc userinfo named a different subject; using the id_token claims');
+    userinfo = null;
+  }
   const infoEmail = pickString(userinfo, 'email', 'mail');
   const claimEmail = pickString(claims, 'email');
   const email = infoEmail ?? claimEmail;
@@ -495,7 +491,6 @@ export async function exchangeCode(
 
   return {
     subject,
-    legacySubject,
     issuer: configuredIssuer(),
     email,
     emailVerified,
