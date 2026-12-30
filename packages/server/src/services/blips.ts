@@ -78,6 +78,7 @@ import {
   type GuestSupportAccess,
   type RadarAccess,
   type RadarRow,
+  requireRadarOf,
 } from './access.js';
 import { agentsByIds, authorshipOf, isHumanSession, writeAsAgent } from './agents.js';
 import { historyFor, setEditor } from './blip-history.js';
@@ -1362,7 +1363,7 @@ export async function getBlip(blipId: string, actor: Actor | null): Promise<Blip
     .limit(1);
   const row = rows[0];
   if (!row) throw notFound('Blip not found');
-  await requireRadar(row.radarId, actor, 'read');
+  await requireRadarOf('Blip', row.radarId, actor, 'read');
   const [dto] = await hydrate([row], actor?.user.id ?? null, actor?.agent?.agentId ?? null);
   if (!dto) throw notFound('Blip not found');
   return dto;
@@ -2382,7 +2383,7 @@ async function updateBlipOnce(
       .where(eq(schema.blips.id, blipId))
       .limit(1);
     if (!first) throw notFound('Blip not found');
-    await requireRadar(first.radarId, actor, 'write');
+    await requireRadarOf('Blip', first.radarId, actor, 'write');
     added = await resolveAttachments(first.radarId, input.addAttachments);
   }
   const { updated, from } = await getDb().transaction(async (db) => {
@@ -2435,7 +2436,7 @@ async function updateBlipOnce(
       if (movesLane && now && ratifiedLane(now.template, now.templateConfig))
         await lockCharter(db, existing.radarId);
     }
-    let home = await requireRadar(existing.radarId, actor, 'write', db);
+    let home = await requireRadarOf('Blip', existing.radarId, actor, 'write', db);
     const sourceRadar = home.radar;
     // After the access check, so a reader is never shown a blip they could not have opened.
     if (input.expectedRevision !== undefined && input.expectedRevision !== existing.revision)
@@ -2951,7 +2952,7 @@ export async function claimBlip(
         .limit(1)
         .for('update');
       if (!existing) throw notFound('Blip not found');
-      const { radar } = await requireRadar(existing.radarId, actor, 'write', db);
+      const { radar } = await requireRadarOf('Blip', existing.radarId, actor, 'write', db);
       if (!assignableFor(radar.template))
         throw badRequest(
           `Cards on "${radar.name}" cannot be claimed: its ${radar.template} template does not take claims.`,
@@ -3008,7 +3009,7 @@ async function deleteBlipOnce(actor: Actor, blipId: string): Promise<void> {
       .limit(1)
       .for('update');
     if (!row) throw notFound('Blip not found');
-    const access = await requireRadar(row.radarId, actor, 'write', db);
+    const access = await requireRadarOf('Blip', row.radarId, actor, 'write', db);
     await assertClaimAllows(db, row, access.radar.template, actor);
     await assertNotCharterPage(db, row);
     await assertUnanchored(db, row, access.radar, 'delete');

@@ -866,8 +866,31 @@ export async function requireRadar(
   need: AccessNeed = 'read',
   db: AccessDb = getDb(),
 ): Promise<RadarAccess> {
-  const access = await getRadarAccess(idOrPublicSlug, actor, db);
-  if (!access) throw notFound('Radar not found');
+  return assertRadarAccess(await getRadarAccess(idOrPublicSlug, actor, db), actor, need, 'Radar');
+}
+
+/**
+ * `requireRadar` for something reached by its own id (a blip, a comment, an attachment). When its
+ * radar is out of the caller's reach the refusal names that thing, exactly as a missing id does,
+ * so the answer never tells an unreadable one from one that does not exist.
+ */
+export async function requireRadarOf(
+  thing: 'Blip' | 'Comment' | 'Attachment',
+  radarId: string,
+  actor: Actor | null,
+  need: AccessNeed = 'read',
+  db: AccessDb = getDb(),
+): Promise<RadarAccess> {
+  return assertRadarAccess(await getRadarAccess(radarId, actor, db), actor, need, thing);
+}
+
+async function assertRadarAccess(
+  access: RadarAccess | null,
+  actor: Actor | null,
+  need: AccessNeed,
+  thing: 'Radar' | 'Blip' | 'Comment' | 'Attachment',
+): Promise<RadarAccess> {
+  if (!access) throw notFound(`${thing} not found`);
   // The agent's own limit is named first: re-authorizing the token would not lift it.
   assertGrant(access.agentCeiling, need, actor);
   // The connection's grant is tested before the person's permission, and the

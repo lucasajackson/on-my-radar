@@ -3,6 +3,7 @@
  * credential — not to any request that merely carries an Authorization header.
  */
 import { randomUUID } from 'node:crypto';
+import { serve } from '@hono/node-server';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './app.js';
 import { createSession, SESSION_COOKIE } from './auth/session.js';
@@ -80,5 +81,39 @@ describe.skipIf(!hasDatabase)('refuseCrossSiteWrites (real postgres)', () => {
   it('still allows the cookie session from its own origin', async () => {
     const res = await write({ cookie, 'sec-fetch-site': 'same-origin' });
     expect(res.status).toBeLessThan(400);
+  });
+
+  /** /mcp answers through the node transport, so it is called over a real socket. */
+  const mcp = async (headers: Record<string, string>) => {
+    const listener = serve({ fetch: app.fetch, port: 0 });
+    const address = listener.address();
+    if (!address || typeof address === 'string') throw new Error('no port');
+    try {
+      return await fetch(`http://127.0.0.1:${address.port}/mcp`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+          ...headers,
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+      });
+    } finally {
+      await new Promise<void>((resolve) => listener.close(() => resolve()));
+    }
+  };
+  const rpcCode = async (res: Response) =>
+    ((await res.json()) as { error?: { data?: { code?: string } } }).error?.data?.code;
+
+  it('refuses a cross-site MCP call carrying the session cookie', async () => {
+    const res = await mcp({ cookie, 'sec-fetch-site': 'cross-site' });
+    expect(res.status).toBe(403);
+    expect(await rpcCode(res)).toBe('cross_site_request');
+  });
+
+  it('answers an MCP call with the cookie from its own origin, and a token from anywhere', async () => {
+    expect((await mcp({ cookie, 'sec-fetch-site': 'same-origin' })).status).toBe(200);
+    const viaToken = await mcp({ authorization: `Bearer ${pat}`, 'sec-fetch-site': 'cross-site' });
+    expect(viaToken.status).toBe(200);
   });
 });

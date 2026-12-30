@@ -32,9 +32,12 @@ import { ApiError, type AppEnv } from './http.js';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-/** Where a cookie-borne write may be made from: `/api`, and the OAuth consent. */
+/**
+ * Where a cookie-borne write is checked: `/api`, the OAuth consent, and `/mcp`, which takes the
+ * session cookie as well as bearer tokens.
+ */
 function guarded(path: string): boolean {
-  return path.startsWith('/api/') || path === '/oauth/authorize/decision';
+  return path.startsWith('/api/') || path === '/oauth/authorize/decision' || path === '/mcp';
 }
 
 function ownOrigins(): Set<string> {
@@ -55,6 +58,9 @@ export const refuseCrossSiteWrites = (): MiddlewareHandler<AppEnv> => async (c, 
   // present proves nothing: a request carrying a session cookie and any
   // `Authorization: Bearer x` was authenticated by the cookie, which is ambient.
   if (c.get('authVia') === 'bearer') return next();
+  // `/mcp` issues no cookie, so only a write the cookie authenticated is at stake there; an
+  // unauthenticated call still gets its 401 challenge, which a browser client needs to sign in.
+  if (c.req.path === '/mcp' && c.get('authVia') !== 'cookie') return next();
 
   const site = c.req.header('sec-fetch-site');
   const origin = c.req.header('origin');

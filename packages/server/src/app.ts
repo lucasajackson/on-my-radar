@@ -7,7 +7,6 @@ import { API_V1, SPA_ROOT_SEGMENTS } from '@onmyradar/contract';
 import { Hono } from 'hono';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { secureHeaders } from 'hono/secure-headers';
-import { eq } from 'drizzle-orm';
 import { boundRequestBody } from './body-limit.js';
 import { rateLimitBearer } from './rate-limit.js';
 import { observeHttp } from './metrics.js';
@@ -17,7 +16,7 @@ import { attachActor } from './auth/middleware.js';
 import { singleUserHostFence } from './auth/single-user.js';
 import { crossOriginAccess } from './cors.js';
 import { refuseCrossSiteWrites } from './csrf.js';
-import { getDb, schema } from './db/client.js';
+import { getRadarAccess } from './services/access.js';
 import { agentSetupFiles } from './agent-setup.js';
 import { env } from './env.js';
 import { ExtensionError, slots } from './extensions/registry.js';
@@ -500,20 +499,10 @@ async function metaForPath(path: string): Promise<PageMeta | null> {
   const match = /^\/r\/([A-Za-z0-9_-]{6,64})\/?$/.exec(path);
   if (!match?.[1]) return null;
 
-  const rows = await getDb()
-    .select({
-      name: schema.radars.name,
-      tagline: schema.radars.tagline,
-      description: schema.radars.description,
-      visibility: schema.radars.visibility,
-      allowIndex: schema.radars.allowIndex,
-    })
-    .from(schema.radars)
-    .where(eq(schema.radars.publicSlug, match[1]))
-    .limit(1);
-
-  const radar = rows[0];
-  if (!radar || radar.visibility !== 'public') return null;
+  // The same decision every public read makes, so the tags describe only what a stranger may open.
+  const access = await getRadarAccess(match[1], null);
+  if (!access) return null;
+  const radar = access.radar;
 
   return {
     title: `${radar.name} · On My Radar`,

@@ -119,6 +119,23 @@ export async function chargeWaitlistNetwork(network: string): Promise<number | n
 }
 
 /**
+ * OAuth clients one network may register in an hour. A connector registers once per
+ * connection, so this is far past any person or office adding On My Radar to their tools.
+ */
+export const CLIENT_REGISTRATIONS_PER_NETWORK_PER_HOUR = 20;
+
+/**
+ * Charge dynamic client registration's per-network window, under its own `oauth-register:`
+ * key space: the seconds until it rolls when this caller is over the ceiling, or null.
+ */
+export async function chargeClientRegistrationNetwork(network: string): Promise<number | null> {
+  const charge = await chargeWindow('login_code_network_limits', `oauth-register:${network}`);
+  return charge.count > CLIENT_REGISTRATIONS_PER_NETWORK_PER_HOUR
+    ? retryAfter(charge.windowStartedAt)
+    : null;
+}
+
+/**
  * Seconds until a window rolls. Clamped to the window's own length:
  * `window_started_at` is the DATABASE's clock and this subtraction uses the app
  * node's, and a database a second ahead otherwise yields a 3601.

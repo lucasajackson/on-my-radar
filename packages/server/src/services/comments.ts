@@ -63,6 +63,7 @@ import {
   requireScopeWithinGrants,
   type RadarAccess,
   type RadarRow,
+  requireRadarOf,
 } from './access.js';
 import { agentsByIds, authorshipOf, isHumanSession, writeAsAgent } from './agents.js';
 import { holders, setEditor } from './blip-history.js';
@@ -917,7 +918,7 @@ export async function releaseComment(
       .for('update');
     if (!existing) throw notFound('Comment not found');
     // A radar the caller cannot read is a 404, never a 403.
-    const access = await requireRadar(existing.radarId, actor, 'read', tx);
+    const access = await requireRadarOf('Comment', existing.radarId, actor, 'read', tx);
     if (!hasClientSide(access.radar)) throw badRequest(NO_CLIENT_SIDE);
     if (access.radar.ownerId !== actor.user.id) {
       throw forbidden('Only the owner of this radar can release a reply to the client.');
@@ -994,7 +995,7 @@ export async function deleteComment(
       .where(eq(schema.blipComments.id, commentId))
       .limit(1);
     if (!existing) throw notFound('Comment not found');
-    const access = await requireRadar(existing.radarId, actor, 'read', tx);
+    const access = await requireRadarOf('Comment', existing.radarId, actor, 'read', tx);
     // After the read, so a comment on a radar the caller cannot see is still a
     // 404; before the author rule, so a read-only connection hears which scope
     // it lacks rather than a 404 about a comment it can plainly read.
