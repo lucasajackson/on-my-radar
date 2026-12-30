@@ -2961,7 +2961,7 @@ a board or a log too.
 - **Link previews are fetched once**, on capture, and never refreshed.
 - **A public radar's `img-src` cannot be closed**, because an attachment is a
   redirect to the object store's signed URL, on whatever host that is. Open-graph
-  thumbnails no longer need it: the pod fetches each preview image once, through
+  thumbnails do not need it: the pod fetches each preview image once, through
   the shared outbound transport, and serves its own copy
   (`services/preview-images.ts`), so a reader's browser never asks the linked
   site for it. The theme stays a closed vocabulary rather than sanitised CSS (§20).
