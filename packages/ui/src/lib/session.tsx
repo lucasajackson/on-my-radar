@@ -92,16 +92,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     staleTime: 30_000,
     retry: false,
   });
-  // What this browser kept for one person (unsent capture text, unsaved charter text) is not for
-  // the next: when the signed-in account goes (signed out, expired) or becomes another, it goes.
+  // What this browser kept for one person (unsent capture text, unsaved charter text, every
+  // cached radar, list and drop box) is not for the next: when the signed-in account goes
+  // (signed out, expired) or becomes another, say in another tab, it goes. Query keys carry no
+  // user, so the cache is reset whole, all but the session that just said who this is.
   const seen = useRef<string | null | undefined>(undefined);
   const me = query.data ? (query.data.user?.id ?? null) : undefined;
   useEffect(() => {
     if (me === undefined) return;
-    if (seen.current !== undefined && seen.current !== null && seen.current !== me)
+    if (seen.current !== undefined && seen.current !== null && seen.current !== me) {
       forgetAllDrafts();
+      void client.resetQueries({ predicate: (q) => q.queryKey[0] !== queryKeys.session[0] });
+    }
     seen.current = me;
-  }, [me]);
+  }, [me, client]);
 
   return (
     <SessionContext.Provider
