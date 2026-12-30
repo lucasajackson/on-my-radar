@@ -10,7 +10,7 @@ import type { RadarDto, TopicDto, UserDto } from '@onmyradar/contract';
 import { useNavigate } from '@tanstack/react-router';
 import { ApiError, api } from './api';
 import { forgetAllDrafts } from './drafts';
-import { applyTheme } from './theme';
+import { applyTheme, hasStoredTheme } from './theme';
 import { notify } from '../components/primitives';
 
 export const queryKeys = {
@@ -107,10 +107,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
     seen.current = me;
   }, [me, client]);
-  // The account's own colour scheme follows it to every browser it signs in on.
+  // The account's Light or Dark follows it to every browser it signs in on; System, the
+  // default, is taken only by a browser that has no colour scheme of its own.
   const theme = query.data?.user?.theme;
   useEffect(() => {
-    if (theme) applyTheme(theme);
+    if (theme && (theme !== 'system' || !hasStoredTheme())) applyTheme(theme);
   }, [theme]);
 
   return (

@@ -56,3 +56,50 @@ it('exposes a failed session read separately from a successful signed-out respon
     session.mockRestore();
   }
 });
+
+it("applies the account's Light or Dark in any browser, and its System only where the browser has not chosen", async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  const signedIn = (theme: 'system' | 'light' | 'dark') =>
+    ({ user: { id: 'u1', email: 'u1@example.test', theme } }) as unknown as Awaited<
+      ReturnType<typeof api.auth.session>
+    >;
+  const mount = async (theme: 'system' | 'light' | 'dark') => {
+    vi.spyOn(api.auth, 'session').mockResolvedValue(signedIn(theme));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = createRoot(host);
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <SessionProvider>{null}</SessionProvider>
+        </QueryClientProvider>,
+      ),
+    );
+    await vi.waitFor(() => expect(client.getQueryData(['session'])).toBeTruthy());
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    await act(async () => root.unmount());
+    host.remove();
+  };
+  const html = document.documentElement;
+  try {
+    // A browser that chose Light keeps it while the account says System.
+    localStorage.setItem('omr.theme', 'light');
+    html.setAttribute('data-theme', 'light');
+    await mount('system');
+    expect(html.getAttribute('data-theme')).toBe('light');
+    // The account's Dark applies there all the same.
+    await mount('dark');
+    expect(html.getAttribute('data-theme')).toBe('dark');
+    // A browser with no choice of its own follows the account's System.
+    localStorage.removeItem('omr.theme');
+    await mount('system');
+    expect(html.hasAttribute('data-theme')).toBe(false);
+  } finally {
+    localStorage.removeItem('omr.theme');
+    html.removeAttribute('data-theme');
+    vi.restoreAllMocks();
+  }
+});

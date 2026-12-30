@@ -53,6 +53,15 @@ export function useDarkScreen(): void {
   }, []);
 }
 
+/** Whether this browser holds a colour scheme of its own. */
+export function hasStoredTheme(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
 export function storedTheme(): ThemePreference {
   try {
     const value = localStorage.getItem(STORAGE_KEY);
