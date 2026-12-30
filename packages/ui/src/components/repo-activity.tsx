@@ -12,7 +12,8 @@ import { api } from '../lib/api';
 import { queryKeys } from '../lib/session';
 import { Spinner } from './primitives';
 import { QueryError } from './query-error';
-import { HarnessChip, Segmented, useWho } from './repo-common';
+import { HarnessChip, useWho } from './repo-common';
+import { Segmented } from './tabs';
 import { useAgentPage } from './repo-context';
 
 type Filter = 'all' | 'prompt' | 'briefs' | 'memory' | 'sessions' | 'sharing';

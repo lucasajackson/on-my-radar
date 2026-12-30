@@ -13,6 +13,7 @@ import { WaitlistNote } from '../components/waitlist-note';
 import { queryKeys, useSession } from '../lib/session';
 import { ConfirmDialog, Empty, Spinner, notify } from '../components/primitives';
 import { useDocumentTitle } from '../lib/title';
+import { Segmented } from '../components/tabs';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -100,29 +101,23 @@ export function AdminPeopleRoute() {
         </p>
       </header>
 
-      <div className="flex flex-wrap gap-1.5">
-        {TABS.map(({ key, label }) => (
-          <button
-            key={key}
-            onClick={() => setTab(key)}
-            aria-pressed={tab === key}
-            className="flex items-center gap-2 rounded-full border px-3 py-1.5 text-[13px]"
-            style={{
-              borderColor: tab === key ? 'transparent' : 'var(--omr-line-strong)',
-              background: tab === key ? 'var(--accent-fill)' : 'var(--omr-surface)',
-              color:
-                tab === key
-                  ? 'color-mix(in srgb, var(--accent-ink) 85%, black)'
-                  : 'var(--omr-text-muted)',
-            }}
-          >
-            {label}
-            {key !== 'all' && query.data?.counts[key] !== undefined ? (
-              <span className="font-mono text-[10.5px] opacity-75">{query.data.counts[key]}</span>
-            ) : null}
-          </button>
-        ))}
-      </div>
+      <Segmented
+        label="Accounts"
+        value={tab}
+        onChange={setTab}
+        buttonClassName="gap-2"
+        options={TABS.map(({ key, label }) => ({
+          value: key,
+          label: (
+            <>
+              {label}
+              {key !== 'all' && query.data?.counts[key] !== undefined ? (
+                <span className="font-mono text-[10.5px] opacity-75">{query.data.counts[key]}</span>
+              ) : null}
+            </>
+          ),
+        }))}
+      />
 
       {query.isLoading ? (
         <Spinner label="Loading accounts" />

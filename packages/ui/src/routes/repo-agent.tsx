@@ -30,6 +30,7 @@ import { queryKeys } from '../lib/session';
 import { useDocumentTitle } from '../lib/title';
 import { BearingStrip, Empty, Modal, Spinner, notify } from '../components/primitives';
 import { QueryError } from '../components/query-error';
+import { TAB_ACTIVE, TabNav, tabLink } from '../components/tabs';
 import { Select } from '../components/select';
 import {
   AgentGlyph,
@@ -133,20 +134,20 @@ export function AgentLayoutRoute() {
           onUse={(harness) => setDialog({ use: harness })}
           onShare={() => setDialog({ share: true })}
         />
-        <nav className="agent-tabs rv-tabs scroll-area" aria-label="Agent sections">
+        <TabNav label="Agent sections" look="underline" className="scroll-area">
           {TABS.map((tab) => (
             <Link
               key={tab.to}
               to={tab.to}
               params={{ agentId: agent.id }}
-              className="agent-tab rv-tab"
+              {...tabLink('underline')}
               activeOptions={{ exact: tab.exact, includeSearch: false }}
-              activeProps={{ className: 'is-active', 'aria-current': 'page' }}
+              activeProps={TAB_ACTIVE}
             >
               {tab.label}
             </Link>
           ))}
-        </nav>
+        </TabNav>
         <div className="agent-pane">
           <Outlet />
         </div>

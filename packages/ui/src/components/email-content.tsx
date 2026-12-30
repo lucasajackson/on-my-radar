@@ -6,6 +6,7 @@ import { api } from '../lib/api';
 import { fileSize, fullTime, relativeTime } from '../lib/format';
 import { Modal, Spinner } from './primitives';
 import { QueryError } from './query-error';
+import { Segmented } from './tabs';
 
 /** An email stays a compact source card regardless of its radar's layout. */
 export function EmailContent({
@@ -158,41 +159,18 @@ function EmailReader({
                 <p className="note mt-1 break-all">{email.senderAddress}</p>
               ) : null}
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                <div role="tablist" aria-label="Email view" className="flex gap-1">
-                  {(['message', 'text'] as const).map((option) => (
-                    <button
-                      key={option}
-                      role="tab"
-                      id={`${tabId}-${option}`}
-                      aria-controls={`${tabId}-panel`}
-                      aria-selected={selected === option}
-                      tabIndex={selected === option ? 0 : -1}
-                      disabled={option === 'message' && !hasHtml}
-                      className={`btn ${selected === option ? 'btn-accent' : 'btn-ghost'}`}
-                      onClick={() => setView(option)}
-                      onKeyDown={(event) => {
-                        if (
-                          !hasHtml ||
-                          !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)
-                        )
-                          return;
-                        event.preventDefault();
-                        const next =
-                          event.key === 'Home'
-                            ? 'message'
-                            : event.key === 'End'
-                              ? 'text'
-                              : selected === 'message'
-                                ? 'text'
-                                : 'message';
-                        setView(next);
-                        document.getElementById(`${tabId}-${next}`)?.focus();
-                      }}
-                    >
-                      {option === 'message' ? 'Message' : 'Text'}
-                    </button>
-                  ))}
-                </div>
+                <Segmented
+                  as="tabs"
+                  label="Email view"
+                  idBase={tabId}
+                  panelId={`${tabId}-panel`}
+                  value={selected}
+                  onChange={setView}
+                  options={[
+                    { value: 'message', label: 'Message', disabled: !hasHtml },
+                    { value: 'text', label: 'Text' },
+                  ]}
+                />
                 {email.originalHref ? (
                   <a
                     className="btn btn-ghost ml-auto"
