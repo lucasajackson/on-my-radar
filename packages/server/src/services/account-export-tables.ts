@@ -689,6 +689,13 @@ export const ACCOUNT_EXPORT_TABLES: readonly ExportTablePolicy[] = [
     reason: 'Internal security ledger and arbitrary diagnostic payloads',
   },
   {
+    table: 'link_preview_images',
+    include: [],
+    exclude: ['blip_id', 'source_url', 'content_type', 'bytes', 'fetched_at'],
+    reason:
+      "A cached copy of a linked page's preview image; the link itself is exported with its blip",
+  },
+  {
     table: 'outbox',
     include: [],
     exclude: ['id', 'kind', 'payload', 'run_after', 'attempts', 'last_error', 'created_at'],

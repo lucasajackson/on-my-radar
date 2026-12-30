@@ -307,7 +307,12 @@ function StoryBody({ blip, publicSlug }: { blip: BlipDto; publicSlug: string | u
         </p>
       ) : null}
       {!pictured && blip.preview?.imageUrl ? (
-        <img className="reader-hero" src={blip.preview.imageUrl} alt="" />
+        <img
+          className="reader-hero"
+          src={blip.preview.imageUrl}
+          alt=""
+          referrerPolicy="no-referrer"
+        />
       ) : null}
       <BlipAttachments attachments={blip.attachments} treatment="feature" />
       {blip.email ? (

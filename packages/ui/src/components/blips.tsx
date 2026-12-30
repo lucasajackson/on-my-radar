@@ -1462,6 +1462,7 @@ function LinkPreview({ blip: listed, poll }: { blip: BlipDto; poll: boolean }) {
           src={blip.preview.imageUrl}
           alt=""
           loading="lazy"
+          referrerPolicy="no-referrer"
           className="h-[86px] w-[86px] shrink-0 object-cover"
         />
       ) : (

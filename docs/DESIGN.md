@@ -2959,13 +2959,12 @@ a board or a log too.
 - **The nightly backup writes to a local PVC only** — no offsite copy. Inherited
   from Commander's chart, and the same caveat applies.
 - **Link previews are fetched once**, on capture, and never refreshed.
-- **A public radar's `img-src` cannot be closed**, because blips carry
-  open-graph thumbnails from arbitrary hosts. That is an existing third-party
-  request made by a page a stranger loads — a referer and a tracking leak that
-  predates theming — and it is the reason the theme is a closed vocabulary rather
-  than sanitised CSS (§20). Closing it needs preview images proxied through the
-  pod, which is bandwidth and a second outbound surface, or dropped from public
-  pages, which changes what a published radar looks like.
+- **A public radar's `img-src` cannot be closed**, because an attachment is a
+  redirect to the object store's signed URL, on whatever host that is. Open-graph
+  thumbnails no longer need it: the pod fetches each preview image once, through
+  the shared outbound transport, and serves its own copy
+  (`services/preview-images.ts`), so a reader's browser never asks the linked
+  site for it. The theme stays a closed vocabulary rather than sanitised CSS (§20).
 - **No accent is paler than `slate`.** `--accent-from` is used as a text colour
   in about two dozen rules and the light theme does not restate it, so a pale
   accent would look right on the dark theme and be unreadable on the light one.

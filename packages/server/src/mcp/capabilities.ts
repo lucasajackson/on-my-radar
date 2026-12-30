@@ -310,6 +310,11 @@ export const endpointCoverage: Array<{ route: string; tool?: string; reason?: st
     tool: 'download_original_email',
   },
   {
+    route: 'blips:blipRoutes.get /:id/preview-image',
+    reason:
+      "The link preview's image, drawn by the web reader; MCP reads the preview's title and text with get_blip.",
+  },
+  {
     route: 'dashboards:dashboardRoutes.get /',
     tool: 'list_dashboards',
   },
@@ -480,6 +485,11 @@ export const endpointCoverage: Array<{ route: string; tool?: string; reason?: st
   },
   {
     route: 'public:publicRoutes.get /radars/:slug/attachments/:attachmentId',
+    reason:
+      'Anonymous public presentation and share-card routes; MCP uses authenticated content tools.',
+  },
+  {
+    route: 'public:publicRoutes.get /radars/:slug/blips/:blipId/preview-image',
     reason:
       'Anonymous public presentation and share-card routes; MCP uses authenticated content tools.',
   },
