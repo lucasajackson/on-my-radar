@@ -12,12 +12,12 @@ Client credentials `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET`, sent by `OIDC_TOKE
 
 ## 3. Operations
 
-| Operation | Shape                                                | Effect   | Notes                                                                                                                                              |
-| --------- | ---------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Discovery | `GET <issuer>/.well-known/openid-configuration`      | read     | Tried at the issuer path, then at the host root. Explicit `OIDC_AUTHORIZATION_ENDPOINT` and `OIDC_TOKEN_ENDPOINT` (with the issuer) replace it     |
-| Token     | `POST` token endpoint                                | exchange | Timeout `OIDC_HTTP_TIMEOUT_MS` (default 30 seconds)                                                                                                |
-| JWKS      | `GET` `OIDC_JWKS_URI`, else the discovery `jwks_uri` | read     | Signs the ID token check; with neither, sign-in is refused                                                                                         |
-| Userinfo  | `GET` userinfo with the bearer token                 | read     | Supplies the profile only. Its `sub` can never change who signed in. A `{ data: {...} }` wrapper is unwrapped only when the top level has no `sub` |
+| Operation | Shape                                                | Effect   | Notes                                                                                                                                                                   |
+| --------- | ---------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Discovery | `GET <issuer>/.well-known/openid-configuration`      | read     | Tried at the issuer path, then at the host root. Explicit `OIDC_AUTHORIZATION_ENDPOINT` and `OIDC_TOKEN_ENDPOINT` (with the issuer) replace it                          |
+| Token     | `POST` token endpoint                                | exchange | Timeout `OIDC_HTTP_TIMEOUT_MS` (default 30 seconds)                                                                                                                     |
+| JWKS      | `GET` `OIDC_JWKS_URI`, else the discovery `jwks_uri` | read     | Signs the ID token check; with neither, sign-in is refused                                                                                                              |
+| Userinfo  | `GET` userinfo with the bearer token                 | read     | Supplies the profile only. A response whose `sub` differs from the ID token's is ignored. A `{ data: {...} }` wrapper is unwrapped only when the top level has no `sub` |
 
 ## 4. Errors and refusals
 

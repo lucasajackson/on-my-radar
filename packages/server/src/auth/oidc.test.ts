@@ -308,6 +308,20 @@ describe.skipIf(!hasDatabase)('OIDC sign-in (mock IdP, real postgres)', () => {
     expect((await identitiesFor(user?.id ?? '')).map((i) => i.subject)).toEqual([subject]);
   });
 
+  it('ignores a userinfo response that names a different subject', async () => {
+    const address = email();
+    const other = email();
+    const subject = `real-${randomUUID()}`;
+    const result = await signIn({
+      ...good(address, subject),
+      userinfo: { sub: `other-${randomUUID()}`, email: other, email_verified: true },
+    });
+    expect(result.signedIn).toBe(true);
+    expect(await usersWithEmail(other)).toHaveLength(0);
+    const [user] = await usersWithEmail(address);
+    expect((await identitiesFor(user?.id ?? '')).map((i) => i.subject)).toEqual([subject]);
+  });
+
   it('does not link to an existing account when email_verified is false', async () => {
     const address = email();
     const [victim] = await getDb()
@@ -486,18 +500,19 @@ describe.skipIf(!hasDatabase)('OIDC sign-in (mock IdP, real postgres)', () => {
       expect((await identitiesFor(user?.id ?? '')).map((i) => i.subject)).toEqual([subject]);
     });
 
-    it('finds a legacy row stored under the userinfo identifier and re-keys it to the token sub', async () => {
+    it('never lets a userinfo identifier other than the token sub choose the account', async () => {
       const address = email();
       const userinfoId = `uid-${randomUUID()}`;
       const tokenSub = `sub-${randomUUID()}`;
       const user = await legacyRow(address, userinfoId);
-      const first = await signIn(
-        minimal(address, tokenSub, { data: { uid: userinfoId, email: address } }),
-      );
-      expect(first).toMatchObject({ location: '/', signedIn: true });
-      expect((await identitiesFor(user?.id ?? '')).map((i) => i.subject)).toEqual([tokenSub]);
-      // The next sign-in is by the verified subject alone.
-      expect(await signIn(minimal(address, tokenSub))).toMatchObject({ signedIn: true });
+      for (const key of ['sub', 'uid', 'user_id']) {
+        refused(
+          await signIn(minimal(address, tokenSub, { data: { [key]: userinfoId, email: address } })),
+        );
+      }
+      expect((await identitiesFor(user?.id ?? '')).map((i) => i.subject)).toEqual([userinfoId]);
+      // The identity it is keyed by still signs in.
+      expect(await signIn(minimal(address, userinfoId))).toMatchObject({ signedIn: true });
       expect(await usersWithEmail(address)).toHaveLength(1);
     });
 
