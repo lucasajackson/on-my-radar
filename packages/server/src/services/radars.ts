@@ -78,7 +78,13 @@ import { archivedExpr, countScope, liveExpr, resolveRadarScope } from './blips.j
 import { isPublicOnly, narrowRadar } from './redaction.js';
 import { recordAudit } from './audit.js';
 import { radarSharedMessage } from './mail.js';
-import { assertMayInvite, invitationBypassFor, inviteUrl, mayBypassWaitlist } from './invites.js';
+import {
+  assertMayInvite,
+  chargeShareMail,
+  invitationBypassFor,
+  inviteUrl,
+  mayBypassWaitlist,
+} from './invites.js';
 import { activateUser } from '../auth/accounts.js';
 import {
   assertRadarMayJoinTopic,
@@ -1623,6 +1629,8 @@ export interface ShareResult {
    * matters.
    */
   approved: boolean;
+  /** Whether this share sent an email: false for a pending invitation shared again unchanged. */
+  emailed: boolean;
   /**
    * The invitation link, on the `invited` branch only, and returned only to the
    * person who just made the invitation and holds `manage` on the radar.
@@ -1702,6 +1710,21 @@ export async function shareRadar(
     // Also what keeps an agent from rewriting a pending invitation to co-own:
     // it may not touch invitations at all.
     assertMayInvite(actor);
+    // Sharing again at the role a pending invitation already has changes
+    // nothing, so it sends nothing either.
+    const [pending] = await db
+      .select({ role: schema.radarInvites.role })
+      .from(schema.radarInvites)
+      .where(
+        and(
+          eq(schema.radarInvites.radarId, access.radar.id),
+          eq(schema.radarInvites.email, normalized),
+          isNull(schema.radarInvites.acceptedAt),
+        ),
+      )
+      .limit(1);
+    const sends = pending?.role !== role;
+    if (sends) await chargeShareMail(actor);
     // `onConflictDoUpdate`, not `onConflictDoNothing`: re-sharing a pending
     // invitation at a higher role used to be swallowed, so the person arrived as
     // a viewer after being told they were an editor. The target is the partial
@@ -1720,15 +1743,21 @@ export async function shareRadar(
         .returning();
       if (!invite) throw conflict('That invitation could not be written');
 
-      mailJob = await enqueue(tx, 'email', {
-        ...radarSharedMessage(normalized, access.radar.name, actor.user.name ?? actor.user.email, {
-          hasAccount: false,
-          link: inviteUrl('radar', invite.id, invite.createdAt),
-          // Asked of the invitation that was just written, so it answers with this
-          // actor's *current* admin bit rather than a copy taken earlier.
-          skipsWaitlist: await invitationBypassFor(normalized, tx),
-        }),
-      });
+      if (sends)
+        mailJob = await enqueue(tx, 'email', {
+          ...radarSharedMessage(
+            normalized,
+            access.radar.name,
+            actor.user.name ?? actor.user.email,
+            {
+              hasAccount: false,
+              link: inviteUrl('radar', invite.id, invite.createdAt),
+              // Asked of the invitation that was just written, so it answers with this
+              // actor's *current* admin bit rather than a copy taken earlier.
+              skipsWaitlist: await invitationBypassFor(normalized, tx),
+            },
+          ),
+        });
       return invite;
     });
     if (mailJob) void drainOne(mailJob).catch(() => undefined);
@@ -1738,6 +1767,7 @@ export async function shareRadar(
       email: normalized,
       role,
       approved: false,
+      emailed: sends,
       inviteUrl: inviteUrl('radar', invite.id, invite.createdAt),
     };
   }
@@ -1748,6 +1778,8 @@ export async function shareRadar(
   // Refused before anything below writes — the waitlist approval included.
   const existingRole = await directRoleFor(access.radar, existingUser.id);
   if (existingRole === 'owner' && role !== 'owner') assertMayChangeCoOwner(actor, access.radar);
+  // Only a new member is emailed.
+  if (!existingRole) await chargeShareMail(actor);
 
   // They have an account but have never been let into the app. An admin sharing
   // with them is the same decision as an admin approving them, so it is the same
@@ -1800,6 +1832,7 @@ export async function shareRadar(
     email: normalized,
     role,
     approved,
+    emailed: !existingRole,
     inviteUrl: null,
   };
 }

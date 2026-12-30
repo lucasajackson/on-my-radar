@@ -50,7 +50,13 @@ import {
 import { recordAudit } from './audit.js';
 import { withUniqueSlug } from './slugs.js';
 import { topicSharedMessage } from './mail.js';
-import { assertMayInvite, invitationBypassFor, inviteUrl, mayBypassWaitlist } from './invites.js';
+import {
+  assertMayInvite,
+  chargeShareMail,
+  invitationBypassFor,
+  inviteUrl,
+  mayBypassWaitlist,
+} from './invites.js';
 import { activateUser } from '../auth/accounts.js';
 import {
   dropRadarNotifications,
@@ -900,6 +906,21 @@ export async function shareTopic(
 
   if (!existingUser) {
     assertMayInvite(actor);
+    // Sharing again at the role a pending invitation already has changes
+    // nothing, so it sends nothing either.
+    const [pending] = await db
+      .select({ role: schema.topicInvites.role })
+      .from(schema.topicInvites)
+      .where(
+        and(
+          eq(schema.topicInvites.topicId, access.topic.id),
+          eq(schema.topicInvites.email, normalized),
+          isNull(schema.topicInvites.acceptedAt),
+        ),
+      )
+      .limit(1);
+    const sends = pending?.role !== role;
+    if (sends) await chargeShareMail(actor);
     // `onConflictDoUpdate` against the partial unique index, exactly as
     // `shareRadar` does and for the same reason: re-sharing a pending
     // invitation at a higher role must not be silently swallowed.
@@ -916,19 +937,20 @@ export async function shareTopic(
         .returning();
       if (!invite) throw conflict('That invitation could not be written');
 
-      mailJob = await enqueue(tx, 'email', {
-        ...topicSharedMessage(
-          normalized,
-          access.topic.name,
-          actor.user.name ?? actor.user.email,
-          {
-            hasAccount: false,
-            link: inviteUrl('topic', invite.id, invite.createdAt),
-            skipsWaitlist: await invitationBypassFor(normalized, tx),
-          },
-          radarCount,
-        ),
-      });
+      if (sends)
+        mailJob = await enqueue(tx, 'email', {
+          ...topicSharedMessage(
+            normalized,
+            access.topic.name,
+            actor.user.name ?? actor.user.email,
+            {
+              hasAccount: false,
+              link: inviteUrl('topic', invite.id, invite.createdAt),
+              skipsWaitlist: await invitationBypassFor(normalized, tx),
+            },
+            radarCount,
+          ),
+        });
       return invite;
     });
     if (mailJob) void drainOne(mailJob).catch(() => undefined);
@@ -947,11 +969,6 @@ export async function shareTopic(
     throw badRequest('That person already owns this array');
   }
 
-  // An admin sharing with somebody already on the waitlist is the same decision
-  // as an admin approving them. See `shareRadar`.
-  const approved =
-    mayBypassWaitlist(actor) && (await activateUser(actor, existingUser, 'invitation'));
-
   const [existing] = await db
     .select({ role: schema.topicMembers.role })
     .from(schema.topicMembers)
@@ -962,6 +979,13 @@ export async function shareTopic(
       ),
     )
     .limit(1);
+  // Only a new member is emailed; refused before anything below writes.
+  if (!existing) await chargeShareMail(actor);
+
+  // An admin sharing with somebody already on the waitlist is the same decision
+  // as an admin approving them. See `shareRadar`.
+  const approved =
+    mayBypassWaitlist(actor) && (await activateUser(actor, existingUser, 'invitation'));
 
   let notificationJob: string | undefined;
   let mailJob: string | undefined;

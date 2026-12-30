@@ -41,7 +41,10 @@ import { INVITE, INVITE_KINDS, type InviteKind, type InvitePreviewDto } from '@o
 import { hashSecret, safeEqual, signFor } from '../auth/crypto.js';
 import { getDb, schema, type Db } from '../db/client.js';
 import { env } from '../env.js';
-import { forbidden, type Actor } from '../http.js';
+import { ApiError, forbidden, tooManyRequests, type Actor } from '../http.js';
+import { logger } from '../logger.js';
+import { countRateLimited } from '../metrics.js';
+import { takeToken } from './token-bucket.js';
 
 const TTL_MS = INVITE.ttlDays * 24 * 60 * 60 * 1000;
 
@@ -304,4 +307,31 @@ export function assertMayInvite(actor: Actor): void {
  */
 export function mayBypassWaitlist(actor: Actor): boolean {
   return actor.kind === 'user' && actor.user.isAdmin && actor.user.state === 'active';
+}
+
+/** The share emails one person may send: a burst of 30, then one a minute. */
+export const SHARE_MAIL_BUDGET = { perMinute: 1, burst: 30 };
+
+/**
+ * Charges the person for one share email, whichever share sends it (a radar or
+ * an array, an invitation or a new member) and from whichever session or
+ * connection. Charged before the share's transaction opens, so a refused share
+ * writes nothing. A limiter that cannot reach Postgres lets the share through
+ * and says so in the log, as the request limiter does.
+ */
+export async function chargeShareMail(actor: Actor): Promise<void> {
+  if (!env().RATE_LIMIT_ENABLED) return;
+  try {
+    const taken = await takeToken(`share-mail:${actor.user.id}`, SHARE_MAIL_BUDGET);
+    if (!taken.ok) {
+      countRateLimited('share', actor.connection ? 'mcp' : 'rest');
+      throw tooManyRequests(
+        `Sharing by email is limited to ${SHARE_MAIL_BUDGET.burst} messages at once and then one a minute. Retry later.`,
+        taken.retryAfterSeconds,
+      );
+    }
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
+    logger.warn({ err }, 'share mail limiter unavailable; share allowed');
+  }
 }

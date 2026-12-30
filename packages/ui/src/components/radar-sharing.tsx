@@ -76,7 +76,9 @@ export function SharePanel({ radar, onChanged }: { radar: RadarDto; onChanged: (
         result.approved
           ? `Shared with ${result.email} — and let them into On My Radar`
           : result.status === 'invited'
-            ? `Invited ${result.email} — we have emailed them a link to join`
+            ? result.emailed
+              ? `Invited ${result.email} — we have emailed them a link to join`
+              : `${result.email} is already invited — no new email was sent`
             : `Shared with ${result.email}`,
       );
       setEmail('');

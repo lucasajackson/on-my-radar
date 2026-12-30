@@ -122,7 +122,7 @@ export function observeMcpTool(
   mcpDuration.observe({ tool, outcome }, seconds);
 }
 export function countRateLimited(
-  scope: 'token' | 'user' | 'charter',
+  scope: 'token' | 'user' | 'charter' | 'share',
   surface: 'rest' | 'mcp',
 ): void {
   rateLimited.inc({ scope, surface });
