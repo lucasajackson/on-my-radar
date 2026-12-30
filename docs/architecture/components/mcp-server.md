@@ -43,4 +43,3 @@ The agent surface. A stateless Streamable HTTP endpoint at `/mcp` that builds an
 ## 5. Known gaps and unverified facts
 
 - The live tool count was not measured; a static count of `registerTool(` calls at `2c4905d` finds 99 distinct names (77 in `server.ts`, 1 in `capabilities.ts`, 21 in `agent-repo.ts`).
-- The `invocation: 'mcp'` flag is set on session-cookie and `omr_s_` callers too, and is not consulted by the human-only fence (see M3).

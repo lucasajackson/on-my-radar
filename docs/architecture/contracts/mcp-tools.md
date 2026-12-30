@@ -8,7 +8,7 @@ The tools, resources and prompt an agent sees at `POST /mcp`. Each tool maps to 
 
 ## 2. Auth
 
-- `Authorization: Bearer` with a personal access token or an OAuth access token (see `contracts/oauth-server.md`); the account must be `active`, read fresh on every request. The route also accepts the `omr_session` cookie and an `omr_s_` bearer: those arrive as a plain `user` actor with no credential ceiling, so they pass the human-only fences, and `/mcp` is outside the CSRF guard.
+- `Authorization: Bearer` with a personal access token or an OAuth access token (see `contracts/oauth-server.md`); the account must be `active`, read fresh on every request. The route also accepts the `omr_session` cookie and an `omr_s_` bearer: those arrive as a `user` actor with no credential ceiling, marked as arriving through `/mcp`, so the human-only fences (`assertHumanDecision`) refuse them as they refuse a token. `/mcp` is outside the CSRF guard.
 - Effective access is `min(person's grants, the credential's ceiling)`; the voice an agent may write in is carried by `voice:persona` and `voice:principal` grants.
 
 ## 3. Operations
@@ -23,7 +23,7 @@ The tools, resources and prompt an agent sees at `POST /mcp`. Each tool maps to 
 ## 4. Errors and refusals
 
 - 401 with `WWW-Authenticate: Bearer resource_metadata=…` when unauthenticated; 405 for GET and DELETE; 401 also for an `integration` or `guest` actor and for a token whose account is not `active` (the token does not resolve); 403 for a session-based caller whose account is pending or suspended, and for a plan with `features.mcp` false (`plan_mcp_unavailable`); 404 when `MCP_ENABLED` is false.
-- A refusal names what was refused and why; a human-only act has no tool and is refused in the service for agent credentials; a session or `omr_s_` caller on `/mcp` is a `user` actor and is not fenced.
+- A refusal names what was refused and why; a human-only act has no tool and is refused in the service for every call through `/mcp`, a session cookie or `omr_s_` bearer included; the person makes it on screen, through `/api`.
 
 ## 5. Idempotency, versioning and limits
 

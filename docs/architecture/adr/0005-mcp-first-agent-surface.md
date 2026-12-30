@@ -9,7 +9,7 @@ The product loop is to capture an idea stream and then let an authorised agent r
 ## Decision
 
 - `/mcp` is a stateless Streamable HTTP endpoint: a new `McpServer` and transport per request, POST only (GET and DELETE answer 405 before auth).
-- Authentication is a personal access token or an OAuth 2.1 access token; integration and guest actors are refused. A session cookie or `omr_s_` bearer is currently also accepted as a plain `user` actor (see ADR-0007).
+- Authentication is a personal access token or an OAuth 2.1 access token; integration and guest actors are refused. A session cookie or `omr_s_` bearer is also accepted, as a `user` actor marked as arriving through `/mcp`, which the human-only fences refuse (see ADR-0007).
 - `mcp/capabilities.ts` holds `endpointCoverage`: every REST route is either an MCP tool or has a stated reason (human-only, or transport-specific). `mcp/coverage.test.ts` parses `routes/*.ts` and fails on an unclassified route, so a new endpoint requires a coverage decision.
 - Plan admission is applied to every tool, resource and prompt, and to the transport's message path.
 

@@ -1828,7 +1828,11 @@ export async function markRead(
  * until you actually do.
  */
 export async function markSeen(actor: Actor): Promise<{ updated: number }> {
-  requireScopeWithinGrants(actor, 'write', 'mark notifications seen');
+  // Clearing the tray badge is an attention control, like reminders: the person's, on screen.
+  assertHumanDecision(
+    actor,
+    'Opening the notification tray is done in On My Radar while signed in.',
+  );
   const fence = await fenceOf(actor);
   const rows = await getDb()
     .update(schema.notifications)

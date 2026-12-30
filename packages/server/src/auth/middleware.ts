@@ -14,7 +14,9 @@
  * with their own emailed code is a person; the container their credential sits
  * in (an httpOnly cookie, a keychain) is a browser implementation detail, not
  * the authority model. So the fence is untouched here, and PATs and OAuth
- * tokens remain `kind: 'agent'` with their scope ceiling intact.
+ * tokens remain `kind: 'agent'` with their scope ceiling intact. The fence does
+ * look at where the call arrived: on `/mcp` the same session is a connection
+ * acting, and is refused.
  *
  * ## Why a cross-origin request cannot use the cookie
  *
