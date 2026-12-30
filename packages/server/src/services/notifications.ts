@@ -1590,7 +1590,10 @@ function queueOf(actor: Actor): SQL {
  * A fan-out can finish after a revocation sweep, and retries can outlive a
  * suspension. Check current grants in the same statement that reads the row.
  */
-function notificationAccess(userId: string | SQL, fence: readonly string[] | null = null): SQL {
+export function notificationAccess(
+  userId: string | SQL,
+  fence: readonly string[] | null = null,
+): SQL {
   return (
     and(
       sql`EXISTS (SELECT 1 FROM ${schema.users} WHERE ${schema.users.id} = ${userId} AND ${schema.users.state} = 'active' AND omr_account_open(${schema.users.id}))`,

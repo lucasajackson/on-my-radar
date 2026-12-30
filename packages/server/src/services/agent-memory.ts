@@ -71,6 +71,8 @@ import {
   type RepoAgentRow,
 } from './access.js';
 import { recordAudit } from './audit.js';
+import { clientFacingRadarIds, fenceClientField } from './client-facing.js';
+import { notificationAccess } from './notifications.js';
 import {
   decodeCursor,
   encodeCursor,
@@ -782,13 +784,9 @@ async function mentionsFor(
     eq(schema.notifications.userId, access.agent.ownerId),
     eq(schema.notifications.kind, 'mention'),
     isNull(schema.notifications.readAt),
-    // A mention is of a blip, so it names a radar; one that names none is not shown.
-    fence
-      ? and(
-          isNull(schema.notifications.topicId),
-          fence.size ? inArray(schema.notifications.radarId, [...fence.keys()]) : sql`false`,
-        )
-      : undefined,
+    // The same live check as list_notifications: the owner can still read the radar or topic,
+    // and an agent limited to selected radars hears about those alone and about no topic.
+    notificationAccess(access.agent.ownerId, fence ? [...fence.keys()] : null),
   );
   const [count] = await getDb()
     .select({ n: sql<number>`count(*)::int` })
@@ -800,15 +798,22 @@ async function mentionsFor(
     .where(where)
     .orderBy(desc(schema.notifications.updatedAt))
     .limit(AGENT_REPO.mentionsOnLoad);
+  // A mention on a radar that is or was a helpdesk may quote a client: its words arrive fenced,
+  // as list_notifications fences them.
+  const helpdesks = await clientFacingRadarIds(rows.flatMap((r) => (r.radarId ? [r.radarId] : [])));
   return {
     total: count?.n ?? 0,
-    shown: rows.map((r) => ({
-      radarId: r.radarId,
-      blipId: r.blipId,
-      subject: r.subject,
-      excerpt: r.excerpt,
-      at: r.updatedAt.toISOString(),
-    })),
+    shown: rows.map((r) => {
+      const client = r.radarId !== null && helpdesks.has(r.radarId);
+      const fenced = (text: string | null) => (client && text ? fenceClientField(text) : text);
+      return {
+        radarId: r.radarId,
+        blipId: r.blipId,
+        subject: fenced(r.subject),
+        excerpt: fenced(r.excerpt),
+        at: r.updatedAt.toISOString(),
+      };
+    }),
   };
 }
 
