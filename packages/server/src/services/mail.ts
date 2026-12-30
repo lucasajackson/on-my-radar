@@ -13,7 +13,9 @@ import { withOpenRecipient } from './account-lifecycle.js';
  * login email would look like a working sign-in flow that simply never arrives.
  *
  * `sendMail` is the only place a provider is called, and every provider is
- * called inside `withOpenRecipient`, so none can mail an account that has closed.
+ * called through `withOpenRecipient`, which checks just before sending that the
+ * account behind the address, if any, is still open. The check holds no lock
+ * through the send.
  */
 import { connect, type Socket } from 'node:net';
 import nodemailer from 'nodemailer';
