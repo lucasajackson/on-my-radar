@@ -134,7 +134,7 @@ export async function runDashboardWidgets(
     tab?.click();
   });
   await page.waitForFunction(
-    (selector) => document.querySelector(selector)?.textContent.includes('3matching blips'),
+    (selector) => document.querySelector(selector)?.textContent.includes('3 matching blips'),
     {},
     box('Count 1'),
   );
