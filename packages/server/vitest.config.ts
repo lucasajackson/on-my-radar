@@ -7,6 +7,8 @@ export default defineConfig({
     // Smaller hosted runners (2 cores) set these lower and longer; the defaults are our CI's.
     maxWorkers: Number(process.env['VITEST_MAX_WORKERS'] ?? 4),
     testTimeout: Number(process.env['VITEST_TEST_TIMEOUT'] ?? 5000),
+    // Set-up hooks create and drop whole databases, which is slow on a busy runner.
+    hookTimeout: 30_000,
     // Suites that drive many bearer requests back to back would trip the production rate
     // limits, and suites that write then count expect exact counts; the suites that test the
     // limiter and the stats cache turn them on explicitly. The product default is open signup;
