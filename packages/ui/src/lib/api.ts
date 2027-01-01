@@ -69,6 +69,7 @@ import type {
   SmartFilter,
   TopicDto,
   TopicMemberDto,
+  SessionWorkspaceDto,
   UserDto,
   Voice,
   WebhookDto,
@@ -183,7 +184,18 @@ function errorEnvelope(payload: unknown): Partial<ApiErrorDto['error']> {
   };
 }
 
+/**
+ * The workspace this page is showing (an id, or null for Personal; undefined until the session
+ * has said). A write names it (`X-Workspace`), so one sent from a tab the session has since left
+ * is refused by the server (409 `workspace_changed`) rather than filed in the wrong place.
+ */
+let shownWorkspace: string | null | undefined;
+export function showWorkspace(id: string | null | undefined): void {
+  shownWorkspace = id;
+}
+
 async function request<T>(path: string, init: Omit<RequestInit, 'headers'> = {}): Promise<T> {
+  const writes = !['GET', 'HEAD', undefined].includes(init.method?.toUpperCase());
   const response = await fetch(apiUrl(path), {
     ...init,
     // Harmless and correct in both modes: a cross-origin request will not carry
@@ -192,9 +204,13 @@ async function request<T>(path: string, init: Omit<RequestInit, 'headers'> = {})
     // Built here and nowhere else. It used to spread a caller's `HeadersInit`
     // into an object literal, which is only right for one of its three shapes —
     // a `Headers` instance spreads to nothing and a tuple array to `{0: …}`.
-    headers: init.body
-      ? { accept: 'application/json', 'content-type': 'application/json' }
-      : { accept: 'application/json' },
+    headers: {
+      accept: 'application/json',
+      ...(init.body ? { 'content-type': 'application/json' } : {}),
+      ...(writes && shownWorkspace !== undefined
+        ? { 'x-workspace': shownWorkspace ?? 'personal' }
+        : {}),
+    },
   });
 
   if (response.status === 204) return undefined as T;
@@ -438,9 +454,15 @@ export const api = {
         `/api/radars/${seg(radarId)}/subscriptions/${seg(id)}/deliveries`,
       ),
   },
+  workspaces: {
+    /** Choose the workspace this browser is in; null is Personal. */
+    choose: (workspace: string | null) =>
+      put<{ workspace: SessionWorkspaceDto | null }>('/api/workspaces/current', { workspace }),
+  },
   auth: {
     config: () => get<AuthConfig>('/api/auth/config'),
-    session: () => get<{ user: UserDto | null }>('/api/auth/session'),
+    session: () =>
+      get<{ user: UserDto | null; workspace?: SessionWorkspaceDto }>('/api/auth/session'),
     requestCode: (email: string) =>
       post<{ status: string; expiresAt: string; devCode?: string }>('/api/auth/request-code', {
         email,

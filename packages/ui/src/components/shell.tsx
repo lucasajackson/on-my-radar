@@ -35,6 +35,8 @@ import {
   useSingleUser,
   useTopics,
 } from '../lib/session';
+import { switchWorkspace } from '../lib/workspace';
+import { WorkspaceBar } from './workspace-banner';
 import { Mark, RadarGlyph } from './primitives';
 import { useNotificationCounts } from './notifications';
 import { useQuickDropShortcut } from '../lib/quick-drop-shortcut';
@@ -131,7 +133,7 @@ export function labelForPath(path: string, dropBox: RadarDto | null): string {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { user } = useSession();
+  const { user, workspace } = useSession();
   const active = Boolean(user && user.state === 'active');
   usePushBinding(active ? user?.id : undefined);
   const radarQuery = useRadars(active);
@@ -322,9 +324,20 @@ export function AppShell({ children }: { children: ReactNode }) {
           aria-label="Sidebar navigation"
           aria-busy={sidebarPending}
         >
-          <SidebarLink to="/" icon={<LayoutGrid className="h-4 w-4 opacity-70" />} exact>
-            Dashboards
-          </SidebarLink>
+          {workspace ? (
+            <button
+              className="sidebar-item w-full text-left"
+              data-rail-label="Back to Personal"
+              onClick={() => void switchWorkspace(null, '/')}
+            >
+              <ArrowLeft className="h-4 w-4 shrink-0 opacity-70" />
+              <span className="sidebar-label">Back to Personal</span>
+            </button>
+          ) : (
+            <SidebarLink to="/" icon={<LayoutGrid className="h-4 w-4 opacity-70" />} exact>
+              Dashboards
+            </SidebarLink>
+          )}
 
           <SidebarLink to="/radars" icon={<Radio className="h-4 w-4 opacity-70" />}>
             All radars
@@ -563,7 +576,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           */}
           {sidebarPending || sidebarError || filter ? null : radars.length === 0 ? (
             <p className="sidebar-item sidebar-hint sidebar-label text-[12.5px] text-[color:var(--omr-text-subtle)]">
-              No radars yet. Create one to start dropping blips.
+              {workspace
+                ? 'Nothing here yet.'
+                : 'No radars yet. Create one to start dropping blips.'}
             </p>
           ) : ungrouped.length === 0 ? (
             <p className="sidebar-item sidebar-hint sidebar-label text-[12.5px] text-[color:var(--omr-text-subtle)]">
@@ -623,6 +638,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="app-main">
+        <WorkspaceBar />
         <UniversalSearch />
         <main className="scroll-area app-content">
           {/*

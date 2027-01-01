@@ -30,6 +30,13 @@ export interface UiExtension {
    */
   frame?: { shell?: ComponentType<FrameShellProps> };
   /**
+   * Puts this browser in a workspace (an id), or back in Personal (null), then goes to `returnTo`.
+   * The core asks for it from the switch prompt and "Back to Personal". An extension whose menu chooses
+   * the workspace another way (it also tells the account it belongs to) draws it here; without one
+   * the core's own `PUT /api/workspaces/current` is used. One extension at most.
+   */
+  switchWorkspace?: (target: string | null, returnTo: string) => Promise<void> | void;
+  /**
    * Panels at the foot of Settings → Connections, after the core's own. Each decides for itself
    * whether it shows (it renders `null` when not), so a panel only some people see adds no section.
    */
@@ -160,6 +167,7 @@ export function registerUiExtensions(list: readonly UiExtension[]): void {
     if (ext.notFound) claim('notFound', 'page');
     if (ext.signedOut) claim('replace', 'signedOut');
     if (ext.toast) claim('replace', 'toast');
+    if (ext.switchWorkspace) claim('replace', 'switchWorkspace');
     for (const key of Object.keys(ext.replace ?? {})) claim('replace', key);
     if (ext.theme) {
       if (Math.trunc(ext.theme.api) !== THEME_API)
@@ -240,6 +248,11 @@ export function replaced<C extends ComponentType>(
 export function hostShowedToast(toast: ToastMessage): boolean {
   const show = registered.find((e) => e.toast)?.toast;
   return show?.(toast) === true;
+}
+
+/** The registered way to switch workspace, or none: the core's own call stands. */
+export function uiSwitchWorkspace(): UiExtension['switchWorkspace'] {
+  return registered.find((e) => e.switchWorkspace)?.switchWorkspace;
 }
 
 /** The build's registered theme, or none: the default theme's values stand. */

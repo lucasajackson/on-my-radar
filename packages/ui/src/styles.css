@@ -876,8 +876,10 @@
     position: fixed;
     inset: 0;
     display: flex;
-    height: 100dvh;
     min-height: 0;
+    /* Below the switched-off workspace's banner, when there is one (`WorkspaceBanner`). */
+    top: var(--ws-banner-h, 0px);
+    height: calc(100dvh - var(--ws-banner-h, 0px));
     /* `clip`, not `hidden`: a hidden box is still scrollable by script, and a scrollIntoView from
        anywhere inside moved the whole frame up, leaving a black band under it (4b1e03e1). */
     overflow: hidden;
@@ -1128,6 +1130,30 @@
   /* The one coloured item in the rail: capture is the primary action. */
   .sidebar-drop {
     color: var(--omr-primary);
+  }
+
+  /* A switched-off workspace: a full-width note above the frame, wrapping on a phone. */
+  .workspace-banner {
+    position: fixed;
+    inset: 0 0 auto 0;
+    z-index: 40;
+    padding: 0.5rem 1rem;
+    font-size: 13px;
+    line-height: 1.35;
+    color: var(--omr-text);
+    background: var(--omr-sunk);
+    border-bottom: 1px solid var(--omr-line);
+  }
+  /* A phone's name of the workspace it is in, and the way back; the sidebar has both. */
+  .workspace-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-width: 0;
+    padding: 0.25rem 0.75rem;
+    font-size: 13px;
+    border-bottom: 1px solid var(--omr-line);
   }
 
   .app-main {

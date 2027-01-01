@@ -6,10 +6,10 @@ import {
   type QueryClient,
   type UseQueryResult,
 } from '@tanstack/react-query';
-import type { RadarDto, TopicDto, UserDto } from '@onmyradar/contract';
+import type { RadarDto, SessionWorkspaceDto, TopicDto, UserDto } from '@onmyradar/contract';
 import { useNavigate } from '@tanstack/react-router';
 import { hostOwnsTheme } from '../extensions';
-import { ApiError, api } from './api';
+import { ApiError, api, showWorkspace } from './api';
 import { forgetAllDrafts } from './drafts';
 import { applyTheme, hasStoredTheme } from './theme';
 import { notify } from '../components/primitives';
@@ -72,6 +72,8 @@ export const queryKeys = {
 
 interface SessionValue {
   user: UserDto | null;
+  /** The account workspace this browser is in; null is Personal (and every token-less signed-out state). */
+  workspace: SessionWorkspaceDto | null;
   loading: boolean;
   error: Error | null;
   refresh: () => Promise<void>;
@@ -79,6 +81,7 @@ interface SessionValue {
 
 const SessionContext = createContext<SessionValue>({
   user: null,
+  workspace: null,
   loading: true,
   error: null,
   refresh: () => Promise.resolve(),
@@ -108,6 +111,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
     seen.current = me;
   }, [me, client]);
+  // Every write names the workspace this page shows, and a change made in another tab replaces
+  // what this one holds, which belonged to the old workspace.
+  const workspace = query.data?.workspace ?? null;
+  const shown = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!query.data) return;
+    showWorkspace(workspace?.id ?? null);
+    if (shown.current !== undefined && shown.current !== (workspace?.id ?? null))
+      void client.resetQueries({ predicate: (q) => q.queryKey[0] !== queryKeys.session[0] });
+    shown.current = workspace?.id ?? null;
+  }, [query.data, workspace?.id, client]);
   // The account's Light or Dark follows it to every browser it signs in on; System, the
   // default, is taken only by a browser that has no colour scheme of its own. A host that owns
   // the theme applies its own choice, so the account's is not applied over it.
@@ -121,6 +135,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     <SessionContext.Provider
       value={{
         user: query.data?.user ?? null,
+        workspace,
         loading: query.isLoading,
         error: query.error,
         refresh: async () => {

@@ -32,7 +32,7 @@ import { useDocumentTitle } from '../lib/title';
 
 export function RadarsRoute() {
   useDocumentTitle('Radars');
-  const { user } = useSession();
+  const { user, workspace } = useSession();
   const active = Boolean(user && user.state === 'active');
   const { data, isLoading, error, refetch } = useRadars(active);
   const { data: dropBoxData } = useDropBox(active);
@@ -301,11 +301,13 @@ export function RadarsRoute() {
       smart.length === 0 &&
       emptyTopics.length === 0 ? (
         <Empty
-          title={search ? 'No matching radars' : 'No radars yet'}
+          title={search ? 'No matching radars' : workspace ? 'Nothing here yet' : 'No radars yet'}
           hint={
             search
               ? 'Try a different name, array or description.'
-              : 'A radar collects blips about one thing. Create one to get started.'
+              : workspace
+                ? `Everyone in ${workspace.name} will see what you start.`
+                : 'A radar collects blips about one thing. Create one to get started.'
           }
           action={
             search ? (

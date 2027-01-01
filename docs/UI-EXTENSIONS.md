@@ -56,6 +56,10 @@ One extension at most for each.
 | `replace.adminPeople` | Admin → People.                                                                                                                                                                                                                 |
 | `toast`               | Not a component: a function asked for every toast the core raises (`message`, `tone`, and an optional `action` such as Undo). Answer `true` when it was shown, and the core shows nothing; anything else leaves it to the core. |
 
+`switchWorkspace` is not a component: a function `(target, returnTo)` that puts the browser in a
+workspace (an id) or in Personal (`null`), then opens `returnTo`. The core's switch prompt and "Back
+to Personal" call it; without one they use `PUT /api/workspaces/current`. One extension at most.
+
 ## What the seam does not do
 
 - Sign-in buttons come from the server (`/api/auth/config`); the UI never decides what a person may

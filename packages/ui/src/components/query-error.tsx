@@ -1,6 +1,43 @@
 import { Link } from '@tanstack/react-router';
 import { ApiError } from '../lib/api';
+import { useSession } from '../lib/session';
+import { switchWorkspace } from '../lib/workspace';
 import { Empty } from './primitives';
+
+/**
+ * A link into another workspace they belong to (`other_workspace`): say where it is and
+ * offer to go there, or to stay. Nothing is opened until they choose.
+ */
+function SwitchPrompt({ error, resource }: { error: ApiError; resource: string }) {
+  const { workspace } = useSession();
+  const target = {
+    id: error.fields?.['workspaceId'] ?? '',
+    name: error.fields?.['workspaceName'] ?? '',
+  };
+  return (
+    <div role="alert">
+      <Empty
+        title={`This ${resource.toLowerCase()} is in ${target.name}`}
+        hint={`You're in ${workspace?.name ?? 'Personal'}.`}
+        action={
+          <div className="flex flex-wrap justify-center gap-2">
+            <button
+              className="btn btn-accent"
+              onClick={() =>
+                void switchWorkspace(target.id, window.location.pathname + window.location.search)
+              }
+            >
+              Switch to {target.name}
+            </button>
+            <Link className="btn" to="/">
+              Stay
+            </Link>
+          </div>
+        }
+      />
+    </div>
+  );
+}
 
 /**
  * Keep a failed read distinct from an authorized empty result or a missing
@@ -20,6 +57,12 @@ export function QueryError({
   resource: string;
   retry: () => unknown;
 }) {
+  if (
+    error instanceof ApiError &&
+    error.code === 'other_workspace' &&
+    error.fields?.['workspaceId']
+  )
+    return <SwitchPrompt error={error} resource={resource} />;
   const status = error instanceof ApiError ? error.status : 0;
   const missing = status === 404;
   const refused = status >= 400 && status < 500 && !missing;
