@@ -283,7 +283,7 @@ export function TopicRoute() {
                       <span className="row-split" aria-hidden="true" />
                       <button
                         className="btn btn-ghost shrink-0 text-[12.5px]"
-                        aria-label={`Take ${radar.name} out of ${topic.name}`}
+                        aria-label={`Take out ${radar.name} from ${topic.name}`}
                         title="Take out of this array"
                         onClick={() => {
                           // On a cascading topic with other people in it, taking

@@ -600,11 +600,27 @@ async function previewsPending(rows: BlipRow[]): Promise<Set<string>> {
 
 /* --------------------------------- reads --------------------------------- */
 
+/**
+ * The query for what a person is typing: what `websearch_to_tsquery` reads
+ * (quoted phrases, OR, a leading minus, never a syntax error), or the same with
+ * the last word still being typed, so "we" and "wel" find "Welcome". A last word
+ * that is quoted, excluded or one letter long is left as it is. The prefix is
+ * read with `simple`: `english` would drop "we" as a stop word.
+ */
+function typedQuery(term: string): SQL {
+  const whole = sql`websearch_to_tsquery('english', ${term})`;
+  const last = /(?:^|\s)([\p{L}\p{Nd}]{2,})$/u.exec(term)?.[1];
+  if (!last || /^or$/i.test(last) || term.split('"').length % 2 === 0) return whole;
+  const prefix = sql`to_tsquery('simple', ${`'${last}':*`})`;
+  const before = term.slice(0, -last.length).trim();
+  return before
+    ? sql`(${whole} || (websearch_to_tsquery('english', ${before}) && ${prefix}))`
+    : sql`(${whole} || ${prefix})`;
+}
+
 /** `search` is a GENERATED column, absent from the drizzle table; name it in raw SQL. */
-function textSearch(term: string): SQL {
-  // `websearch_to_tsquery` accepts what a person actually types — quoted
-  // phrases, OR, a leading minus — without ever raising a syntax error.
-  return sql`${schema.blips}.search @@ websearch_to_tsquery('english', ${term})`;
+function textSearch(tsquery: SQL): SQL {
+  return sql`${schema.blips}.search @@ ${tsquery}`;
 }
 
 function tagArray(tags: string[]): SQL {
@@ -626,7 +642,7 @@ function filters(query: ListBlipsQuery): SQL[] {
     const tag = normalizeTags([query.tag])[0];
     if (tag) clauses.push(sql`${schema.blips.tags} @> ARRAY[${tag}]::text[]`);
   }
-  if (query.q?.trim()) clauses.push(textSearch(query.q.trim()));
+  if (query.q?.trim()) clauses.push(textSearch(typedQuery(query.q.trim())));
   return clauses;
 }
 
@@ -761,7 +777,7 @@ export function buildBlipFilterClauses(
  * the sum the same type the cursor compares it as.
  */
 function scoreExpr(term: string): SQL {
-  const tsq = sql`websearch_to_tsquery('english', ${term})`;
+  const tsq = typedQuery(term);
   /*
     A blip captured without a heading has a NULL title, yet reads as named by its
     first line. The boost reads that name by the rule `headingTitle` uses: the first
@@ -795,7 +811,10 @@ function savedFilters(saved: SmartFilter): SQL[] {
   }
   if (saved.states?.length) clauses.push(inArray(schema.blips.state, saved.states));
   if (saved.kinds?.length) clauses.push(inArray(schema.blips.kind, saved.kinds));
-  if (saved.q?.trim()) clauses.push(textSearch(saved.q.trim()));
+  // A saved filter is finished, not being typed: whole words only.
+  if (saved.q?.trim()) {
+    clauses.push(textSearch(sql`websearch_to_tsquery('english', ${saved.q.trim()})`));
+  }
   return clauses;
 }
 

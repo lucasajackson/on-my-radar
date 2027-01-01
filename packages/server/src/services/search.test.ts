@@ -43,7 +43,7 @@ import { closeDb, getDb, schema } from '../db/client.js';
 import { runMigrations } from '../db/migrate.js';
 import type { Actor } from '../http.js';
 import { radarReaders, readableRadarIds } from './access.js';
-import { createBlip, type SearchPredicate } from './blips.js';
+import { createBlip, listBlips, type SearchPredicate } from './blips.js';
 import { createRadar, createSmartRadar, shareRadar } from './radars.js';
 import { createTopic, setCascade, setRadarTopic, shareTopic } from './topics.js';
 import { searchBlips, searchPeople } from './search.js';
@@ -469,6 +469,36 @@ describe.skipIf(!hasDatabase)('universal search (real postgres)', () => {
   });
 
   /* -------------------------------- ranking -------------------------------- */
+
+  describe('the word still being typed', () => {
+    it('finds a blip from the start of its last word, stop words included', async () => {
+      const radar = await createRadar(me, { name: `Typing ${Date.now()}` });
+      await createBlip(me, radar.id, { body: 'Welcome to the wharf' });
+      for (const q of ['we', 'wel', 'wharf wel', 'WHAR']) {
+        expect(await ids(`${q} in:${radar.id}`), q).toHaveLength(1);
+      }
+      expect(await ids(`harbour wel in:${radar.id}`)).toHaveLength(0);
+    });
+
+    it('leaves a quoted, excluded or one-letter last word whole', async () => {
+      const radar = await createRadar(me, { name: `Whole ${Date.now()}` });
+      await createBlip(me, radar.id, { body: 'Welcome to the wharf' });
+      for (const q of ['"wel"', '"wharf wel', 'w']) {
+        expect(await ids(`${q} in:${radar.id}`), q).toHaveLength(0);
+      }
+      // "-wel" excludes the word "wel", not every word that starts with it.
+      expect(await ids(`wharf -wel in:${radar.id}`)).toHaveLength(1);
+    });
+
+    it('keeps a smart radar to the whole words it was saved with', async () => {
+      const radar = await createRadar(me, { name: `Saved ${Date.now()}` });
+      await createBlip(me, radar.id, { body: 'an article on zymurgists' });
+      const saved = async (q: string) =>
+        (await listBlips([radar.id], {}, { tags: [], match: 'any', q })).items;
+      expect(await saved('zymurg')).toHaveLength(0);
+      expect(await saved('zymurgists')).toHaveLength(1);
+    });
+  });
 
   it('ranks a title match above a body match', async () => {
     const radar = await createRadar(me, { name: `Ranking ${Date.now()}` });
