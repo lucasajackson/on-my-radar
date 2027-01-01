@@ -174,7 +174,7 @@ describe.skipIf(!process.env['DATABASE_URL'])('account workspaces (real postgres
         .returning();
       actor[who] = { user: must(user), kind: 'user' };
     }
-    workspaceId = (await setWorkspace({ externalRef: REF, name: 'Acme' })).id;
+    workspaceId = (await setWorkspace({ externalRef: REF, name: 'Example workspace' })).id;
     await members({ demoted: 'editor' });
 
     const s = actor.starter;
@@ -944,6 +944,62 @@ describe.skipIf(!process.env['DATABASE_URL'])('account workspaces (real postgres
         expect(handed.slug, kind).toBe('taken-name-2');
         expect((await slug(table, mineAlready[kind])).slug, kind).toBe('taken-name');
       }
+    });
+
+    it('content is only handed to an active admin whose account is open', async () => {
+      const from = await newPerson('hand-from');
+      const suspended = await newPerson('hand-suspended');
+      const closed = await newPerson('hand-closed');
+      const left = await newPerson('hand-left');
+      await setWorkspaceMembers(REF, [
+        ...roster(),
+        { userId: from.user.id, role: 'editor' },
+        { userId: suspended.user.id, role: 'admin' },
+        { userId: closed.user.id, role: 'admin' },
+        { userId: left.user.id, role: 'admin' },
+      ]);
+      const kept = (await createRadar(from, { name: 'Handed on' })).id;
+      await file('radars', kept);
+      await db()
+        .update(schema.users)
+        .set({ state: 'suspended' })
+        .where(eq(schema.users.id, suspended.user.id));
+      await db()
+        .execute(sql`INSERT INTO account_closure_requests (id, user_id, confirmed_session_id, billing_snapshot)
+        VALUES (gen_random_uuid(), ${closed.user.id}::uuid, gen_random_uuid(), '{}'::jsonb)`);
+      await setWorkspaceMembers(REF, [
+        ...roster(),
+        { userId: from.user.id, role: 'editor' },
+        { userId: suspended.user.id, role: 'admin' },
+        { userId: closed.user.id, role: 'admin' },
+      ]);
+      for (const to of [
+        suspended.user.id,
+        closed.user.id,
+        left.user.id,
+        'not-a-person',
+        actor.viewer.user.id,
+      ])
+        await expect(reassignWorkspaceContent(REF, from.user.id, to), to).rejects.toMatchObject({
+          status: 400,
+        });
+      const [unmoved] = await db().select().from(schema.radars).where(eq(schema.radars.id, kept));
+      expect(unmoved?.ownerId).toBe(from.user.id);
+      await reassignWorkspaceContent(REF, from.user.id, actor.admin.user.id);
+    });
+
+    it('an id that is not a uuid is unknown, and the rest of the sync still applies', async () => {
+      const result = await setWorkspaceMembers(REF, [
+        ...roster().filter((m) => m.userId !== actor.viewer.user.id),
+        { userId: 'not-a-uuid', role: 'editor' },
+        { userId: '', role: 'viewer' },
+      ]);
+      expect(result.unknown.sort()).toEqual(['', 'not-a-uuid']);
+      await expect(requireRadar(radar, actor.viewer, 'read')).rejects.toMatchObject({
+        status: 404,
+      });
+      await expect(requireRadar(radar, actor.other, 'write')).resolves.toBeTruthy();
+      await asMembers(ROLE);
     });
 
     it('one person nobody knows yet does not stop the rest of a sync, or its removals', async () => {
