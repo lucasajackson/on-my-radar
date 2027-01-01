@@ -20,7 +20,7 @@ The HTTP application and the shared runtime beneath it: the Hono app and its mid
 - The migrator applies `drizzle/NNNN_*.sql` in order, records checksums in `schema_migrations`, refuses an edited applied file or a new file numbered below an applied one, and serialises concurrent boot (`db/migrate.ts`; `db/migrate.test.ts`).
 - `/health/live` answers with the build sha and no database call; `/health/ready` pings the database and answers 503 while draining (`routes/health.ts`).
 - `publicRequest` is the only transport for a user-chosen URL (principle P10; `services/public-request.ts`).
-- The pool is `DB_POOL_MAX` (default 10); request bodies are capped at `HTTP_BODY_LIMIT_BYTES` (default 2 MiB) for authenticated callers; requests with no actor are capped at 16 KiB (guest support excepted), `/hooks/*` at the webhook payload limit, and the raw-email hook at its own cap (`body-limit.ts`).
+- The pool is `DB_POOL_MAX` (default 10); request bodies are capped at `HTTP_BODY_LIMIT_BYTES` (default 2 MiB) for authenticated callers; requests with no actor are capped at 16 KiB (guest support excepted), `/hooks/*` at the webhook payload limit, the raw-email hook at its own cap, and a path an extension route lists in `ownBody` is left for its handler to check and bound (`body-limit.ts`).
 
 ## 2. Owned data
 
