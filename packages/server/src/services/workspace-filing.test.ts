@@ -147,7 +147,7 @@ describe.skipIf(!process.env['DATABASE_URL'])(
         topicId: arrays.plain,
       });
       expect(res.status).toBe(201);
-      const { radar } = (await res.json()) as any;
+      const { radar } = (await res.json()) as { radar: { id: string; topicId: string | null } };
       expect(radar.topicId).toBe(arrays.plain);
       // It is the workspace's, as the array is.
       const [row] = await getDb()
@@ -255,8 +255,10 @@ describe.skipIf(!process.env['DATABASE_URL'])(
       expect(await canFile('maker')).toEqual({ ...everything, 'Personal shared': true });
       expect(Object.values(await canFile('viewer')).some(Boolean)).toBe(false);
       // MCP and REST report the same answer.
-      const rest = ((await (await asToken('member', 'GET', '/arrays')).json()) as any).topics;
-      expect(Object.fromEntries(rest.map((t: any) => [t.name, t.access.canFile]))).toEqual(
+      const { topics } = (await (await asToken('member', 'GET', '/arrays')).json()) as {
+        topics: { name: string; access: { canFile: boolean } }[];
+      };
+      expect(Object.fromEntries(topics.map((t) => [t.name, t.access.canFile]))).toEqual(
         await canFile('member'),
       );
       const listed = (await mcp.member!.callTool({ name: 'list_arrays', arguments: {} })) as any;
