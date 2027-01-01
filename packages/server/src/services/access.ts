@@ -70,6 +70,19 @@
  * live membership rows, so removing or deactivating a membership ends the access with no
  * clean-up. See `orgStanding`, and `narrowByOrg` for where it meets `decide()`.
  *
+ * ## Account workspaces: the one place the organization term adds access
+ *
+ * A `team` organization with `organizations.state` set is an account workspace (ADR-0035,
+ * migration 0107). There an active membership *grants* on every radar, array, dashboard and
+ * agent in it, by role: admin (and owner) everything, member write, viewer read. That is a
+ * fourth leg of the union, beside ownership, a direct share and a cascade, and it is decided
+ * here and nowhere else. `owner_id` only means "started by": its rights hold while the person
+ * is a member, as for every team organization. Two things only take away, as before: a
+ * viewer's own ownership and shares are read-only for them, and `read_only` makes every
+ * member a viewer and takes a workspace's public pages offline, for members and strangers
+ * alike. Nothing is hidden or deleted. Webhooks, feeds and agents write as a person, so they
+ * pause by the same clamp.
+ *
  * `viaPublicLink` is untouched by the clamp, because it already requires that no
  * grant applied and a `min` cannot create one.
  *
@@ -89,7 +102,7 @@
  * a public radar fetched by its slug: the agent was told which radars it has.
  * Topics are containers of radars an agent was not given, so a fenced connection reaches none.
  */
-import { and, eq, inArray, isNull, or, sql, type Column, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, or, sql, type Column, type SQL } from 'drizzle-orm';
 import {
   commentsAllowed,
   CASCADE_GRANTS,
@@ -149,29 +162,68 @@ const NOBODY = '00000000-0000-0000-0000-000000000000';
  * also why a membership deleted behind the triggers' back (T1) cannot leave a hole: a
  * container whose owner is not in its team org grants that owner nothing.
  */
-export type OrgStanding = 'open' | 'member' | 'guest' | 'outsider';
+export type OrgStanding =
+  | 'open'
+  | 'member'
+  | 'guest'
+  | 'outsider'
+  // An account workspace: a member by role, and (`offline`) a non-member of a read-only one.
+  | 'admin'
+  | 'editor'
+  | 'viewer'
+  | 'offline';
+export type WorkspaceState = 'active' | 'read_only';
 /** What kind of grant is being weighed: ownership, a row naming the person, or a topic's cascade. */
 export type OrgGrant = 'owner' | 'direct' | 'cascade';
 
-/** `role` is the person's role in an ACTIVE membership of that org, or null. A missing org fails closed. */
+/**
+ * `role` is the person's role in an ACTIVE membership of that org, or null. A missing org fails
+ * closed. `workspace` is the org's `state` when it is an account workspace, else null. A guest
+ * is never in a workspace and a viewer never outside one (a trigger holds both), and each fails
+ * closed if it ever were.
+ */
 export function orgStanding(
   kind: 'personal' | 'install' | 'team' | null,
-  role: 'owner' | 'admin' | 'member' | 'guest' | null,
+  role: 'owner' | 'admin' | 'member' | 'guest' | 'viewer' | null,
+  workspace: WorkspaceState | null = null,
 ): OrgStanding {
   if (kind === null) return 'outsider';
   if (kind !== 'team') return 'open';
-  if (role === null) return 'outsider';
-  return role === 'guest' ? 'guest' : 'member';
+  if (workspace === null)
+    return role === null
+      ? 'outsider'
+      : role === 'member' || role === 'admin' || role === 'owner'
+        ? 'member'
+        : 'guest';
+  if (role === null) return workspace === 'read_only' ? 'offline' : 'outsider';
+  if (role === 'guest') return 'outsider';
+  if (workspace === 'read_only' || role === 'viewer') return 'viewer';
+  return role === 'member' ? 'editor' : 'admin';
+}
+
+/** What a workspace membership grants on everything in the workspace; null outside one. */
+export function workspaceGrant(standing: OrgStanding): RadarRole | null {
+  return standing === 'admin'
+    ? 'owner'
+    : standing === 'editor'
+      ? 'editor'
+      : standing === 'viewer'
+        ? 'viewer'
+        : null;
 }
 
 export function orgHonours(standing: OrgStanding, grant: OrgGrant): boolean {
   switch (standing) {
     case 'open':
     case 'member':
+    case 'admin':
+    case 'editor':
+    case 'viewer':
       return true;
     case 'guest':
       return grant === 'direct';
     case 'outsider':
+    case 'offline':
       return false;
   }
 }
@@ -193,6 +245,33 @@ export function orgAllows(
       AND org_m.user_id = ${userId}::uuid AND org_m.deactivated_at IS NULL${notGuest}))`;
 }
 
+/**
+ * SQL for a person's place in an account workspace: true when `userId` holds an active
+ * membership in the workspace `orgId` that lets them `need` something of what is in it. A
+ * read is any member, a write any member but a viewer, and a manage an admin or owner; the
+ * last two also need the workspace `active`. For the sets that a join can drive (radars,
+ * arrays, the people who read them) the same rule is written as a leg of the union below.
+ */
+export function inWorkspace(
+  orgId: SQL | Column,
+  userId: string | SQL | Column,
+  need: 'read' | 'write' | 'manage' = 'read',
+): SQL {
+  const roles =
+    need === 'read'
+      ? ['owner', 'admin', 'member', 'viewer']
+      : need === 'write'
+        ? ['owner', 'admin', 'member']
+        : ['owner', 'admin'];
+  const active = need === 'read' ? sql`` : sql` AND ws_o.state = 'active'`;
+  return sql`EXISTS (SELECT 1 FROM organizations ws_o JOIN memberships ws_m ON ws_m.org_id = ws_o.id
+    WHERE ws_o.id = ${orgId} AND ws_o.state IS NOT NULL${active} AND ws_m.user_id = ${userId}::uuid
+      AND ws_m.deactivated_at IS NULL AND ws_m.role IN (${sql.join(
+        roles.map((r) => sql`${r}`),
+        sql`, `,
+      )}))`;
+}
+
 /** The standing of one person in each of these organizations. */
 export async function orgStandings(
   userId: string | null,
@@ -206,6 +285,7 @@ export async function orgStandings(
     .select({
       id: schema.organizations.id,
       kind: schema.organizations.kind,
+      state: schema.organizations.state,
       role: schema.memberships.role,
     })
     .from(schema.organizations)
@@ -218,7 +298,7 @@ export async function orgStandings(
       ),
     )
     .where(inArray(schema.organizations.id, ids));
-  for (const row of rows) out.set(row.id, orgStanding(row.kind, row.role));
+  for (const row of rows) out.set(row.id, orgStanding(row.kind, row.role, row.state));
   for (const id of ids) if (!out.has(id)) out.set(id, 'outsider');
   return out;
 }
@@ -258,6 +338,8 @@ export interface RadarAccess {
    * and sharing one radar is not a decision to reveal the folder it sits in.
    */
   topicVisible: boolean;
+  /** Where the caller stands in the radar's organization (`orgStanding`). Unset off the decision path. */
+  org?: OrgStanding;
   /**
    * The cap the caller's *connection* imposes, independent of their grants.
    * `'owner'` — the default for anything that is not a scoped bearer token — is
@@ -427,6 +509,11 @@ interface Grants {
   org: OrgStanding;
 }
 
+type OrgGrants = Record<
+  'ownerRole' | 'directRole' | 'topicRole' | 'workspaceRole',
+  RadarRole | null
+>;
+
 /**
  * The organization term: the grants a person holds on a radar, with every one their
  * standing in the radar's organization does not honour removed. The same function narrows
@@ -435,29 +522,38 @@ interface Grants {
 export function narrowByOrg(
   org: OrgStanding,
   grants: Pick<Grants, 'ownerRole' | 'directRole' | 'topicRole'>,
-): Pick<Grants, 'ownerRole' | 'directRole' | 'topicRole'> {
+): OrgGrants {
+  // A viewer of a workspace (or anybody in a read-only one) reads whatever they reach.
+  const cap = (role: RadarRole | null) => (org === 'viewer' ? clampRole(role, 'viewer') : role);
   return {
-    ownerRole: orgHonours(org, 'owner') ? grants.ownerRole : null,
-    directRole: orgHonours(org, 'direct') ? grants.directRole : null,
-    topicRole: orgHonours(org, 'cascade') ? grants.topicRole : null,
+    ownerRole: cap(orgHonours(org, 'owner') ? grants.ownerRole : null),
+    directRole: cap(orgHonours(org, 'direct') ? grants.directRole : null),
+    topicRole: cap(orgHonours(org, 'cascade') ? grants.topicRole : null),
+    workspaceRole: workspaceGrant(org),
   };
 }
 
 function decide(radar: RadarRow, topic: TopicRow | null, grants: Grants): RadarAccess {
   const { topicVisible, org } = grants;
-  const { ownerRole, directRole, topicRole } = narrowByOrg(org, grants);
+  const { ownerRole, directRole, topicRole, workspaceRole } = narrowByOrg(org, grants);
   // After the term, not before: somebody whose grants an organization no longer honours
-  // reads a public radar exactly as a stranger does, and no worse.
+  // reads a public radar exactly as a stranger does, and no worse. A read-only workspace's
+  // public pages are offline for everyone who is not in it.
   const viaPublicLink =
-    grants.publicLink && ownerRole === null && directRole === null && topicRole === null;
-  const role = strongest(strongest(ownerRole, directRole), topicRole);
-
+    grants.publicLink &&
+    org !== 'offline' &&
+    ownerRole === null &&
+    directRole === null &&
+    topicRole === null &&
+    workspaceRole === null;
+  const role = strongest(strongest(strongest(ownerRole, directRole), workspaceRole), topicRole);
   // Ordered by strength so the reason shown is the one actually doing the work.
   // A person who owns a radar is told they own it, not that a topic let them in.
   const via: AccessSource | null =
     ownerRole !== null && role === ownerRole
       ? 'owner'
-      : directRole !== null && role === directRole
+      : (directRole !== null && role === directRole) ||
+          (workspaceRole !== null && role === workspaceRole)
         ? 'member'
         : topicRole !== null && role === topicRole
           ? 'topic'
@@ -474,6 +570,7 @@ function decide(radar: RadarRow, topic: TopicRow | null, grants: Grants): RadarA
     viaPublicLink,
     topic,
     topicVisible,
+    org,
     // Uncapped. `getRadarAccess` runs `clamp` over this, which is the only
     // place a real ceiling is applied — so `decide` stays a pure function of
     // the human's grants and nothing else.
@@ -538,6 +635,7 @@ async function loadAccessRow(
       topic: schema.topics,
       topicMemberRole: schema.topicMembers.role,
       orgKind: schema.organizations.kind,
+      orgState: schema.organizations.state,
       orgRole: schema.memberships.role,
     })
     .from(schema.radars)
@@ -585,7 +683,7 @@ async function loadAccessRow(
     directRole: row.directRole ?? null,
     topic: row.topic ?? null,
     topicMemberRole: row.topicMemberRole ?? null,
-    org: orgStanding(row.orgKind ?? null, row.orgRole ?? null),
+    org: orgStanding(row.orgKind ?? null, row.orgRole ?? null, row.orgState ?? null),
   };
 }
 
@@ -603,7 +701,8 @@ export function topicVisibleTo(
   if (!topic || !userId) return false;
   return (
     (topic.ownerId === userId && orgHonours(org, 'owner')) ||
-    (topicMemberRole !== null && orgHonours(org, 'direct'))
+    (topicMemberRole !== null && orgHonours(org, 'direct')) ||
+    workspaceGrant(org) !== null
   );
 }
 
@@ -1084,6 +1183,8 @@ export type Participation = 'comments' | 'reactions';
 
 export function canParticipate(access: RadarAccess, feature: Participation): boolean {
   if (access.role === null) return false;
+  // A viewer of an account workspace, or anyone in a read-only one, only reads.
+  if (access.org === 'viewer') return false;
   // Participation sits *below* `canWrite` for a human — a viewer may join the
   // conversation without editing the blip, which is the whole reason this
   // capability exists separately. For a token it does not. From the token's
@@ -1114,6 +1215,7 @@ export async function requireParticipation(
     // nothing: the caller already knows the radar is public.
     throw forbidden('This radar is published read-only.');
   }
+  if (access.org === 'viewer') throw forbidden('You have read-only access to this radar');
   // Named separately from the radar's own switch below, so an agent is told
   // which of the two stopped it: its own grant, or the owner's setting.
   requireScopeWithinGrants(
@@ -1155,54 +1257,73 @@ export async function requireParticipation(
  */
 export function unfencedReadableRadarQuery(userId: string | SQL, db: AccessDb = getDb()) {
   // Each leg carries the organization term for its own kind of grant (`orgAllows`).
-  return db
-    .select({ id: schema.radars.id })
-    .from(schema.radars)
-    .where(
-      and(
-        eq(schema.radars.ownerId, userId),
-        orgAllows(schema.radars.organizationId, userId, 'owner'),
-      ),
-    )
-    .union(
-      db
-        .select({ id: schema.radarMembers.radarId })
-        .from(schema.radarMembers)
-        .innerJoin(schema.radars, eq(schema.radars.id, schema.radarMembers.radarId))
-        .where(
-          and(
-            eq(schema.radarMembers.userId, userId),
-            orgAllows(schema.radars.organizationId, userId, 'direct'),
-          ),
+  return (
+    db
+      .select({ id: schema.radars.id })
+      .from(schema.radars)
+      .where(
+        and(
+          eq(schema.radars.ownerId, userId),
+          orgAllows(schema.radars.organizationId, userId, 'owner'),
         ),
-    )
-    .union(
-      db
-        .select({ id: schema.radars.id })
-        .from(schema.topicMembers)
-        // Only a cascading topic can widen anything, so the join carries the flag.
-        .innerJoin(
-          schema.topics,
-          and(eq(schema.topics.id, schema.topicMembers.topicId), eq(schema.topics.cascade, true)),
-        )
-        // A topic grants only the radars its own owner owns (`setRadarTopic`'s
-        // invariant, enforced again here for placements that predate it), and only
-        // within its own organization: a cascade never crosses one.
-        .innerJoin(
-          schema.radars,
-          and(
-            eq(schema.radars.topicId, schema.topics.id),
-            eq(schema.radars.ownerId, schema.topics.ownerId),
-            eq(schema.radars.organizationId, schema.topics.organizationId),
+      )
+      .union(
+        db
+          .select({ id: schema.radarMembers.radarId })
+          .from(schema.radarMembers)
+          .innerJoin(schema.radars, eq(schema.radars.id, schema.radarMembers.radarId))
+          .where(
+            and(
+              eq(schema.radarMembers.userId, userId),
+              orgAllows(schema.radars.organizationId, userId, 'direct'),
+            ),
           ),
-        )
-        .where(
-          and(
-            eq(schema.topicMembers.userId, userId),
-            orgAllows(schema.radars.organizationId, userId, 'cascade'),
+      )
+      .union(
+        db
+          .select({ id: schema.radars.id })
+          .from(schema.topicMembers)
+          // Only a cascading topic can widen anything, so the join carries the flag.
+          .innerJoin(
+            schema.topics,
+            and(eq(schema.topics.id, schema.topicMembers.topicId), eq(schema.topics.cascade, true)),
+          )
+          // A topic grants only the radars its own owner owns (`setRadarTopic`'s
+          // invariant, enforced again here for placements that predate it), and only
+          // within its own organization: a cascade never crosses one.
+          .innerJoin(
+            schema.radars,
+            and(
+              eq(schema.radars.topicId, schema.topics.id),
+              eq(schema.radars.ownerId, schema.topics.ownerId),
+              eq(schema.radars.organizationId, schema.topics.organizationId),
+            ),
+          )
+          .where(
+            and(
+              eq(schema.topicMembers.userId, userId),
+              orgAllows(schema.radars.organizationId, userId, 'cascade'),
+            ),
           ),
-        ),
-    );
+      )
+      // Every radar in an account workspace the person is a member of (ADR-0035).
+      .union(
+        db
+          .select({ id: schema.radars.id })
+          .from(schema.memberships)
+          .innerJoin(
+            schema.organizations,
+            and(
+              eq(schema.organizations.id, schema.memberships.orgId),
+              isNotNull(schema.organizations.state),
+            ),
+          )
+          .innerJoin(schema.radars, eq(schema.radars.organizationId, schema.organizations.id))
+          .where(
+            and(eq(schema.memberships.userId, userId), isNull(schema.memberships.deactivatedAt)),
+          ),
+      )
+  );
 }
 
 export function readableRadarQuery(userId: string | SQL, db: AccessDb = getDb()) {
@@ -1227,27 +1348,46 @@ export async function readableRadarIds(userId: string, db: AccessDb = getDb()): 
  * of the two indexed legs, for the reason `readableRadarQuery` gives.
  */
 export function unfencedReadableTopicQuery(userId: string | SQL | Column, db: AccessDb = getDb()) {
-  return db
-    .select({ id: schema.topics.id })
-    .from(schema.topics)
-    .where(
-      and(
-        eq(schema.topics.ownerId, userId),
-        orgAllows(schema.topics.organizationId, userId, 'owner'),
-      ),
-    )
-    .union(
-      db
-        .select({ id: schema.topicMembers.topicId })
-        .from(schema.topicMembers)
-        .innerJoin(schema.topics, eq(schema.topics.id, schema.topicMembers.topicId))
-        .where(
-          and(
-            eq(schema.topicMembers.userId, userId),
-            orgAllows(schema.topics.organizationId, userId, 'direct'),
-          ),
+  return (
+    db
+      .select({ id: schema.topics.id })
+      .from(schema.topics)
+      .where(
+        and(
+          eq(schema.topics.ownerId, userId),
+          orgAllows(schema.topics.organizationId, userId, 'owner'),
         ),
-    );
+      )
+      .union(
+        db
+          .select({ id: schema.topicMembers.topicId })
+          .from(schema.topicMembers)
+          .innerJoin(schema.topics, eq(schema.topics.id, schema.topicMembers.topicId))
+          .where(
+            and(
+              eq(schema.topicMembers.userId, userId),
+              orgAllows(schema.topics.organizationId, userId, 'direct'),
+            ),
+          ),
+      )
+      // Every array in an account workspace the person is a member of (ADR-0035).
+      .union(
+        db
+          .select({ id: schema.topics.id })
+          .from(schema.memberships)
+          .innerJoin(
+            schema.organizations,
+            and(
+              eq(schema.organizations.id, schema.memberships.orgId),
+              isNotNull(schema.organizations.state),
+            ),
+          )
+          .innerJoin(schema.topics, eq(schema.topics.organizationId, schema.organizations.id))
+          .where(
+            and(eq(schema.memberships.userId, userId), isNull(schema.memberships.deactivatedAt)),
+          ),
+      )
+  );
 }
 
 /** Which of these people can read this topic right now: owner or member, as their organization honours. */
@@ -1405,6 +1545,27 @@ export async function readersOfRadars(
             orgAllows(schema.radars.organizationId, schema.topicMembers.userId, 'cascade'),
           ),
         ),
+    )
+    // Everybody in the account workspace a radar sits in.
+    .union(
+      db
+        .select({ userId: schema.memberships.userId })
+        .from(schema.radars)
+        .innerJoin(
+          schema.organizations,
+          and(
+            eq(schema.organizations.id, schema.radars.organizationId),
+            isNotNull(schema.organizations.state),
+          ),
+        )
+        .innerJoin(
+          schema.memberships,
+          and(
+            eq(schema.memberships.orgId, schema.organizations.id),
+            isNull(schema.memberships.deactivatedAt),
+          ),
+        )
+        .where(inSet),
     );
 
   return (
@@ -1471,6 +1632,23 @@ function decideTopic(
   };
 }
 
+/**
+ * A person's role on an array once their workspace standing is counted: the strongest of what
+ * they hold and what the workspace grants, read-only for a viewer. Shared with `listTopics`.
+ */
+export function topicRoleIn(
+  org: OrgStanding,
+  own: TopicRole | 'owner' | null,
+): TopicRole | 'owner' | null {
+  const grant = workspaceGrant(org);
+  const order = ['viewer', 'editor', 'owner'] as const;
+  const best = [own, grant].reduce<TopicRole | 'owner' | null>(
+    (a, b) => (b !== null && (a === null || order.indexOf(b) > order.indexOf(a)) ? b : a),
+    null,
+  );
+  return org === 'viewer' && best !== null ? 'viewer' : best;
+}
+
 async function loadTopic(
   idOrSlug: string,
   userId: string | null,
@@ -1485,6 +1663,7 @@ async function loadTopic(
       topic: schema.topics,
       memberRole: schema.topicMembers.role,
       orgKind: schema.organizations.kind,
+      orgState: schema.organizations.state,
       orgRole: schema.memberships.role,
     })
     .from(schema.topics)
@@ -1525,8 +1704,8 @@ async function loadTopic(
     .limit(1);
   if (!open.length) return null;
   // The organization term, for the topic's own organization (see `orgStanding`).
-  const org = orgStanding(row.orgKind ?? null, row.orgRole ?? null);
-  const role: TopicRole | 'owner' | null =
+  const org = orgStanding(row.orgKind ?? null, row.orgRole ?? null, row.orgState ?? null);
+  const own: TopicRole | 'owner' | null =
     userId && row.topic.ownerId === userId
       ? orgHonours(org, 'owner')
         ? 'owner'
@@ -1534,6 +1713,7 @@ async function loadTopic(
       : orgHonours(org, 'direct')
         ? (row.memberRole ?? null)
         : null;
+  const role = topicRoleIn(org, own);
   // Null when the caller may not read it, for the reason `computeRadarAccess` gives.
   return role === null ? null : decideTopic(row.topic, role, ceiling);
 }
@@ -1616,8 +1796,8 @@ export interface RepoAgentAccess {
   agent: RepoAgentRow;
   /** The caller owns it. */
   owner: boolean;
-  /** How it reached a non-owner: a share to them, or to a topic they are in. */
-  via: 'owner' | 'user' | 'topic';
+  /** How it reached a non-owner: a share to them, to a topic they are in, or their workspace. */
+  via: 'owner' | 'user' | 'topic' | 'workspace';
   /** Both axes already clamped by the connection. */
   prompt: PromptLevel;
   memory: MemoryLevel;
@@ -1665,6 +1845,7 @@ export function reachableAgentQuery(userId: string, db: AccessDb = getDb()) {
             eq(schema.repoAgents.ownerId, userId),
             orgAllows(schema.repoAgents.organizationId, userId, 'owner'),
           ),
+          inWorkspace(schema.repoAgents.organizationId, userId),
           // A share counts only as far as the agent's own organization honours it: a person
           // it was shared to, or a topic's members, and never a guest by way of a topic.
           sql`${schema.repoAgents.id} IN (SELECT ${schema.agentShares.agentId} FROM ${schema.agentShares}
@@ -1717,12 +1898,22 @@ export function decideAgentAccess(
       if (share.subjectType === 'user') via = 'user';
       else if (via !== 'user') via = 'topic';
     }
-    if (prompt === null) return null;
     if (reached.every((sh) => sh.subjectType === 'topic')) via = 'topic';
   }
-  // The clamp, and nothing else: a read-only connection can read at most, and
-  // only a manage connection may do the owner's acts.
-  if (!roleAtLeast(ceiling, 'editor')) {
+  // A workspace role reaches every agent in the workspace (ADR-0035): edit for an admin or a
+  // member, view for a viewer. An admin also manages it, but never owns it: what an owner
+  // alone may do, like binding a connection to it, stays with the person who started it.
+  const workspace = workspaceGrant(org);
+  if (workspace !== null) {
+    const level = workspace === 'viewer' ? 'view' : 'edit';
+    if (prompt === null || PROMPT_RANK[level] > PROMPT_RANK[prompt]) prompt = level;
+    if (MEMORY_RANK[level] > MEMORY_RANK[memory]) memory = level;
+    if (via !== 'owner') via = 'workspace';
+  }
+  if (prompt === null) return null;
+  // The clamp, and nothing else: a read-only connection, or a viewer of a workspace, can read
+  // at most, and only a manage connection may do the owner's acts.
+  if (!roleAtLeast(ceiling, 'editor') || org === 'viewer') {
     prompt = 'view';
     if (memory === 'edit') memory = 'view';
   }
@@ -1732,8 +1923,18 @@ export function decideAgentAccess(
     prompt,
     memory,
     ceiling,
-    canManage: via === 'owner' && ceiling === 'owner',
-    recipient: via === 'owner' ? null : recipient,
+    canManage:
+      roleAtLeast(ceiling, 'owner') &&
+      (via === 'owner' || workspace === 'owner') &&
+      org !== 'viewer',
+    // A workspace's agent is the workspace's: its members run it as it stands, so there is no
+    // share to accept first.
+    recipient:
+      via === 'owner'
+        ? null
+        : via === 'workspace'
+          ? (recipient ?? { acceptedVersion: agent.promptVersion, followUpdates: true })
+          : recipient,
   };
 }
 

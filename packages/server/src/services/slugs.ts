@@ -39,7 +39,12 @@ export async function withUniqueSlug<T>(
     try {
       return await write(slug);
     } catch (err) {
-      if (!isUniqueViolation(err, constraint)) throw err;
+      // The per-owner index, or the per-workspace rule that stands in for one (migration 0107).
+      if (
+        !isUniqueViolation(err, constraint) &&
+        !isUniqueViolation(err, constraint.replace('_owner_', '_workspace_'))
+      )
+        throw err;
     }
   }
   throw conflict('Could not allocate a unique address. Try again.');

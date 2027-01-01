@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 /** Personal dashboard tabs with radar and live-query widgets. */
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, or, sql } from 'drizzle-orm';
 import {
   idSchema,
   dashboardWidgetConfigSchema,
@@ -14,8 +14,8 @@ import {
   type WidgetLayout,
 } from '@onmyradar/contract';
 import { getDb, schema } from '../db/client.js';
-import { badRequest, conflict, notFound, type Actor } from '../http.js';
-import { orgAllows, readableRadarIdsFor, requireScope } from './access.js';
+import { badRequest, conflict, forbidden, notFound, type Actor } from '../http.js';
+import { inWorkspace, orgAllows, readableRadarIdsFor, requireScope } from './access.js';
 import { resolveSearchQuery } from './search.js';
 import { aggregateDashboardQuery } from './dashboard-aggregates.js';
 import type { z } from 'zod';
@@ -42,11 +42,20 @@ function toDto(row: DashboardRow, widgets: WidgetRow[]): DashboardDto {
   };
 }
 
-/** The caller's own dashboards, in an organization that still lets them own things (`access.ts`). */
-const ownedBy = (actor: Actor) =>
-  and(
-    eq(schema.dashboards.ownerId, actor.user.id),
-    orgAllows(schema.dashboards.organizationId, actor.user.id, 'owner'),
+/**
+ * The dashboards the caller reaches: their own, in an organization that still lets them own
+ * things, and every one in an account workspace they are in, read by any member and changed
+ * by an editor or admin while it is active (`access.ts`). In a workspace the workspace rule
+ * decides alone, so a viewer who started a dashboard cannot change it.
+ */
+const ownedBy = (actor: Actor, need: 'read' | 'write' = 'read') =>
+  or(
+    and(
+      eq(schema.dashboards.ownerId, actor.user.id),
+      orgAllows(schema.dashboards.organizationId, actor.user.id, 'owner'),
+      sql`NOT EXISTS (SELECT 1 FROM organizations o WHERE o.id = ${schema.dashboards.organizationId} AND o.state IS NOT NULL)`,
+    ),
+    inWorkspace(schema.dashboards.organizationId, actor.user.id, need),
   );
 
 export async function listDashboards(actor: Actor): Promise<DashboardDto[]> {
@@ -117,10 +126,18 @@ async function ownDashboard(
   const rows = await getDb()
     .select()
     .from(schema.dashboards)
-    .where(and(eq(schema.dashboards.id, dashboardId), ownedBy(actor)))
+    .where(and(eq(schema.dashboards.id, dashboardId), ownedBy(actor, 'read')))
     .limit(1);
   const row = rows[0];
   if (!row) throw notFound('Dashboard not found');
+  // Somebody who reads it in a workspace, but may not change it: told so, not "not found".
+  if (need === 'write') {
+    const [writable] = await getDb()
+      .select({ id: schema.dashboards.id })
+      .from(schema.dashboards)
+      .where(and(eq(schema.dashboards.id, row.id), ownedBy(actor, 'write')));
+    if (!writable) throw forbidden('You have read-only access to this dashboard');
+  }
   return row;
 }
 
@@ -142,7 +159,7 @@ export async function updateDashboard(
     const [locked] = await tx
       .select()
       .from(schema.dashboards)
-      .where(and(eq(schema.dashboards.id, dashboard.id), ownedBy(actor)))
+      .where(and(eq(schema.dashboards.id, dashboard.id), ownedBy(actor, 'write')))
       .for('update');
     if (!locked) throw notFound('Dashboard not found');
     if (input.expectedRevision !== undefined && input.expectedRevision !== locked.revision)

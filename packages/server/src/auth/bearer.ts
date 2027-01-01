@@ -297,6 +297,7 @@ async function resolveApiToken(match: SQL): Promise<BearerActor | null> {
         retiredAt: schema.agents.archivedAt,
       },
       orgKind: schema.organizations.kind,
+      orgState: schema.organizations.state,
       orgRole: schema.memberships.role,
     })
     .from(schema.apiTokens)
@@ -352,7 +353,10 @@ async function resolveApiToken(match: SQL): Promise<BearerActor | null> {
     personaOf(
       row.user,
       row.agent
-        ? { ...row.agent, org: orgStanding(row.orgKind ?? null, row.orgRole ?? null) }
+        ? {
+            ...row.agent,
+            org: orgStanding(row.orgKind ?? null, row.orgRole ?? null, row.orgState ?? null),
+          }
         : null,
       {
         granted: row.token.voiceGrants,
@@ -380,6 +384,7 @@ async function resolveOAuthAccessToken(match: SQL): Promise<BearerActor | null> 
         retiredAt: schema.agents.archivedAt,
       },
       orgKind: schema.organizations.kind,
+      orgState: schema.organizations.state,
       orgRole: schema.memberships.role,
     })
     .from(schema.oauthTokens)
@@ -450,7 +455,10 @@ async function resolveOAuthAccessToken(match: SQL): Promise<BearerActor | null> 
     personaOf(
       row.user,
       row.agent
-        ? { ...row.agent, org: orgStanding(row.orgKind ?? null, row.orgRole ?? null) }
+        ? {
+            ...row.agent,
+            org: orgStanding(row.orgKind ?? null, row.orgRole ?? null, row.orgState ?? null),
+          }
         : null,
       {
         granted,

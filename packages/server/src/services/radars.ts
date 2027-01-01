@@ -341,6 +341,7 @@ export async function listRadars(
       topicMemberRole: schema.topicMembers.role,
       owner: { id: schema.users.id, name: schema.users.name, email: schema.users.email },
       orgKind: schema.organizations.kind,
+      orgState: schema.organizations.state,
       orgRole: schema.memberships.role,
     })
     .from(schema.radars)
@@ -404,9 +405,9 @@ export async function listRadars(
   const ceiling = ceilingOf(actor);
 
   return rows.map((row) => {
-    const org = orgStanding(row.orgKind ?? null, row.orgRole ?? null);
+    const org = orgStanding(row.orgKind ?? null, row.orgRole ?? null, row.orgState ?? null);
     // The grants as the lookup narrows them: the same function, so the same answer.
-    const { ownerRole, directRole, topicRole } = narrowByOrg(org, {
+    const { ownerRole, directRole, topicRole, workspaceRole } = narrowByOrg(org, {
       ownerRole: row.radar.ownerId === actor.user.id ? 'owner' : null,
       directRole: row.memberRole ?? null,
       topicRole:
@@ -415,11 +416,15 @@ export async function listRadars(
           : null,
     });
 
-    const decided = strongestRole(strongestRole(ownerRole, directRole), topicRole);
+    const decided = strongestRole(
+      strongestRole(strongestRole(ownerRole, directRole), workspaceRole),
+      topicRole,
+    );
     const via: AccessSource | null =
       ownerRole !== null && decided === ownerRole
         ? 'owner'
-        : directRole !== null && decided === directRole
+        : (directRole !== null && decided === directRole) ||
+            (workspaceRole !== null && decided === workspaceRole)
           ? 'member'
           : topicRole !== null
             ? 'topic'
