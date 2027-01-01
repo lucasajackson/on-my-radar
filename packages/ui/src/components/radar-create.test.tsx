@@ -47,7 +47,7 @@ it('creates an array inline without losing the radar name, description, layout o
     name: 'Research',
     archived: false,
     cascade: false,
-    access: { canManage: true },
+    access: { canManage: true, canFile: true },
   } as TopicDto;
   let topics: TopicDto[] = [];
   vi.spyOn(api.topics, 'list').mockImplementation(async () => ({ topics }));
