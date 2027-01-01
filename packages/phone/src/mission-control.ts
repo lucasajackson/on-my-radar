@@ -125,7 +125,7 @@ export async function runMissionControl(
     try {
       await human.goto(seeded.baseUrl, { waitUntil: 'networkidle2' });
       await human.waitForSelector(
-        `${inboxBox} .widget-count[aria-label="1 matching blips. Open results"]`,
+        `${inboxBox} .widget-count[aria-label="1 matching blip. Open results"]`,
       );
       await human.waitForFunction(
         (selector) => document.querySelector(selector)?.textContent.includes('0 matching blips'),

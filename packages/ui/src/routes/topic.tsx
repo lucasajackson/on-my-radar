@@ -187,8 +187,8 @@ export function TopicRoute() {
             <button
               className="btn btn-ghost"
               onClick={() => setEditing(true)}
-              aria-label="Array settings"
-              title="Array settings"
+              aria-label="Edit array"
+              title="Edit array"
             >
               <Pencil className="h-4 w-4" />
               <span className="hidden sm:inline">Edit</span>

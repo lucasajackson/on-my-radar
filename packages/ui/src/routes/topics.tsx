@@ -130,7 +130,7 @@ export function TopicsRoute() {
                   <button
                     className="btn btn-ghost shrink-0 p-2"
                     aria-label={`Rename ${topic.name}`}
-                    title="Array settings"
+                    title="Edit array"
                     onClick={() => setEditing(topic)}
                   >
                     <Pencil className="h-4 w-4" />

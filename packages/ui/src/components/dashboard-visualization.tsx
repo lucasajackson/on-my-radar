@@ -24,10 +24,11 @@ export function WidgetVisualization({
   query?: string;
 }) {
   if (display === 'count') {
+    const count = data.total.toLocaleString();
+    const noun = `matching ${data.total === 1 ? 'blip' : 'blips'}`;
     const number = (
       <>
-        <strong>{data.total.toLocaleString()}</strong>
-        <span>matching {data.total === 1 ? 'blip' : 'blips'}</span>
+        <strong>{count}</strong> <span>{noun}</span>
       </>
     );
     return query !== undefined ? (
@@ -35,7 +36,7 @@ export function WidgetVisualization({
         to="/search"
         search={{ q: query }}
         className="widget-count"
-        aria-label={`${data.total} matching blips. Open results`}
+        aria-label={`${count} ${noun}. Open results`}
       >
         {number}
       </Link>
