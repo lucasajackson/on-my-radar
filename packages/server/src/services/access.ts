@@ -246,6 +246,19 @@ export function orgAllows(
 }
 
 /**
+ * `omr_account_open` for the owner of a container, except that content in an account workspace
+ * stays open whatever its starter's account is: it belongs to the workspace (migration 0108).
+ */
+function ownerOpen(owner: SQL | Column, org: SQL | Column | string | null): SQL {
+  return sql`omr_container_open(${owner}, ${org}::uuid)`;
+}
+
+/** SQL: this organization is an account workspace. */
+export function omrWorkspaceOrg(org: SQL | Column): SQL {
+  return sql`omr_workspace_org(${org})`;
+}
+
+/**
  * SQL for a person's place in an account workspace: true when `userId` holds an active
  * membership in the workspace `orgId` that lets them `need` something of what is in it. A
  * read is any member, a write any member but a viewer, and a manage an admin or owner; the
@@ -667,7 +680,7 @@ async function loadAccessRow(
     )
     .where(
       and(
-        sql`omr_account_open(${schema.radars.ownerId})`,
+        ownerOpen(schema.radars.ownerId, schema.radars.organizationId),
         sql`omr_account_open(${me}::uuid)`,
         isUuid
           ? or(eq(schema.radars.id, idOrPublicSlug), eq(schema.radars.publicSlug, idOrPublicSlug))
@@ -1234,6 +1247,31 @@ export async function requireParticipation(
 }
 
 /**
+ * Taking something out of an account workspace, into another organization, is an admin's act
+ * (ADR-0035): an editor starts and changes things in it, but does not move them out. A move
+ * between two radars of one organization is not this. `from` is the access to the source.
+ */
+export function assertMayLeaveWorkspace(from: RadarAccess, toOrganizationId: string | null): void {
+  if (from.radar.organizationId === toOrganizationId || workspaceGrant(from.org ?? 'open') === null)
+    return;
+  if (from.org !== 'admin')
+    throw forbidden('Only an admin of the workspace can move this out of it');
+}
+
+/** Whether this organization is an account workspace. */
+export async function isWorkspaceOrg(
+  orgId: string | null,
+  db: AccessDb = getDb(),
+): Promise<boolean> {
+  if (orgId === null) return false;
+  const [org] = await db
+    .select({ state: schema.organizations.state })
+    .from(schema.organizations)
+    .where(eq(schema.organizations.id, orgId));
+  return (org?.state ?? null) !== null;
+}
+
+/**
  * Radar ids the user can read — used to scope cross-radar search, the tag
  * vocabulary, dashboards and every smart radar's resolution.
  *
@@ -1333,7 +1371,7 @@ export function readableRadarQuery(userId: string | SQL, db: AccessDb = getDb())
     .where(
       and(
         inArray(schema.radars.id, unfencedReadableRadarQuery(userId, db)),
-        sql`omr_account_open(${schema.radars.ownerId})`,
+        ownerOpen(schema.radars.ownerId, schema.radars.organizationId),
         sql`omr_account_open(${userId}::uuid)`,
       ),
     );
@@ -1416,7 +1454,7 @@ export function readableTopicQuery(userId: string | SQL, db: AccessDb = getDb())
     .where(
       and(
         inArray(schema.topics.id, unfencedReadableTopicQuery(userId, db)),
-        sql`omr_account_open(${schema.topics.ownerId})`,
+        ownerOpen(schema.topics.ownerId, schema.topics.organizationId),
         sql`omr_account_open(${userId}::uuid)`,
       ),
     );
@@ -1508,7 +1546,7 @@ export async function readersOfRadars(
   */
   const inSet = and(
     inArray(schema.radars.id, radarIds),
-    sql`omr_account_open(${schema.radars.ownerId})`,
+    ownerOpen(schema.radars.ownerId, schema.radars.organizationId),
   );
   const granted = db
     .select({ userId: schema.radars.ownerId })
@@ -1697,7 +1735,7 @@ async function loadTopic(
     .where(
       and(
         eq(schema.users.id, row.topic.ownerId),
-        sql`omr_account_open(${schema.users.id})`,
+        ownerOpen(schema.users.id, row.topic.organizationId),
         sql`omr_account_open(${me}::uuid)`,
       ),
     )
@@ -1838,7 +1876,7 @@ export function reachableAgentQuery(userId: string, db: AccessDb = getDb()) {
     .from(schema.repoAgents)
     .where(
       and(
-        sql`omr_account_open(${schema.repoAgents.ownerId})`,
+        ownerOpen(schema.repoAgents.ownerId, schema.repoAgents.organizationId),
         sql`omr_account_open(${userId}::uuid)`,
         or(
           and(
@@ -1900,14 +1938,17 @@ export function decideAgentAccess(
     }
     if (reached.every((sh) => sh.subjectType === 'topic')) via = 'topic';
   }
-  // A workspace role reaches every agent in the workspace (ADR-0035): edit for an admin or a
-  // member, view for a viewer. An admin also manages it, but never owns it: what an owner
+  // A workspace role reaches every agent in the workspace (ADR-0035): an admin edits, a member
+  // runs it, a viewer reads. An admin also manages it, but never owns it: what an owner
   // alone may do, like binding a connection to it, stays with the person who started it.
   const workspace = workspaceGrant(org);
   if (workspace !== null) {
-    const level = workspace === 'viewer' ? 'view' : 'edit';
-    if (prompt === null || PROMPT_RANK[level] > PROMPT_RANK[prompt]) prompt = level;
-    if (MEMORY_RANK[level] > MEMORY_RANK[memory]) memory = level;
+    // Every member runs it and shares its memory; only an admin (and its starter, above) edits
+    // the prompt, profiles and briefs.
+    const promptLevel = workspace === 'owner' ? 'edit' : 'view';
+    const memoryLevel = workspace === 'viewer' ? 'view' : 'edit';
+    if (prompt === null || PROMPT_RANK[promptLevel] > PROMPT_RANK[prompt]) prompt = promptLevel;
+    if (MEMORY_RANK[memoryLevel] > MEMORY_RANK[memory]) memory = memoryLevel;
     if (via !== 'owner') via = 'workspace';
   }
   if (prompt === null) return null;
@@ -1970,7 +2011,7 @@ export async function getRepoAgentAccess(
     .where(
       and(
         where,
-        sql`omr_account_open(${schema.repoAgents.ownerId})`,
+        ownerOpen(schema.repoAgents.ownerId, schema.repoAgents.organizationId),
         sql`omr_account_open(${userId}::uuid)`,
       ),
     )

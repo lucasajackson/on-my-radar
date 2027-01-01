@@ -28,7 +28,11 @@ export async function requestAttachmentUpload(
   const key = buildObjectKey(access.radar.id, parsed.filename);
   return getDb().transaction(async (tx) => {
     await lockOwner(tx, access.radar.ownerId);
-    await tx.execute(sql`SELECT omr_assert_account_open(${access.radar.ownerId}::uuid)`);
+    // A workspace radar's starter may have closed their account; the workspace's upload still works.
+    await tx.execute(
+      sql`SELECT omr_assert_account_open(${access.radar.ownerId}::uuid)
+           WHERE NOT omr_workspace_org(${access.radar.organizationId}::uuid)`,
+    );
     const current = await requireRadar(access.radar.id, actor, 'write', tx);
     if (current.radar.ownerId !== access.radar.ownerId) throw notFound('Radar not found');
     await tx.insert(schema.uploadTickets).values({

@@ -55,19 +55,27 @@ export async function setWorkspace(input: { externalRef: string; name: string })
 /**
  * Makes exactly these people the workspace's members. Anyone else who was in it is
  * deactivated, not removed, and anyone named comes back active in the role given.
+ *
+ * A person this install does not know yet is left out and returned in `unknown`: one person
+ * who is not linked must not stop the rest of an account's members, or its removals, from
+ * being applied.
  */
-export async function setWorkspaceMembers(externalRef: string, members: WorkspaceMember[]) {
+export async function setWorkspaceMembers(
+  externalRef: string,
+  members: WorkspaceMember[],
+): Promise<{ unknown: string[] }> {
   const org = await workspaceOf(externalRef);
-  const roles = new Map(members.map((m) => [m.userId, m.role]));
-  const ids = [...roles.keys()];
-  await getDb().transaction(async (tx) => {
-    const known = ids.length
+  const requested = new Map(members.map((m) => [m.userId, m.role]));
+  return getDb().transaction(async (tx) => {
+    const known = requested.size
       ? await tx
           .select({ id: schema.users.id })
           .from(schema.users)
-          .where(inArray(schema.users.id, ids))
+          .where(inArray(schema.users.id, [...requested.keys()]))
       : [];
-    if (known.length !== ids.length) throw badRequest('A member is not a person here');
+    const present = new Set(known.map((u) => u.id));
+    const roles = new Map([...requested].filter(([id]) => present.has(id)));
+    const ids = [...roles.keys()];
     for (const [userId, role] of roles) {
       await tx
         .insert(schema.memberships)
@@ -86,6 +94,7 @@ export async function setWorkspaceMembers(externalRef: string, members: Workspac
           ids.length ? notInArray(schema.memberships.userId, ids) : undefined,
         ),
       );
+    return { unknown: [...requested.keys()].filter((id) => !present.has(id)) };
   });
 }
 
@@ -100,7 +109,9 @@ export async function setWorkspaceState(externalRef: string, state: WorkspaceSta
 
 /**
  * Hands what `from` started in the workspace to `to`, an active admin of it. This is what
- * lets a person be deleted: the guard in front of the cascade (0107) refuses until then.
+ * lets a person be deleted: the guard in front of the cascade (0107) refuses until then. It
+ * works whatever the state of `from`'s account (0108). An address `to` already uses elsewhere
+ * is not given twice: the handed-over radar, array or agent takes the next free `-2`, `-3`.
  */
 export async function reassignWorkspaceContent(externalRef: string, from: string, to: string) {
   const org = await workspaceOf(externalRef);
@@ -117,11 +128,34 @@ export async function reassignWorkspaceContent(externalRef: string, from: string
         ),
       );
     if (!admin) throw badRequest('Content can only be handed to an admin of the workspace');
-    for (const table of ['radars', 'topics', 'agents', 'dashboards']) {
-      await tx.execute(
-        sql`UPDATE ${sql.identifier(table)} SET owner_id = ${to}::uuid
-            WHERE owner_id = ${from}::uuid AND organization_id = ${org.id}::uuid`,
+    for (const table of ['radars', 'topics', 'agents'] as const) {
+      const t = sql.identifier(table);
+      const mine = await tx.execute<{ id: string; slug: string }>(
+        sql`SELECT id, slug FROM ${t} WHERE owner_id = ${from}::uuid AND organization_id = ${org.id}::uuid`,
       );
+      const slugsOf = async (where: ReturnType<typeof sql>) =>
+        new Set(
+          (await tx.execute<{ slug: string }>(sql`SELECT slug FROM ${t} WHERE ${where}`)).rows.map(
+            (r) => r.slug,
+          ),
+        );
+      const theirs = await slugsOf(sql`owner_id = ${to}::uuid`);
+      const here = await slugsOf(sql`organization_id = ${org.id}::uuid`);
+      for (const row of mine.rows) {
+        let slug = row.slug;
+        // Only a clash with what `to` already owns forces a new address.
+        for (let n = 2; theirs.has(row.slug) && (theirs.has(slug) || here.has(slug)); n += 1)
+          slug = `${row.slug}-${n}`;
+        theirs.add(slug);
+        here.add(slug);
+        await tx.execute(
+          sql`UPDATE ${t} SET owner_id = ${to}::uuid, slug = ${slug} WHERE id = ${row.id}::uuid`,
+        );
+      }
     }
+    await tx.execute(
+      sql`UPDATE dashboards SET owner_id = ${to}::uuid
+          WHERE owner_id = ${from}::uuid AND organization_id = ${org.id}::uuid`,
+    );
   });
 }

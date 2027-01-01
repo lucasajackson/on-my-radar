@@ -25,14 +25,20 @@ import { runMigrations } from '../db/migrate.js';
 import { loadEnv, setEnvForTesting } from '../env.js';
 import { must } from '../errors.js';
 import type { Actor } from '../http.js';
-import { readableRadarIds, readersOfRadars, requireRadar, type WorkspaceState } from './access.js';
+import {
+  getRepoAgentAccess,
+  readableRadarIds,
+  readersOfRadars,
+  requireRadar,
+  type WorkspaceState,
+} from './access.js';
 import { remember } from './agent-memory.js';
 import { createBlip } from './blips.js';
 import { createComment } from './comments.js';
 import { createDashboard } from './dashboards.js';
 import { createRadar, shareRadar, setVisibility } from './radars.js';
 import { pollFeed } from './rss.js';
-import { createRepoAgent, updateBrief } from './repo-agents.js';
+import { acceptTransfer, createRepoAgent, offerTransfer, updateBrief } from './repo-agents.js';
 import { createToken } from './tokens.js';
 import { createTopic, setRadarTopic } from './topics.js';
 import { createWebhook } from './webhooks.js';
@@ -61,7 +67,7 @@ const ROLE: Partial<Record<Who, WorkspaceRole>> = {
   viewer: 'viewer',
   demoted: 'viewer',
 };
-type Need = 'read' | 'write' | 'manage';
+type Need = 'read' | 'write' | 'manage' | 'admin';
 type Answer = 'ok' | 403 | 404;
 
 describe.skipIf(!process.env['DATABASE_URL'])('account workspaces (real postgres)', () => {
@@ -87,6 +93,7 @@ describe.skipIf(!process.env['DATABASE_URL'])('account workspaces (real postgres
   let publicSlug = '';
   let publicRadar = '';
   let feedId = '';
+  let second = '';
 
   const db = () => getDb();
   const asMembers = (roles: Partial<Record<Who, WorkspaceRole>>) =>
@@ -139,6 +146,8 @@ describe.skipIf(!process.env['DATABASE_URL'])('account workspaces (real postgres
     const level = state === 'read_only' ? 'viewer' : (ROLE[who] ?? 'viewer');
     if (need === 'write') return level === 'viewer' ? 403 : 'ok';
     if (level === 'viewer') return 403;
+    // Taking something out is the admin's alone.
+    if (need === 'admin') return level === 'admin' ? 'ok' : 403;
     // Managing is the admin's, and the editor's who started it.
     return level === 'admin' || who === 'starter' ? 'ok' : 403;
   }
@@ -212,12 +221,14 @@ describe.skipIf(!process.env['DATABASE_URL'])('account workspaces (real postgres
       body: 'remember this',
     });
     await updateBrief(s, agent, 'house-style', { description: 'style', body: 'plain words' });
+    second = (await createRadar(s, { name: 'Second radar' })).id;
     publicRadar = (await createRadar(s, { name: 'Public page' })).id;
     publicSlug = must((await setVisibility(s, publicRadar, 'public')).publicSlug);
     // A share from before the radar moved in: the stranger must gain nothing from it.
     await shareRadar(s, radar, actor.outsider.user.email, 'editor');
     for (const [table, id] of [
       ['radars', radar],
+      ['radars', second],
       ['radars', publicRadar],
       ['topics', topic],
       ['dashboards', dashboard],
@@ -378,7 +389,7 @@ describe.skipIf(!process.env['DATABASE_URL'])('account workspaces (real postgres
     },
     {
       name: 'an agent brief',
-      need: 'write',
+      need: 'manage',
       restCall: (w) =>
         rest(
           w,
@@ -398,6 +409,12 @@ describe.skipIf(!process.env['DATABASE_URL'])('account workspaces (real postgres
           body: `by ${w}`,
         });
       },
+    },
+    {
+      name: 'the agent itself',
+      need: 'manage',
+      restCall: (w) => rest(w, 'PATCH', `/repo-agents/${agent}`, { description: `by ${w}` }),
+      mcpCall: (w) => tool(w, 'update_agent', { agent, description: `by ${w}` }),
     },
     {
       name: 'publishing',
@@ -485,6 +502,68 @@ describe.skipIf(!process.env['DATABASE_URL'])('account workspaces (real postgres
           await restAnswer(await rest(who, 'DELETE', `/repo-agents/${a1.id}`, undefined, true)),
           'REST agent',
         ).toBe(want);
+      });
+    }
+
+    for (const who of WHO) {
+      it(`${who}: the agent's prompt is edited by an admin or its starter, and every member runs it`, async () => {
+        const got = await getRepoAgentAccess(agent, actor[who]);
+        if (who === 'outsider' || who === 'leaver') {
+          expect(got).toBeNull();
+          return;
+        }
+        const level = state === 'read_only' ? 'viewer' : ROLE[who];
+        const editsPrompt = level === 'admin' || (who === 'starter' && level === 'editor');
+        expect(got?.prompt, 'prompt').toBe(editsPrompt ? 'edit' : 'view');
+        expect(got?.memory, 'memory').toBe(level === 'viewer' ? 'view' : 'edit');
+        expect(got?.canManage, 'manage').toBe(editsPrompt);
+      });
+
+      it(`${who}: a dashboard is deleted by an admin or its starter`, async () => {
+        const make = async () => {
+          const d = await createDashboard(actor.starter, `Doomed ${randomUUID().slice(0, 6)}`);
+          await file('dashboards', d.id);
+          return d.id;
+        };
+        const want = expected(who, 'manage');
+        expect(
+          await restAnswer(await rest(who, 'DELETE', `/dashboards/${await make()}`)),
+          'REST',
+        ).toBe(want);
+        expect(await tool(who, 'delete_dashboard', { dashboardId: await make() }), 'MCP').toBe(
+          want,
+        );
+      });
+
+      it(`${who}: taking a blip out of the workspace is an admin's act, moving it within is not`, async () => {
+        const mine = (await createRadar(actor[who], { name: `Mine ${who} ${state}` })).id;
+        // Made while the workspace is active: a read-only one takes no new blip, not even the fixture's.
+        const fresh = async () => {
+          await setWorkspaceState(REF, 'active');
+          const id = (await createBlip(actor.starter, radar, { body: 'movable' })).id;
+          await setWorkspaceState(REF, state);
+          return id;
+        };
+        const out = expected(who, 'admin');
+        expect(
+          await restAnswer(await rest(who, 'PATCH', `/blips/${await fresh()}`, { radarId: mine })),
+          'REST out',
+        ).toBe(out);
+        expect(
+          await tool(who, 'update_blip', { blipId: await fresh(), radarId: mine }),
+          'MCP out',
+        ).toBe(out);
+        const within = expected(who, 'write');
+        expect(
+          await restAnswer(
+            await rest(who, 'PATCH', `/blips/${await fresh()}`, { radarId: second }),
+          ),
+          'REST within',
+        ).toBe(within);
+        expect(
+          await tool(who, 'update_blip', { blipId: await fresh(), radarId: second }),
+          'MCP within',
+        ).toBe(within);
       });
     }
 
@@ -703,6 +782,183 @@ describe.skipIf(!process.env['DATABASE_URL'])('account workspaces (real postgres
         SELECT column_name, is_nullable FROM information_schema.columns
          WHERE table_name = 'organizations' AND column_name IN ('external_ref', 'state')`);
       expect(columns.rows.map((r) => r['is_nullable'])).toEqual(['YES', 'YES']);
+    });
+  });
+  describe('what belongs to the workspace', () => {
+    const roster = () =>
+      (Object.entries(ROLE) as Array<[Who, WorkspaceRole]>).map(([w, role]) => ({
+        userId: actor[w].user.id,
+        role,
+      }));
+    const newPerson = async (label: string) => {
+      const [user] = await db()
+        .insert(schema.users)
+        .values({ email: `${label}@workspaces.test`, state: 'active', name: label })
+        .returning();
+      return { user: must(user), kind: 'user' } as Actor;
+    };
+
+    it('an agent in a workspace cannot be handed to anybody, and an older offer fails at accept', async () => {
+      const wsAgent = (
+        await db().select().from(schema.agents).where(eq(schema.agents.id, agent))
+      )[0];
+      expect(wsAgent?.organizationId).toBe(workspaceId);
+      for (const who of ['starter', 'admin'] as const) {
+        const res = await rest(
+          who,
+          'POST',
+          `/repo-agents/${agent}/transfer`,
+          { email: actor.outsider.user.email },
+          true,
+        );
+        expect(res.status, who).toBe(400);
+      }
+      // An offer made while the agent was personal, then filed into the workspace.
+      const old = await createRepoAgent(actor.starter, {
+        name: 'Older',
+        slug: 'older',
+        prompt: 'p',
+      });
+      await offerTransfer(actor.starter, old.id, actor.outsider.user.email);
+      await file('agents', old.id);
+      await expect(acceptTransfer(actor.outsider, old.id)).rejects.toMatchObject({ status: 400 });
+      const [after] = await db().select().from(schema.agents).where(eq(schema.agents.id, old.id));
+      expect(after?.ownerId).toBe(actor.starter.user.id);
+    });
+
+    it('content stays whatever its starter does, and is handed on when their account is closed', async () => {
+      const closer = await newPerson('closer');
+      await setWorkspaceMembers(REF, [...roster(), { userId: closer.user.id, role: 'editor' }]);
+      const r = (await createRadar(closer, { name: 'Closer radar' })).id;
+      const b = (await createBlip(closer, r, { body: 'closer blip' })).id;
+      const t = (await createTopic(closer, { name: 'Closer array' })).id;
+      const a = (
+        await createRepoAgent(closer, { name: 'Closer agent', slug: 'closer-agent', prompt: 'p' })
+      ).id;
+      const d = (await createDashboard(closer, 'Closer board')).id;
+      const priv = (await createRadar(closer, { name: 'Closer private' })).id;
+      await shareRadar(closer, priv, actor.admin.user.email, 'viewer');
+      for (const [table, id] of [
+        ['radars', r],
+        ['topics', t],
+        ['agents', a],
+        ['dashboards', d],
+      ] as const)
+        await file(table, id);
+      await db()
+        .execute(sql`INSERT INTO account_closure_requests (id, user_id, confirmed_session_id, billing_snapshot)
+        VALUES (gen_random_uuid(), ${closer.user.id}::uuid, gen_random_uuid(), '{}'::jsonb)`);
+
+      for (const who of ['admin', 'other', 'viewer'] as const) {
+        expect(await restAnswer(await rest(who, 'GET', `/radars/${r}`)), `REST radar ${who}`).toBe(
+          'ok',
+        );
+        expect(await tool(who, 'get_blip', { blipId: b }), `MCP blip ${who}`).toBe('ok');
+        expect(await restAnswer(await rest(who, 'GET', `/arrays/${t}`)), `REST array ${who}`).toBe(
+          'ok',
+        );
+        expect(
+          await restAnswer(await rest(who, 'GET', `/repo-agents/${a}`)),
+          `REST agent ${who}`,
+        ).toBe('ok');
+        const boards = (await (await rest(who, 'GET', '/dashboards')).json()) as {
+          dashboards: Array<{ id: string }>;
+        };
+        expect(
+          boards.dashboards.some((x) => x.id === d),
+          `dashboard ${who}`,
+        ).toBe(true);
+      }
+      // Writing to it, and uploading into it, still work for the people who are here.
+      expect(
+        await restAnswer(await rest('other', 'POST', `/radars/${r}/blips`, { body: 'still here' })),
+      ).toBe('ok');
+      expect(await tool('other', 'create_blip', { radarId: r, body: 'still here' })).toBe('ok');
+      expect(
+        await restAnswer(
+          await rest('other', 'POST', `/radars/${r}/uploads`, {
+            filename: 'c.txt',
+            contentType: 'text/plain',
+            size: 1,
+          }),
+        ),
+      ).toBe('ok');
+      // Changing the rows themselves is not fenced by the closed starter either.
+      expect(
+        await restAnswer(await rest('admin', 'PATCH', `/radars/${r}`, { name: 'Renamed' })),
+        'radar',
+      ).toBe('ok');
+      expect(
+        await restAnswer(await rest('admin', 'PATCH', `/arrays/${t}`, { name: 'Renamed' })),
+        'array',
+      ).toBe('ok');
+      expect(
+        await restAnswer(await rest('other', 'PATCH', `/dashboards/${d}`, { name: 'Renamed' })),
+        'dashboard',
+      ).toBe('ok');
+      expect(
+        await restAnswer(
+          await rest('admin', 'PATCH', `/repo-agents/${a}`, { description: 'Renamed' }),
+        ),
+        'agent',
+      ).toBe('ok');
+      expect(await readableRadarIds(actor.admin.user.id)).toContain(r);
+      expect((await readersOfRadars([r])).map((x) => x.id)).not.toContain(closer.user.id);
+      // Personal content of a closed account is still closed to the people it was shared with.
+      expect(await restAnswer(await rest('admin', 'GET', `/radars/${priv}`))).toBe(404);
+
+      // Handing it on works although the starter is closed, and what was theirs is an admin's now.
+      await reassignWorkspaceContent(REF, closer.user.id, actor.admin.user.id);
+      const [moved] = await db().select().from(schema.radars).where(eq(schema.radars.id, r));
+      expect(moved?.ownerId).toBe(actor.admin.user.id);
+      const [movedAgent] = await db().select().from(schema.agents).where(eq(schema.agents.id, a));
+      expect(movedAgent?.ownerId).toBe(actor.admin.user.id);
+    });
+
+    it('handing content on takes the next free address where the admin already has one', async () => {
+      const gone = await newPerson('gone-slugs');
+      await setWorkspaceMembers(REF, [...roster(), { userId: gone.user.id, role: 'editor' }]);
+      const made = async (who: Actor) => ({
+        radar: (await createRadar(who, { name: 'Taken name' })).id,
+        topic: (await createTopic(who, { name: 'Taken name' })).id,
+        agent: (await createRepoAgent(who, { name: 'Taken', slug: 'taken-name', prompt: 'p' })).id,
+      });
+      const mineAlready = await made(actor.admin);
+      const theirs = await made(gone);
+      await file('radars', theirs.radar);
+      await file('topics', theirs.topic);
+      await file('agents', theirs.agent);
+      await reassignWorkspaceContent(REF, gone.user.id, actor.admin.user.id);
+      const slug = async (table: 'radars' | 'topics' | 'agents', id: string) =>
+        must(
+          (
+            await db().execute<{ slug: string; owner_id: string }>(
+              sql`SELECT slug, owner_id FROM ${sql.identifier(table)} WHERE id = ${id}::uuid`,
+            )
+          ).rows[0],
+        );
+      for (const kind of ['radar', 'topic', 'agent'] as const) {
+        const table = `${kind}s` as const;
+        const handed = await slug(table, theirs[kind]);
+        expect(handed.owner_id, kind).toBe(actor.admin.user.id);
+        expect(handed.slug, kind).toBe('taken-name-2');
+        expect((await slug(table, mineAlready[kind])).slug, kind).toBe('taken-name');
+      }
+    });
+
+    it('one person nobody knows yet does not stop the rest of a sync, or its removals', async () => {
+      const stranger = randomUUID();
+      const result = await setWorkspaceMembers(REF, [
+        ...roster().filter((m) => m.userId !== actor.viewer.user.id),
+        { userId: stranger, role: 'editor' },
+      ]);
+      expect(result.unknown).toEqual([stranger]);
+      await expect(requireRadar(radar, actor.viewer, 'read')).rejects.toMatchObject({
+        status: 404,
+      });
+      await expect(requireRadar(radar, actor.other, 'write')).resolves.toBeTruthy();
+      await asMembers(ROLE);
+      await expect(requireRadar(radar, actor.viewer, 'read')).resolves.toBeTruthy();
     });
   });
 });

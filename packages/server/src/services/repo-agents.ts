@@ -102,6 +102,7 @@ import {
   requireRepoAgent,
   requireScope,
   requireTopic,
+  isWorkspaceOrg,
   topicsWithheld,
   type RepoAgentAccess,
   type RepoAgentRow,
@@ -2642,6 +2643,9 @@ export async function leaveShare(actor: Actor, idOrSlug: string): Promise<void> 
 
 /* ------------------------------- ownership ------------------------------- */
 
+const WORKSPACE_AGENT_STAYS =
+  'An agent in a workspace stays in it, so it cannot be handed to somebody.';
+
 export async function offerTransfer(
   actor: Actor,
   idOrSlug: string,
@@ -2652,6 +2656,8 @@ export async function offerTransfer(
     'Handing an agent to someone else is the owner’s decision, made in On My Radar.',
   );
   const { agent } = await requireRepoAgent(idOrSlug, actor, 'manage');
+  // An agent in a workspace stays in it: a real move is decided elsewhere (ADR-0035).
+  if (await isWorkspaceOrg(agent.organizationId)) throw badRequest(WORKSPACE_AGENT_STAYS);
   const user = await findUserByEmail(email);
   if (!user || user.state !== 'active')
     throw notFound('There is no active On My Radar account with that address.');
@@ -2720,6 +2726,8 @@ export async function acceptTransfer(actor: Actor, agentId: string): Promise<Rep
       // Creation and incoming transfers take the recipient lock before any agent row lock.
       await lockOwner(tx, actor.user.id);
       const agent = await lockAgent(tx, agentId);
+      // Checked again here: an offer can be older than the workspace.
+      if (await isWorkspaceOrg(agent.organizationId, tx)) throw badRequest(WORKSPACE_AGENT_STAYS);
       const [transfer] = await tx
         .select()
         .from(schema.agentTransfers)
