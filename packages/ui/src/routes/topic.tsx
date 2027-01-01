@@ -57,7 +57,7 @@ import { useDocumentTitle } from '../lib/title';
 
 export function TopicRoute() {
   const { topicId } = useParams({ from: '/_app/array/$topicId' });
-  const { user } = useSession();
+  const { user, workspace } = useSession();
   const active = Boolean(user && user.state === 'active');
   const client = useQueryClient();
   const navigate = useNavigate();
@@ -205,7 +205,7 @@ export function TopicRoute() {
         title="Radars"
         bare={radars.length > 0}
         action={
-          topic.access.canManage ? (
+          topic.access.canFile ? (
             <span className="flex flex-wrap justify-end gap-2">
               <button className="btn" onClick={() => setAdding(true)}>
                 Add existing
@@ -219,7 +219,7 @@ export function TopicRoute() {
       >
         {radars.length === 0 ? (
           <p className="note">
-            {topic.access.canManage
+            {topic.access.canFile
               ? 'Create a radar for this array, or add one you already have.'
               : // Never "there are 3 radars you cannot see" — that would leak
                 // their existence, and a radar's name is content.
@@ -315,10 +315,12 @@ export function TopicRoute() {
       ) : (
         <Section title="Your access">
           <p className="text-[14px] text-[color:var(--omr-text-muted)]">
-            {topic.cascade
-              ? `You reach every radar in ${topic.name} because it is shared throughout.`
-              : `Being in ${topic.name} groups the radars you have been given. It does not give ` +
-                `you access to the others.`}
+            {workspace
+              ? `Everyone in ${workspace.name} can open every radar in ${topic.name}.`
+              : topic.cascade
+                ? `You reach every radar in ${topic.name} because it is shared throughout.`
+                : `Being in ${topic.name} groups the radars you have been given. It does not give ` +
+                  `you access to the others.`}
           </p>
         </Section>
       )}
