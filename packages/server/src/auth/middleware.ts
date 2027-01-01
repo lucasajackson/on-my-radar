@@ -35,7 +35,7 @@
 import type { Context, MiddlewareHandler } from 'hono';
 import { API_V1 } from '@onmyradar/contract';
 import { INTEGRATION_TOKEN_PREFIX, SESSION_TOKEN_PREFIX } from './crypto.js';
-import type { AppEnv } from '../http.js';
+import { ApiError, type AppEnv } from '../http.js';
 import { env } from '../env.js';
 import {
   clearSessionCookie,
@@ -130,6 +130,18 @@ async function liveSession(c: Context<AppEnv>, token: string) {
   return null;
 }
 
+/**
+ * A web write names the workspace its page was showing (`X-Workspace`: the id, or `personal`).
+ * If the session has moved on since, in another tab, the write is refused rather than filed in
+ * the wrong place. Absent, as for a script, it is not checked.
+ */
+function assertSameWorkspace(c: Context<AppEnv>, current: string | null): void {
+  const sent = c.req.header('x-workspace');
+  if (!sent || ['GET', 'HEAD', 'OPTIONS'].includes(c.req.method)) return;
+  if (sent !== (current ?? 'personal') && c.req.path !== '/api/workspaces/current')
+    throw new ApiError(409, 'workspace_changed', 'You switched workspace in another tab. Reload.');
+}
+
 export const attachActor = (): MiddlewareHandler<AppEnv> => async (c, next) => {
   const cookie = cookieOriginAllowed(c) ? readSessionCookie(c) : undefined;
   if (cookie) {
@@ -142,8 +154,10 @@ export const attachActor = (): MiddlewareHandler<AppEnv> => async (c, next) => {
         kind: 'user',
         sessionId: session.sessionId,
         viaCookie: true,
+        workspace: session.workspaceId,
       });
       c.set('authVia', 'cookie');
+      assertSameWorkspace(c, session.workspaceId);
       return next();
     }
   }

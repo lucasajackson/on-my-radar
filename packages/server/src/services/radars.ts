@@ -56,23 +56,28 @@ import { withUniqueSlug } from './slugs.js';
 import { enqueue, drainOne } from './outbox.js';
 import {
   assertHumanDecision,
+  assertNotInWorkspace,
   clampRole,
   directRoleFor,
   fenceCaps,
   getRadarAccess,
+  inCurrentWorkspace,
   narrowByOrg,
+  organizationForNew,
   orgStanding,
   topicVisibleTo,
   radarReaders,
   neverPublic,
   requireRadar,
   requireScope,
-  requireTopic,
+  requireTopicToFileInto,
   unfencedReadableRadarQuery,
   weakestRole,
+  workspaceOf,
   type RadarAccess,
   type RadarRow,
   type TopicRow,
+  type WorkspaceRef,
 } from './access.js';
 import { archivedExpr, countScope, liveExpr, resolveRadarScope } from './blips.js';
 import { isPublicOnly, narrowRadar } from './redaction.js';
@@ -250,6 +255,7 @@ function toRadarDto(
     | 'via'
     | 'directRole'
     | 'topicRole'
+    | 'workspace'
   >,
   stats: RadarStats,
   owner: OwnerSummary,
@@ -297,6 +303,7 @@ function toRadarDto(
     lastBlipAt: stats.lastBlipAt ? stats.lastBlipAt.toISOString() : null,
     createdAt: radar.createdAt.toISOString(),
     updatedAt: radar.updatedAt.toISOString(),
+    ...(access.workspace ? { workspace: access.workspace } : {}),
     access: {
       role: access.role,
       canRead: access.canRead,
@@ -342,6 +349,7 @@ export async function listRadars(
       owner: { id: schema.users.id, name: schema.users.name, email: schema.users.email },
       orgKind: schema.organizations.kind,
       orgState: schema.organizations.state,
+      orgName: schema.organizations.name,
       orgRole: schema.memberships.role,
     })
     .from(schema.radars)
@@ -394,6 +402,8 @@ export async function listRadars(
             ? inArray(schema.radars.id, [...fence.keys()])
             : sql`false`
           : undefined,
+        // The browser's current workspace (ADR-0035): its radars, or Personal's.
+        inCurrentWorkspace(actor, schema.radars.organizationId),
         options.includeArchived ? undefined : eq(schema.radars.archived, false),
         options.template ? eq(schema.radars.template, options.template) : undefined,
       ),
@@ -449,6 +459,7 @@ export async function listRadars(
         canRead: true,
         canWrite: role !== null && roleAtLeast(role, 'editor'),
         canManage: role !== null && roleAtLeast(role, 'owner'),
+        workspace: workspaceOf(org, row.radar.organizationId, row.orgState, row.orgName),
       },
       stats.get(row.radar.id) ?? empty,
       row.owner,
@@ -808,9 +819,11 @@ export async function createRadar(actor: Actor, input: CreateRadarInput): Promis
   // `setRadarTopic` and gets the same checks: `manage` on the topic, its owner
   // owning the radar, a person's decision for a cascading topic others are in,
   // the topic's room, and one organization.
-  const topic = input.topicId ? await requireTopic(input.topicId, actor, 'manage') : null;
+  const topic = input.topicId ? await requireTopicToFileInto(input.topicId, actor) : null;
   if (topic)
     await assertMayFileInto(actor, topic.topic, { name: input.name, ownerId: actor.user.id });
+  // A radar goes in its array's organization, else the workspace the browser is in.
+  const organizationId = topic ? topic.topic.organizationId : await organizationForNew(actor);
   const [radar] = await withUniqueSlug(input.name, 'radars_owner_slug_key', (slug) =>
     getDb().transaction(async (tx) => {
       await lockOwner(tx, actor.user.id);
@@ -819,6 +832,7 @@ export async function createRadar(actor: Actor, input: CreateRadarInput): Promis
         .insert(schema.radars)
         .values({
           ownerId: actor.user.id,
+          ...(organizationId ? { organizationId } : {}),
           slug,
           name: input.name,
           tagline: input.tagline ?? null,
@@ -861,11 +875,21 @@ export async function createRadar(actor: Actor, input: CreateRadarInput): Promis
   });
   return toRadarDto(
     radar,
-    OWNS_IT,
+    { ...OWNS_IT, workspace: await workspaceFor(radar.organizationId) },
     { blipCount: 0, archivedCount: 0, memberCount: 1, lastBlipAt: null },
     await ownerSummary(radar.ownerId),
     topic?.topic ?? null,
   );
+}
+
+/** The workspace a just-created container is in, if it is in one (the creator is a member). */
+async function workspaceFor(organizationId: string | null): Promise<WorkspaceRef | null> {
+  if (!organizationId) return null;
+  const [org] = await getDb()
+    .select({ name: schema.organizations.name, state: schema.organizations.state })
+    .from(schema.organizations)
+    .where(eq(schema.organizations.id, organizationId));
+  return org?.state ? { id: organizationId, name: org.name } : null;
 }
 
 /**
@@ -933,6 +957,7 @@ export async function createSmartRadar(
     { isDropBox: false, kind: 'smart', name: input.name },
     input.topicId ?? null,
   );
+  const organizationId = await organizationForNew(actor);
 
   const [radar] = await withUniqueSlug(input.name, 'radars_owner_slug_key', (slug) =>
     getDb().transaction(async (tx) => {
@@ -941,6 +966,7 @@ export async function createSmartRadar(
         .insert(schema.radars)
         .values({
           ownerId: actor.user.id,
+          ...(organizationId ? { organizationId } : {}),
           slug,
           name: input.name,
           tagline:
@@ -968,7 +994,7 @@ export async function createSmartRadar(
   });
   return toRadarDto(
     radar,
-    { ...OWNS_IT, canWrite: false },
+    { ...OWNS_IT, canWrite: false, workspace: await workspaceFor(radar.organizationId) },
     { blipCount: 0, archivedCount: 0, memberCount: 1, lastBlipAt: null },
     await ownerSummary(radar.ownerId),
   );
@@ -1685,6 +1711,7 @@ export async function shareRadar(
   role: RadarRole,
 ): Promise<ShareResult> {
   const access = await requireRadar(radarId, actor, 'manage');
+  assertNotInWorkspace(access.workspace);
 
   assertDropBoxMayNotBeSharedByAnAgent(actor, access.radar);
 

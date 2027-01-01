@@ -89,6 +89,8 @@ export interface ResolvedSession {
   client: SessionClient;
   /** Its expiry was just pushed out; a browser is then handed the cookie again. */
   renewed: boolean;
+  /** The account workspace the session is in while its owner is still a member of it; null is Personal. */
+  workspaceId: string | null;
 }
 
 /** Returns null for an unknown, expired, or orphaned token. */
@@ -98,7 +100,16 @@ export async function resolveSession(
   { mayRenew = true }: { mayRenew?: boolean } = {},
 ): Promise<ResolvedSession | null> {
   const rows = await getDb()
-    .select({ session: schema.sessions, user: schema.users })
+    .select({
+      session: schema.sessions,
+      user: schema.users,
+      // A workspace counts only while they are an active member of it: one who was removed
+      // is in Personal on their next request, with nothing to clean up (as in `access.ts`).
+      workspaceId: sql<string | null>`(SELECT o.id FROM organizations o
+        JOIN memberships m ON m.org_id = o.id AND m.user_id = ${schema.sessions.userId}
+        WHERE o.id = ${schema.sessions.workspaceId} AND o.state IS NOT NULL
+          AND m.deactivated_at IS NULL)`,
+    })
     .from(schema.sessions)
     .innerJoin(schema.users, eq(schema.users.id, schema.sessions.userId))
     .where(
@@ -143,6 +154,7 @@ export async function resolveSession(
     user: row.user,
     client: row.session.client as SessionClient,
     renewed: renew,
+    workspaceId: row.workspaceId,
   };
 }
 

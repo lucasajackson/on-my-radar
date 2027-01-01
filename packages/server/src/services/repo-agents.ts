@@ -94,6 +94,7 @@ import { badRequest, conflict, forbidden, notFound, tooManyRequests, type Actor 
 import {
   assertHumanDecision,
   decideAgentAccess,
+  accountWide,
   readableRadarIdsFor,
   orgStandings,
   agentFenceOf,
@@ -255,7 +256,9 @@ async function hydrate(
         )
         .orderBy(asc(schema.radars.name))
     : [];
-  const nameable = grantRows.length ? new Set(await readableRadarIdsFor(actor)) : new Set<string>();
+  const nameable = grantRows.length
+    ? new Set(await readableRadarIdsFor(accountWide(actor)))
+    : new Set<string>();
 
   return rows.map(({ agent, access }) => {
     const memoryCounts = Object.fromEntries(MEMORY_TYPE_KEYS.map((k) => [k, 0])) as Record<
@@ -754,7 +757,7 @@ export async function setAgentRadars(
   );
   const { scope, grants } = setAgentRadarsSchema.parse(input);
   const access = await requireRepoAgent(idOrSlug, actor, 'manage');
-  const readable = new Set(await readableRadarIdsFor(actor));
+  const readable = new Set(await readableRadarIdsFor(accountWide(actor)));
   for (const g of grants) if (!readable.has(g.radarId)) throw notFound('Radar not found');
   await getDb().transaction(async (tx) => {
     const current = await lockAgent(tx, access.agent.id);

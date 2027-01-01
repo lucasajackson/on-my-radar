@@ -181,6 +181,7 @@ export const ACCOUNT_EXPORT_TABLES: readonly ExportTablePolicy[] = [
       'ip',
       'push_registration_window',
       'push_registration_count',
+      'workspace_id',
     ],
     where: 'r.user_id = $1',
     reason: 'Your profile, settings and safe connection labels',

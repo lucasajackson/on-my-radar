@@ -82,6 +82,7 @@ import {
   assertHumanDecision,
   fenceCaps,
   radarReaders,
+  accountWide,
   readableRadarIdsFor,
   readableRadarQuery,
   readableTopicQuery,
@@ -1876,7 +1877,8 @@ export async function getSettings(actor: Actor) {
   // it**. Added to a cascading topic of twenty radars, you were notified by all
   // twenty and could mute none. The write path was always fine — `setRadarLevel`
   // goes through `requireRadar` — so this was purely a missing control.
-  const readableIds = await readableRadarIdsFor(actor);
+  // Activity is account-wide: every radar they can read, whatever workspace the browser is in.
+  const readableIds = await readableRadarIdsFor(accountWide(actor));
   const radars = readableIds.length
     ? await db
         .select({

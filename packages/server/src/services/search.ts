@@ -54,6 +54,7 @@ import { getDb, schema } from '../db/client.js';
 import { badRequest, type Actor } from '../http.js';
 import { decodeCursor, encodeCursor } from './cursor.js';
 import {
+  inCurrentWorkspace,
   readableRadarIdsFor,
   readableTopicQuery,
   readersOfRadars,
@@ -191,7 +192,12 @@ export async function searchTopicNames(
   return getDb()
     .select({ id: schema.topics.id, name: schema.topics.name, slug: schema.topics.slug })
     .from(schema.topics)
-    .where(inArray(schema.topics.id, readableTopicQuery(actor.user.id)))
+    .where(
+      and(
+        inArray(schema.topics.id, readableTopicQuery(actor.user.id)),
+        inCurrentWorkspace(actor, schema.topics.organizationId),
+      ),
+    )
     .orderBy(schema.topics.name);
 }
 

@@ -38,10 +38,16 @@ import { badRequest, ceilingOf, conflict, forbidden, notFound, type Actor } from
 import {
   radarsReachableOnlyViaTopic,
   assertHumanDecision,
+  assertNotInWorkspace,
+  inCurrentWorkspace,
+  isWorkspaceOrg,
+  organizationForNew,
   readableRadarIdsFor,
   orgStandings,
+  requireTopicToFileInto,
   topicRoleIn,
   topicsWithheld,
+  workspaceOf,
   requireRadar,
   requireScope,
   requireTopic,
@@ -138,7 +144,7 @@ async function statsFor(
 }
 
 function toTopicDto(
-  access: Pick<TopicAccess, 'topic' | 'role' | 'canRead' | 'canWrite' | 'canManage'>,
+  access: Pick<TopicAccess, 'topic' | 'role' | 'canRead' | 'canWrite' | 'canManage' | 'workspace'>,
   stats: TopicStats,
   owner: OwnerSummary,
 ): TopicDto {
@@ -156,6 +162,7 @@ function toTopicDto(
     memberCount: stats.memberCount,
     createdAt: topic.createdAt.toISOString(),
     updatedAt: topic.updatedAt.toISOString(),
+    ...(access.workspace ? { workspace: access.workspace } : {}),
     access: {
       role: access.role,
       canRead: access.canRead,
@@ -178,8 +185,11 @@ export async function listTopics(
       topic: schema.topics,
       memberRole: schema.topicMembers.role,
       owner: { id: schema.users.id, name: schema.users.name, email: schema.users.email },
+      orgName: schema.organizations.name,
+      orgState: schema.organizations.state,
     })
     .from(schema.topics)
+    .innerJoin(schema.organizations, eq(schema.organizations.id, schema.topics.organizationId))
     .leftJoin(
       schema.topicMembers,
       and(
@@ -192,6 +202,7 @@ export async function listTopics(
       and(
         // The one definition of the topics a person reaches, organization term included.
         inArray(schema.topics.id, unfencedReadableTopicQuery(actor.user.id)),
+        inCurrentWorkspace(actor, schema.topics.organizationId),
         options.includeArchived ? undefined : eq(schema.topics.archived, false),
       ),
     )
@@ -216,10 +227,12 @@ export async function listTopics(
   return rows.map((row) => {
     const own: TopicRole | 'owner' =
       row.topic.ownerId === actor.user.id ? 'owner' : (row.memberRole ?? 'viewer');
-    const role = topicRoleIn(standings.get(row.topic.organizationId) ?? 'outsider', own) ?? own;
+    const org = standings.get(row.topic.organizationId) ?? 'outsider';
+    const role = topicRoleIn(org, own) ?? own;
     return toTopicDto(
       {
         topic: row.topic,
+        workspace: workspaceOf(org, row.topic.organizationId, row.orgState, row.orgName),
         role,
         canRead: true,
         canWrite: roleAtLeast(ceiling, 'editor') && role !== 'viewer',
@@ -244,11 +257,13 @@ export async function getTopicDto(access: TopicAccess, actor: Actor): Promise<To
 export async function createTopic(actor: Actor, input: CreateTopicInput): Promise<TopicDto> {
   // Nothing to clamp yet — see the same note on `createRadar`.
   await requireScope(actor, 'write', 'create an array');
+  const organizationId = await organizationForNew(actor);
   const [topic] = await withUniqueSlug(input.name, 'topics_owner_slug_key', (slug) =>
     getDb()
       .insert(schema.topics)
       .values({
         ownerId: actor.user.id,
+        ...(organizationId ? { organizationId } : {}),
         slug,
         name: input.name,
         tagline: input.tagline ?? null,
@@ -261,8 +276,21 @@ export async function createTopic(actor: Actor, input: CreateTopicInput): Promis
   if (!topic) throw new Error('topic insert returned no row');
 
   await recordAudit(actor, 'topic.create', 'topic', topic.id, { name: topic.name });
+  const [org] = organizationId
+    ? await getDb()
+        .select({ name: schema.organizations.name })
+        .from(schema.organizations)
+        .where(eq(schema.organizations.id, organizationId))
+    : [];
   return toTopicDto(
-    { topic, role: 'owner', canRead: true, canWrite: true, canManage: true },
+    {
+      topic,
+      role: 'owner',
+      canRead: true,
+      canWrite: true,
+      canManage: true,
+      workspace: org && organizationId ? { id: organizationId, name: org.name } : null,
+    },
     { radarCount: 0, memberCount: 1 },
     await ownerSummary(topic.ownerId),
   );
@@ -594,7 +622,9 @@ export async function assertMayFileInto(
     anyone to it. `access.ts` assumes topic owner == radar owner; this is the
     place that makes it so.
   */
-  if (topic.ownerId !== radar.ownerId) {
+  // In an account workspace the array and the radar belong to the workspace, whoever started
+  // them (ADR-0035): write on the array is enough.
+  if (topic.ownerId !== radar.ownerId && !(await isWorkspaceOrg(topic.organizationId))) {
     throw forbidden(
       `"${radar.name}" belongs to somebody else, so it can only go in an array its ` +
         'owner owns. An array shares everything in it with the array’s members, and that ' +
@@ -665,7 +695,7 @@ export async function setRadarTopic(
     return { radarId: radar.radar.id, topicId: null };
   }
 
-  const topic = await requireTopic(topicId, actor, 'manage');
+  const topic = await requireTopicToFileInto(topicId, actor);
   await assertMayFileInto(actor, topic.topic, radar.radar);
   // A topic grants within its own organization only (`access.ts` ignores a cascade that
   // crosses one), so a filing that would cross is refused rather than left to do nothing.
@@ -911,6 +941,7 @@ export async function shareTopic(
   role: TopicRole,
 ): Promise<TopicShareResult> {
   const access = await requireTopic(topicId, actor, 'manage');
+  assertNotInWorkspace(access.workspace);
 
   // On a topic that does not cascade a grant conveys the grouping and no radar
   // at all, which is strictly weaker than `share_radar` — refusing that would be

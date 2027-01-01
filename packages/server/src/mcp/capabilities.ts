@@ -14,6 +14,10 @@ export const endpointCoverage: Array<{ route: string; tool?: string; reason?: st
     reason: 'Private account export file tickets require the owner’s active human browser session.',
   },
   {
+    route: 'workspaces:workspaceRoutes.put /current',
+    reason: 'Chooses what one browser shows; an MCP connection is not in any single workspace.',
+  },
+  {
     route: 'guest-support:guestSupportRoutes.post /start',
     reason:
       'A guest capability authorizes one support conversation, never account data. Staff revocation requires the owner human session.',

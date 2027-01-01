@@ -7,7 +7,7 @@ import {
 } from './account-export-collector.js';
 import { accountArchive } from './account-export-archive.js';
 import { accountExportObjectMetadata, accountExportObjectUrl } from './storage.js';
-import { requireRadar } from './access.js';
+import { accountWide, requireRadar } from './access.js';
 import { getPool } from '../db/client.js';
 import { env } from '../env.js';
 import { notFound, type Actor } from '../http.js';
@@ -32,7 +32,7 @@ async function requireAccountExportObject(actor: Actor, key: string): Promise<vo
     // The ledger names who stored it, not who may read it now. The file belongs to a radar,
     // and the ticket needs the same current access an ordinary attachment download does. A
     // radar that no longer exists gives nobody access, so its pending-cleanup files get none.
-    await requireRadar(ledger.rows[0].radar_id, actor, 'read');
+    await requireRadar(ledger.rows[0].radar_id, accountWide(actor), 'read');
   } else {
     const references = await getPool().query<{ radar_id: string }>(
       `SELECT radar_id FROM attachments WHERE object_key=$1
@@ -44,7 +44,7 @@ async function requireAccountExportObject(actor: Actor, key: string): Promise<vo
     let allowed = false;
     for (const reference of references.rows) {
       try {
-        const access = await requireRadar(reference.radar_id, actor, 'read');
+        const access = await requireRadar(reference.radar_id, accountWide(actor), 'read');
         if (
           ledger.rows[0]
             ? ledger.rows[0].owner_id !== access.radar.ownerId &&

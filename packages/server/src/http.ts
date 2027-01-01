@@ -64,6 +64,12 @@ export interface Actor {
   /** Set only when the browser's session cookie authenticated this request (not a bearer session). */
   viaCookie?: true;
   /**
+   * The current workspace of a browser session: an account workspace's organization id, or null
+   * for Personal. Absent for every other credential, which is never scoped (ADR-0035 item 8).
+   * `services/access.ts` is the only place that reads it for a decision.
+   */
+  workspace?: string | null;
+  /**
    * Set only by `delegateAdmin`: an extension's own admin credential runs the admin API for this
    * person, who need not be an admin. `requireAdmin` accepts it; nothing else reads it, so it
    * opens no other door and `user.isAdmin` stays what the database says.

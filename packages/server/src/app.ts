@@ -45,6 +45,7 @@ import { publicRoutes } from './routes/public.js';
 import { radarRoutes } from './routes/radars.js';
 import { tokenRoutes } from './routes/tokens.js';
 import { topicRoutes } from './routes/topics.js';
+import { workspaceRoutes } from './routes/workspaces.js';
 import { waitlistRoutes } from './routes/waitlist.js';
 
 /**
@@ -282,6 +283,7 @@ export function createApp() {
     ['/support', supportRoutes],
     ['/account', accountExportRoutes],
     ['/guest-support', guestSupportRoutes],
+    ['/workspaces', workspaceRoutes],
     ['/topics', topicRoutes],
     // The same router under the new vocabulary; bodies and DTOs keep `topic`.
     ['/arrays', topicRoutes],

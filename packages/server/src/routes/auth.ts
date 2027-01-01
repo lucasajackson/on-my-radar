@@ -89,6 +89,7 @@ import { loginCodeMessage, sendMail } from '../services/mail.js';
 import { networkOf } from '../services/public-request.js';
 import { assertAccountOpen, emailOpen } from '../services/account-lifecycle.js';
 import { assertHumanDecision } from '../services/access.js';
+import { listMyWorkspaces } from '../services/workspaces.js';
 import { recordAudit } from '../services/audit.js';
 import { and, eq } from 'drizzle-orm';
 
@@ -190,7 +191,16 @@ authRoutes.get('/session', async (c) => {
     return c.json({ user: userDto(account.user) });
   }
   void touchLastSeen(actor.user.id);
-  return c.json({ user: userDto(actor.user) });
+  // Only a browser is ever in a workspace; everybody else, and Personal, gets no new field.
+  const workspace = actor.workspace
+    ? (await listMyWorkspaces(actor.user.id)).find((w) => w.id === actor.workspace)
+    : undefined;
+  return c.json({
+    user: userDto(actor.user),
+    ...(workspace
+      ? { workspace: { id: workspace.id, name: workspace.name, state: workspace.state } }
+      : {}),
+  });
 });
 
 /*

@@ -65,6 +65,22 @@ export interface RadarAccessDto {
   topicRole: RadarRole | null;
 }
 
+/* ------------------------------- workspaces ------------------------------ */
+
+/**
+ * An account workspace (ADR-0035), as a container or a session names it. Absent when the
+ * thing is in Personal, so nobody outside a workspace sees a new field.
+ */
+export interface WorkspaceRefDto {
+  id: string;
+  name: string;
+}
+
+/** The workspace a browser session is in; `state` 'read_only' is switched off, and only readable. */
+export interface SessionWorkspaceDto extends WorkspaceRefDto {
+  state: 'active' | 'read_only';
+}
+
 /* --------------------------------- topics -------------------------------- */
 
 /**
@@ -116,6 +132,8 @@ export interface TopicDto extends TopicSummaryDto {
   createdAt: string;
   updatedAt: string;
   access: TopicAccessDto;
+  /** The account workspace this array is in, when it is in one and the caller is a member. */
+  workspace?: WorkspaceRefDto;
 }
 
 export interface RadarDto {
@@ -194,6 +212,8 @@ export interface RadarDto {
   createdAt: string;
   updatedAt: string;
   access: RadarAccessDto;
+  /** The account workspace this radar is in, when it is in one and the caller is a member. */
+  workspace?: WorkspaceRefDto;
 }
 
 export interface AttachmentDto {

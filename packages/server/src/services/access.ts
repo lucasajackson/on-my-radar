@@ -259,6 +259,74 @@ export function omrWorkspaceOrg(org: SQL | Column): SQL {
 }
 
 /**
+ * ## A browser's current workspace (ADR-0035 item 8)
+ *
+ * A cookie session is in Personal (`actor.workspace === null`) or in one account workspace. It
+ * is a view, never a grant: it only takes away, by the same rule everywhere. A container in
+ * *another* account workspace is out of reach (null here, so a 403 `other_workspace` at the
+ * door, or a 404 if they could not read it anyway). Personal containers, and ones shared
+ * one to one, open from anywhere. A token, MCP or native app carries no workspace
+ * (`undefined`) and is not narrowed at all.
+ */
+export interface WorkspaceRef {
+  id: string;
+  name: string;
+}
+
+/** The workspace `actor` is not in, for a container that sits in `workspace`; else null. */
+function elsewhere(workspace: WorkspaceRef | null, actor: Actor | null): WorkspaceRef | null {
+  return workspace && actor?.workspace !== undefined && actor.workspace !== workspace.id
+    ? workspace
+    : null;
+}
+
+/** The refusal for a link into another workspace they belong to. */
+export const otherWorkspace = (ws: WorkspaceRef) =>
+  new ApiError(403, 'other_workspace', 'That is in another workspace', {
+    workspaceId: ws.id,
+    workspaceName: ws.name,
+  });
+
+/** SQL: the rows of the workspace `actor` is in (Personal: none of any workspace's). Unscoped: all. */
+export function inCurrentWorkspace(actor: Actor, org: Column): SQL | undefined {
+  if (actor.workspace === undefined) return undefined;
+  return actor.workspace === null
+    ? sql`NOT omr_workspace_org(${org})`
+    : sql`${org} = ${actor.workspace}::uuid`;
+}
+
+/**
+ * Where a new radar, array or smart radar goes: the workspace the browser is in, or nothing
+ * (their own organization). A viewer, or anybody in a switched-off workspace, may only read.
+ */
+export async function organizationForNew(actor: Actor): Promise<string | undefined> {
+  const id = actor.workspace;
+  if (!id) return undefined;
+  const standing = (await orgStandings(actor.user.id, [id])).get(id);
+  if (standing !== 'admin' && standing !== 'editor')
+    throw forbidden('This workspace is read only, so nothing new can be started in it');
+  return id;
+}
+
+/** `requireTopic` for filing a radar in it: in a workspace, write on the array is enough. */
+export async function requireTopicToFileInto(id: string, actor: Actor): Promise<TopicAccess> {
+  const read = await requireTopic(id, actor, 'read');
+  return requireTopic(id, actor, read.workspace ? 'write' : 'manage');
+}
+
+/** Sharing by invitation reaches people outside the account, who would then find nothing (ADR-0035). */
+export function assertNotInWorkspace(workspace: WorkspaceRef | null | undefined): void {
+  if (workspace)
+    throw forbidden('Everyone in this workspace can already see it, so it is not shared');
+}
+
+/** The same actor with no current workspace: for what stays account-wide (export, Activity, Agents). */
+export function accountWide(actor: Actor): Actor {
+  const { workspace: _workspace, ...rest } = actor;
+  return rest;
+}
+
+/**
  * SQL for a person's place in an account workspace: true when `userId` holds an active
  * membership in the workspace `orgId` that lets them `need` something of what is in it. A
  * read is any member, a write any member but a viewer, and a manage an admin or owner; the
@@ -353,6 +421,8 @@ export interface RadarAccess {
   topicVisible: boolean;
   /** Where the caller stands in the radar's organization (`orgStanding`). Unset off the decision path. */
   org?: OrgStanding;
+  /** The account workspace the radar is in, when it is in one. Unset off the decision path. */
+  workspace?: WorkspaceRef | null;
   /**
    * The cap the caller's *connection* imposes, independent of their grants.
    * `'owner'` — the default for anything that is not a scoped bearer token — is
@@ -500,8 +570,16 @@ export async function topicsWithheld(
 
 /** Radar ids a connection may not go beyond: `readable`, cut to the agent's fence. */
 export async function readableRadarIdsFor(actor: Actor, db: AccessDb = getDb()): Promise<string[]> {
+  const scope = inCurrentWorkspace(actor, schema.radars.organizationId);
   const [ids, fence] = await Promise.all([
-    readableRadarIds(actor.user.id, db),
+    scope
+      ? (
+          await db
+            .select({ id: schema.radars.id })
+            .from(schema.radars)
+            .where(and(inArray(schema.radars.id, readableRadarQuery(actor.user.id, db)), scope))
+        ).map((row) => row.id)
+      : readableRadarIds(actor.user.id, db),
     fenceCaps(actor, undefined, db),
   ]);
   return fence ? ids.filter((id) => fence.has(id)) : ids;
@@ -635,6 +713,7 @@ async function loadAccessRow(
   topic: TopicRow | null;
   topicMemberRole: TopicRole | null;
   org: OrgStanding;
+  workspace: WorkspaceRef | null;
 } | null> {
   const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
     idOrPublicSlug,
@@ -649,6 +728,7 @@ async function loadAccessRow(
       topicMemberRole: schema.topicMembers.role,
       orgKind: schema.organizations.kind,
       orgState: schema.organizations.state,
+      orgName: schema.organizations.name,
       orgRole: schema.memberships.role,
     })
     .from(schema.radars)
@@ -697,6 +777,12 @@ async function loadAccessRow(
     topic: row.topic ?? null,
     topicMemberRole: row.topicMemberRole ?? null,
     org: orgStanding(row.orgKind ?? null, row.orgRole ?? null, row.orgState ?? null),
+    workspace: workspaceOf(
+      orgStanding(row.orgKind ?? null, row.orgRole ?? null, row.orgState ?? null),
+      row.radar.organizationId,
+      row.orgState,
+      row.orgName,
+    ),
   };
 }
 
@@ -733,7 +819,21 @@ export async function getRadarAccess(
     here. Its one door is `requireEnrolledRadar`, which narrows instead.
   */
   if (actor?.kind === 'integration' || actor?.kind === 'guest') return null;
-  return computeRadarAccess(idOrPublicSlug, actor, db);
+  const access = await computeRadarAccess(idOrPublicSlug, actor, db);
+  return access && elsewhere(access.workspace ?? null, actor) ? null : access;
+}
+
+/** `getRadarAccess` for a door: a radar in another workspace they are in is a 403 that names it. */
+async function radarAccessAtDoor(
+  idOrPublicSlug: string,
+  actor: Actor | null,
+  db: AccessDb,
+): Promise<RadarAccess | null> {
+  if (actor?.kind === 'integration' || actor?.kind === 'guest') return null;
+  const access = await computeRadarAccess(idOrPublicSlug, actor, db);
+  const there = elsewhere(access?.workspace ?? null, actor);
+  if (there) throw otherWorkspace(there);
+  return access;
 }
 
 /**
@@ -750,6 +850,18 @@ async function computeRadarAccess(
   return access?.canRead ? access : null;
 }
 
+/** The workspace a container is in, for somebody who is a member of it (a stranger is told nothing). */
+export function workspaceOf(
+  org: OrgStanding,
+  id: string | null,
+  state: string | null,
+  name: string | null,
+): WorkspaceRef | null {
+  return id === null || state === null || name === null || workspaceGrant(org) === null
+    ? null
+    : { id, name };
+}
+
 async function decideRadarAccess(
   idOrPublicSlug: string,
   actor: Actor | null,
@@ -758,7 +870,7 @@ async function decideRadarAccess(
   const userId = actor?.user.id ?? null;
   const loaded = await loadAccessRow(idOrPublicSlug, userId, db);
   if (!loaded) return null;
-  const { radar, directRole, topic, topicMemberRole, org } = loaded;
+  const { radar, directRole, topic, topicMemberRole, org, workspace } = loaded;
 
   const ownerRole: RadarRole | null = userId && radar.ownerId === userId ? 'owner' : null;
 
@@ -813,7 +925,7 @@ async function decideRadarAccess(
     }),
     weakestRole(ceilingOf(actor), agentCeiling),
   );
-  return agentCeiling ? { ...clamped, agentCeiling } : clamped;
+  return { ...clamped, workspace, ...(agentCeiling ? { agentCeiling } : {}) };
 }
 
 export type AccessNeed = 'read' | 'write' | 'manage';
@@ -977,7 +1089,12 @@ export async function requireRadar(
   need: AccessNeed = 'read',
   db: AccessDb = getDb(),
 ): Promise<RadarAccess> {
-  return assertRadarAccess(await getRadarAccess(idOrPublicSlug, actor, db), actor, need, 'Radar');
+  return assertRadarAccess(
+    await radarAccessAtDoor(idOrPublicSlug, actor, db),
+    actor,
+    need,
+    'Radar',
+  );
 }
 
 /**
@@ -992,7 +1109,7 @@ export async function requireRadarOf(
   need: AccessNeed = 'read',
   db: AccessDb = getDb(),
 ): Promise<RadarAccess> {
-  return assertRadarAccess(await getRadarAccess(radarId, actor, db), actor, need, thing);
+  return assertRadarAccess(await radarAccessAtDoor(radarId, actor, db), actor, need, thing);
 }
 
 function assertRadarAccess(
@@ -1639,6 +1756,8 @@ export interface TopicAccess {
   canWrite: boolean;
   /** Owner only. Renaming, sharing, assigning radars and the cascade switch. */
   canManage: boolean;
+  /** The account workspace the array is in, for a member of it. */
+  workspace?: WorkspaceRef | null;
   /** The connection's cap, already applied to the two booleans above. */
   ceiling: RadarRole;
 }
@@ -1702,6 +1821,7 @@ async function loadTopic(
       memberRole: schema.topicMembers.role,
       orgKind: schema.organizations.kind,
       orgState: schema.organizations.state,
+      orgName: schema.organizations.name,
       orgRole: schema.memberships.role,
     })
     .from(schema.topics)
@@ -1753,7 +1873,11 @@ async function loadTopic(
         : null;
   const role = topicRoleIn(org, own);
   // Null when the caller may not read it, for the reason `computeRadarAccess` gives.
-  return role === null ? null : decideTopic(row.topic, role, ceiling);
+  if (role === null) return null;
+  return {
+    ...decideTopic(row.topic, role, ceiling),
+    workspace: workspaceOf(org, row.topic.organizationId, row.orgState, row.orgName),
+  };
 }
 
 export async function getTopicAccess(
@@ -1763,7 +1887,8 @@ export async function getTopicAccess(
 ): Promise<TopicAccess | null> {
   // A topic holds radars the agent was not given; its name and members are theirs to hide.
   if (await topicsWithheld(actor, db)) return null;
-  return loadTopic(idOrSlug, actor?.user.id ?? null, ceilingOf(actor), db);
+  const access = await loadTopic(idOrSlug, actor?.user.id ?? null, ceilingOf(actor), db);
+  return access && elsewhere(access.workspace ?? null, actor) ? null : access;
 }
 
 /**
@@ -1779,7 +1904,10 @@ export async function requireTopic(
   need: AccessNeed = 'read',
   db: AccessDb = getDb(),
 ): Promise<TopicAccess> {
-  const access = await getTopicAccess(idOrSlug, actor, db);
+  if (await topicsWithheld(actor, db)) throw notFound('Array not found');
+  const access = await loadTopic(idOrSlug, actor?.user.id ?? null, ceilingOf(actor), db);
+  const there = elsewhere(access?.workspace ?? null, actor);
+  if (there) throw otherWorkspace(there);
   if (!access) throw notFound('Array not found');
   assertScope(access.ceiling, need, actor);
   if (need === 'write' && !access.canWrite)

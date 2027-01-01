@@ -10,7 +10,7 @@
  * Nothing here deletes. Leaving a workspace deactivates the membership, so what a person
  * started stays in it and stays credited to them, and putting them back restores everything.
  */
-import { and, eq, inArray, notInArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, notInArray, sql } from 'drizzle-orm';
 import { getDb, schema } from '../db/client.js';
 import { badRequest, notFound } from '../http.js';
 import type { WorkspaceState } from './access.js';
@@ -22,6 +22,76 @@ const MEMBERSHIP_ROLE = { admin: 'admin', editor: 'member', viewer: 'viewer' } a
 export interface WorkspaceMember {
   userId: string;
   role: WorkspaceRole;
+}
+
+export interface MyWorkspace {
+  id: string;
+  /** The owning account's resource id (`externalRef`). */
+  link: string;
+  name: string;
+  role: WorkspaceRole;
+  state: WorkspaceState;
+  people: number;
+}
+
+/** The account workspaces someone is an active member of, by name. */
+export async function listMyWorkspaces(userId: string): Promise<MyWorkspace[]> {
+  const rows = await getDb()
+    .select({
+      id: schema.organizations.id,
+      link: schema.organizations.externalRef,
+      name: schema.organizations.name,
+      state: schema.organizations.state,
+      role: schema.memberships.role,
+      people: sql<number>`(SELECT count(*)::int FROM memberships p
+        WHERE p.org_id = ${schema.organizations.id} AND p.deactivated_at IS NULL)`,
+    })
+    .from(schema.organizations)
+    .innerJoin(
+      schema.memberships,
+      and(
+        eq(schema.memberships.orgId, schema.organizations.id),
+        eq(schema.memberships.userId, userId),
+        isNull(schema.memberships.deactivatedAt),
+      ),
+    )
+    .where(isNotNull(schema.organizations.state))
+    .orderBy(asc(schema.organizations.name));
+  return rows.flatMap((r) =>
+    r.link && r.state
+      ? [
+          {
+            id: r.id,
+            link: r.link,
+            name: r.name,
+            state: r.state,
+            people: r.people,
+            role:
+              r.role === 'member' ? ('editor' as const) : r.role === 'viewer' ? 'viewer' : 'admin',
+          },
+        ]
+      : [],
+  );
+}
+
+/**
+ * Puts a browser session in an account workspace its user is a member of, or (null) back in
+ * Personal. Any other id is a 404, whether or not it exists. Only this session moves.
+ */
+export async function setCurrentWorkspace(
+  sessionId: string,
+  userId: string,
+  workspaceId: string | null,
+): Promise<MyWorkspace | null> {
+  const mine = workspaceId
+    ? (await listMyWorkspaces(userId)).find((w) => w.id === workspaceId)
+    : null;
+  if (workspaceId && !mine) throw notFound('Workspace not found');
+  await getDb()
+    .update(schema.sessions)
+    .set({ workspaceId })
+    .where(and(eq(schema.sessions.id, sessionId), eq(schema.sessions.userId, userId)));
+  return mine ?? null;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

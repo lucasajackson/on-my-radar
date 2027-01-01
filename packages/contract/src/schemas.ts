@@ -451,6 +451,11 @@ export const updateTopicSchema = z
     message: 'Nothing to update',
   });
 
+/** Choosing the browser's workspace: an account workspace's id, or null for Personal. */
+export const setCurrentWorkspaceSchema = z.object({
+  workspace: z.string().uuid().nullable(),
+});
+
 /** Its own endpoint, for the reason given on `updateTopicSchema`. */
 export const setTopicCascadeSchema = z.object({
   cascade: z.boolean(),

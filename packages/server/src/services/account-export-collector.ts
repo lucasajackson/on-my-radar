@@ -10,7 +10,7 @@ import { imageMigrationTables } from '../db/migrate.js';
 import { logger } from '../logger.js';
 import { ApiError, type Actor } from '../http.js';
 import { env } from '../env.js';
-import { getRadarAccess, readableRadarIds } from './access.js';
+import { getRadarAccess, accountWide, readableRadarIds } from './access.js';
 import { accountExportOwnerId, projectAccountExportRow } from './account-export-policy.js';
 import type { ExportTablePolicy } from './account-export-tables.js';
 import { accountExportPolicies } from './account-export-schema.js';
@@ -189,7 +189,8 @@ export async function openAccountExport(actor: Actor): Promise<AccountExportSnap
     const radarOwners = new Map<string, string>();
     for (const id of radarIds) {
       await check();
-      const access = await getRadarAccess(id, actor, db);
+      // Everything they can read, whatever workspace their browser is in.
+      const access = await getRadarAccess(id, accountWide(actor), db);
       if (!access?.canRead) throw new Error('Account export radar authorization changed');
       if (!access.topicVisible) hiddenTopics.add(id);
       radarOwners.set(id, access.radar.ownerId);
