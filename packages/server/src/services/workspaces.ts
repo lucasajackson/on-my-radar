@@ -24,6 +24,8 @@ export interface WorkspaceMember {
   role: WorkspaceRole;
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 async function workspaceOf(externalRef: string) {
   const [org] = await getDb()
     .select()
@@ -67,11 +69,13 @@ export async function setWorkspaceMembers(
   const org = await workspaceOf(externalRef);
   const requested = new Map(members.map((m) => [m.userId, m.role]));
   return getDb().transaction(async (tx) => {
-    const known = requested.size
+    // An id that is not a UUID cannot be a person here, and must not reach the query.
+    const wellFormed = [...requested.keys()].filter((id) => UUID.test(id));
+    const known = wellFormed.length
       ? await tx
           .select({ id: schema.users.id })
           .from(schema.users)
-          .where(inArray(schema.users.id, [...requested.keys()]))
+          .where(inArray(schema.users.id, wellFormed))
       : [];
     const present = new Set(known.map((u) => u.id));
     const roles = new Map([...requested].filter(([id]) => present.has(id)));
@@ -115,19 +119,25 @@ export async function setWorkspaceState(externalRef: string, state: WorkspaceSta
  */
 export async function reassignWorkspaceContent(externalRef: string, from: string, to: string) {
   const org = await workspaceOf(externalRef);
+  if (!UUID.test(from) || !UUID.test(to)) throw badRequest('That is not a person here');
   await getDb().transaction(async (tx) => {
+    // The receiver must be an active admin of the workspace whose account is open: since
+    // 0108 the database no longer refuses content handed to a closed account.
     const [admin] = await tx
       .select({ userId: schema.memberships.userId })
       .from(schema.memberships)
+      .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
       .where(
         and(
           eq(schema.memberships.orgId, org.id),
           eq(schema.memberships.userId, to),
           inArray(schema.memberships.role, ['owner', 'admin']),
           sql`${schema.memberships.deactivatedAt} IS NULL`,
+          eq(schema.users.state, 'active'),
+          sql`omr_account_open(${schema.users.id})`,
         ),
       );
-    if (!admin) throw badRequest('Content can only be handed to an admin of the workspace');
+    if (!admin) throw badRequest('Content can only be handed to an active admin of the workspace');
     for (const table of ['radars', 'topics', 'agents'] as const) {
       const t = sql.identifier(table);
       const mine = await tx.execute<{ id: string; slug: string }>(
