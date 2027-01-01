@@ -292,6 +292,37 @@ describe('routes and sign-in methods', () => {
     expect(config.methods).toEqual([{ id: 'roving', label: 'Roving' }]);
   });
 
+  it('leaves a body unread only for the POST paths a route says it reads itself', async () => {
+    const sizes = () =>
+      new Hono<AppEnv>().all('/*', async (c) => c.json({ size: (await c.req.text()).length }));
+    const coverage = { reason: 'test' };
+    install({
+      name: 'a',
+      routes: [
+        { path: '/partner', router: sizes(), ownBody: ['/big'], coverage },
+        { path: '/partner-root', router: sizes(), root: true, ownBody: ['/big'], coverage },
+      ],
+    });
+    const app = createApp();
+    // Over every cap the core has; the caller is anonymous to it.
+    const size = 3 * 1024 * 1024;
+    const send = (path: string, method = 'POST') =>
+      app.request(path, { method, body: 'x'.repeat(size) });
+    for (const path of ['/api/partner/big', '/api/v1/partner/big', '/partner-root/big'])
+      expect(await (await send(path)).json(), path).toEqual({ size });
+    for (const path of [
+      '/api/partner',
+      '/api/partner/big/more',
+      '/api/partner/bigger',
+      '/partner/big',
+    ])
+      expect((await send(path)).status, path).toBe(413);
+    expect((await send('/api/partner/big', 'PUT')).status).toBe(413);
+    // With the extension gone, so is the exception.
+    installExtensions([]);
+    expect((await send('/api/partner/big')).status).toBe(413);
+  });
+
   it('refuses a cross-site write to a root route, and lets this site and other servers write', async () => {
     const writes = () =>
       new Hono<AppEnv>()

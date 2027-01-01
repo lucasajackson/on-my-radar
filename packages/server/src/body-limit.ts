@@ -1,7 +1,8 @@
 /** Bound bytes before JSON/form parsing; Content-Length is only an early hint. */
 import type { MiddlewareHandler } from 'hono';
-import { WEBHOOK } from '@onmyradar/contract';
+import { API_V1, WEBHOOK } from '@onmyradar/contract';
 import { env } from './env.js';
+import { slots } from './extensions/registry.js';
 import { ApiError, type AppEnv } from './http.js';
 import type { ReadableStreamReadResult } from 'node:stream/web';
 
@@ -57,10 +58,21 @@ const isMcpPath = (path: string) => path === '/mcp' || path.startsWith('/mcp/');
 
 const OWN_CAP = new Set(['/hooks/email-capture/raw']);
 
+/** A POST whose handler authenticates its caller and then bounds the body itself. */
+const readsOwnBody = (path: string) =>
+  OWN_CAP.has(path) ||
+  slots('routes').some(({ value }) =>
+    value.some((route) =>
+      route.ownBody?.some((own) =>
+        (route.root ? [''] : ['/api', API_V1]).some((base) => path === base + route.path + own),
+      ),
+    ),
+  );
+
 export function boundRequestBody(): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     // Raw email verifies its relay MAC before admitting/buffering the larger MIME body.
-    if (c.req.raw.body && !(c.req.method === 'POST' && OWN_CAP.has(c.req.path))) {
+    if (c.req.raw.body && !(c.req.method === 'POST' && readsOwnBody(c.req.path))) {
       const limit = c.req.path.startsWith('/hooks/')
         ? WEBHOOK.maxPayloadBytes
         : !c.get('actor') && !GUEST_SUPPORT_PATH.test(c.req.path)

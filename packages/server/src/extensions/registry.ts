@@ -47,6 +47,13 @@ export interface ExtensionRoute {
    * still decide what the actor may do.
    */
   credential?: 'integration';
+  /**
+   * Paths under this route (relative, matched exactly) whose POST body the core leaves unread: no
+   * cap and no buffering. For a handler that takes a large body from a caller only it can
+   * recognise. It must check that caller before reading, and then bound the body itself. Every
+   * other request keeps the core's cap.
+   */
+  ownBody?: readonly `/${string}`[];
   /** As `mcp/capabilities.ts` classifies every core route: the tool that does the same, or why none does. */
   coverage: { tool: string; reason?: never } | { reason: string; tool?: never };
 }
