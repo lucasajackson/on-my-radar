@@ -231,3 +231,39 @@ it('says an email went out only when the share sent one', async () => {
   );
   await act(async () => root.unmount());
 });
+
+it('says everyone in an account workspace can edit a radar there, though only the owner is listed', async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  vi.spyOn(api.radars, 'members').mockImplementation(async () => ({
+    members: [member('u1', 'owner@example.com', 'owner')],
+    agents: [],
+  }));
+  const render = async (id: string, workspace?: { id: string; name: string }) => {
+    const radar = {
+      id,
+      isDropBox: false,
+      visibility: 'private',
+      publicSlug: null,
+      allowIndex: false,
+      updatedAt: '2026-09-01T00:00:00Z',
+      access: { canWrite: true, canManage: true },
+      ...(workspace ? { workspace } : {}),
+    } as unknown as RadarDto;
+    const host = document.createElement('div');
+    document.body.append(host);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    await act(async () =>
+      createRoot(host).render(
+        <QueryClientProvider client={client}>
+          <SharePanel radar={radar} onChanged={vi.fn()} />
+        </QueryClientProvider>,
+      ),
+    );
+    await vi.waitFor(() => expect(host.textContent).toContain('owner@example.com'));
+    return host.textContent;
+  };
+  expect(await render('r-ws', { id: 'w1', name: 'Example Co' })).toContain(
+    'Everyone in Example Co can edit this radar.',
+  );
+  expect(await render('r-personal')).not.toContain('can edit this radar');
+});

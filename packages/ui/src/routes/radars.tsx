@@ -169,7 +169,8 @@ export function RadarsRoute() {
             ) : null}
           </Link>
         </li>
-        {dropBox ? (
+        {dropBox && !workspace ? (
+          // The drop box is Personal's: a workspace's page does not offer it.
           <RadarRow
             radar={dropBox}
             glyph={<Compass className="h-5 w-5" />}

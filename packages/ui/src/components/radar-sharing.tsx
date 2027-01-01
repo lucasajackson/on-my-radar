@@ -177,6 +177,11 @@ export function SharePanel({ radar, onChanged }: { radar: RadarDto; onChanged: (
           </div>
         </div>
 
+        {/* A workspace's members hold their role on everything in it, so they are not rows here. */}
+        {radar.workspace ? (
+          <p className="note">Everyone in {radar.workspace.name} can edit this radar.</p>
+        ) : null}
+
         {membersState === 'failed' ? (
           <div className="flex flex-col gap-2 rounded-md border border-[color:var(--omr-warn)] px-3 py-2.5">
             <p className="text-[13px] text-[color:var(--omr-text-muted)]">
