@@ -73,6 +73,10 @@ export const organizations = pgTable(
     /** Never a person's name: the row outlives the account that caused it. */
     name: text('name').notNull(),
     slug: text('slug').notNull(),
+    /** The owning account's resource, for an account workspace (0107); null for every other org. */
+    externalRef: text('external_ref'),
+    /** Null unless the org is an account workspace; `read_only` pauses it (nothing is hidden). */
+    state: text('state').$type<'active' | 'read_only'>(),
     createdAt: ts('created_at').notNull().defaultNow(),
   },
   (t) => [uniqueIndex('organizations_slug_key').on(t.slug)],
@@ -87,7 +91,7 @@ export const memberships = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    role: text('role').$type<'owner' | 'admin' | 'member' | 'guest'>().notNull(),
+    role: text('role').$type<'owner' | 'admin' | 'member' | 'guest' | 'viewer'>().notNull(),
     isHome: boolean('is_home').notNull().default(false),
     deactivatedAt: ts('deactivated_at'),
     createdAt: ts('created_at').notNull().defaultNow(),

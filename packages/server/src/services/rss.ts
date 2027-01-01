@@ -13,7 +13,7 @@ import { getDb, schema } from '../db/client.js';
 import { env } from '../env.js';
 import { badRequest, notFound, type Actor } from '../http.js';
 import { logger } from '../logger.js';
-import { requireRadar } from './access.js';
+import { requireRadar, workspaceGrant } from './access.js';
 import { createBlip } from './blips.js';
 import { dueBacklogAtLeast } from './outbox.js';
 import {
@@ -66,7 +66,8 @@ export function feedCutoff(lookback: FeedLookback, now = new Date()): Date | nul
 }
 async function target(actor: Actor, radarId: string) {
   const access = await requireRadar(radarId, actor, 'manage');
-  if (access.radar.ownerId !== actor.user.id)
+  // In an account workspace an admin manages a feed on anything started there (ADR-0035).
+  if (access.radar.ownerId !== actor.user.id && workspaceGrant(access.org ?? 'open') !== 'owner')
     throw badRequest('Only the radar owner can manage its feeds');
   if (access.radar.kind !== 'standard')
     throw badRequest('A smart radar cannot receive feed entries');

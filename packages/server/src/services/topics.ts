@@ -39,6 +39,8 @@ import {
   radarsReachableOnlyViaTopic,
   assertHumanDecision,
   readableRadarIdsFor,
+  orgStandings,
+  topicRoleIn,
   topicsWithheld,
   requireRadar,
   requireScope,
@@ -207,9 +209,14 @@ export async function listTopics(
   // between the sidebar and the thing the sidebar's buttons call.
   const ceiling = ceilingOf(actor);
 
+  const standings = await orgStandings(
+    actor.user.id,
+    rows.map((r) => r.topic.organizationId),
+  );
   return rows.map((row) => {
-    const role: TopicRole | 'owner' =
+    const own: TopicRole | 'owner' =
       row.topic.ownerId === actor.user.id ? 'owner' : (row.memberRole ?? 'viewer');
+    const role = topicRoleIn(standings.get(row.topic.organizationId) ?? 'outsider', own) ?? own;
     return toTopicDto(
       {
         topic: row.topic,

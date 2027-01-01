@@ -47,8 +47,9 @@ export const ACCOUNT_EXPORT_TABLES: readonly ExportTablePolicy[] = [
   },
   {
     table: 'organizations',
-    include: ['id', 'kind', 'name', 'slug', 'created_at'],
-    exclude: [],
+    include: ['id', 'kind', 'name', 'slug', 'state', 'created_at'],
+    // The owning account's resource id is the operator's link, not the person's data.
+    exclude: ['external_ref'],
     where: 'r.id IN (SELECT org_id FROM memberships WHERE user_id = $1)',
     reason: 'Organizations you belong to',
   },
