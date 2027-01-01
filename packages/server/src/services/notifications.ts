@@ -979,7 +979,7 @@ export async function notifyShare(
  * Its own kind rather than `share` at a different scope, for two reasons that
  * are really one: a topic notification has no radar to point at, and the
  * sentence a person needs to read is genuinely different. "Ada shared the topic
- * I Am Well Foundation with you" and "Ada shared Kanban with you" mean different
+ * Fernhill Cooperative with you" and "Ada shared Kanban with you" mean different
  * things — the first may hand over nothing at all — and collapsing them would
  * make the stream lie about what access somebody just got.
  *

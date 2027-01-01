@@ -896,6 +896,7 @@ export function buildMcpServer(principal: Actor): McpServer {
           memberCount: t.memberCount,
           cascade: t.cascade,
           role: t.access.role,
+          canFile: t.access.canFile,
         }));
       }),
   );
@@ -984,7 +985,8 @@ export function buildMcpServer(principal: Actor): McpServer {
     {
       title: 'Put a radar in an array',
       description:
-        'File a radar into an array, or take it out with arrayId: null. You must own both. ' +
+        'File a radar into an array, or take it out with arrayId: null. You must own the radar, and ' +
+        'the array (or, in a workspace, be a member who may: `list_arrays` says `canFile`). ' +
         'Refused for an array that cascades and has members (an access change, so ask the ' +
         'user). The drop box and smart radars can never be in an array.',
       inputSchema: {

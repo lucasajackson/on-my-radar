@@ -556,7 +556,7 @@ export type AccessSource = (typeof ACCESS_SOURCES)[number];
 /* -------------------------------------------------------------------------- */
 
 /**
- * A topic is a container for radars — "I Am Well Foundation" holding a Kanban
+ * A topic is a container for radars — "Fernhill Cooperative" holding a Kanban
  * board, a decision log and a discussion.
  *
  * **A topic grant is not a radar grant.** Sharing a topic tells somebody the

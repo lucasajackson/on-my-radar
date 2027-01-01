@@ -1545,7 +1545,7 @@ unchanged, and the toolbar arrives with the first thing there is to capture.
 DTOs and this section keep `topic`. The old MCP tool names are gone (no
 aliases: a client reconnects); `topic:` stays a synonym of `array:`; `/topic*` redirects.
 
-A topic is a container for radars — "I Am Well Foundation" holding a Kanban
+A topic is a container for radars — "Fernhill Cooperative" holding a Kanban
 board, a decision log and a discussion. It exists because the ask was for one,
 and because it is the thing `@mentions` and the discussion-forum template both
 needed underneath them — though not quite in the way that sentence assumed. A
@@ -1687,7 +1687,7 @@ that topic's owner — which is why `getRadarAccess` has no topic-owner branch.
 
 `topic_share` is its own kind rather than `share` at a different scope, for two
 reasons that are really one: it has no radar to point at, and the sentence is
-genuinely different. "Ada shared the topic I Am Well Foundation with you" and
+genuinely different. "Ada shared the topic Fernhill Cooperative with you" and
 "Ada shared Kanban with you" mean different things — the first may hand over
 nothing at all — and collapsing them would make the stream lie about what access
 somebody just got. It is **one notification, not one per radar**, even when the

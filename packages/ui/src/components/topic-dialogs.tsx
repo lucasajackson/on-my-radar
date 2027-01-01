@@ -60,7 +60,7 @@ export function NewTopicDialog({
             className="field"
             value={name}
             autoFocus
-            placeholder="I Am Well Foundation"
+            placeholder="Fernhill Cooperative"
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.nativeEvent.isComposing) void create();
@@ -334,7 +334,7 @@ export function AddRadarsDialog({
   );
 }
 
-/** Manageable topics only; inline creation preserves the enclosing radar draft.
+/** Only arrays the server will let this person file into (`access.canFile`); inline creation preserves the enclosing radar draft.
  * Cascading access consequences remain visible before the radar is saved. */
 export function TopicPicker({
   radar,
@@ -350,7 +350,7 @@ export function TopicPicker({
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
-  const topics = (data?.topics ?? []).filter((topic) => topic.access.canManage && !topic.archived);
+  const topics = (data?.topics ?? []).filter((topic) => topic.access.canFile && !topic.archived);
   const chosen = topics.find((topic) => topic.id === topicId);
 
   const create = async () => {
@@ -393,6 +393,9 @@ export function TopicPicker({
           ]}
         />
       </label>
+      {!isLoading && !error && topics.length === 0 ? (
+        <p className="note">You have no array you can put this radar in yet.</p>
+      ) : null}
       {error ? (
         <p className="note" role="alert">
           Could not load arrays.{' '}

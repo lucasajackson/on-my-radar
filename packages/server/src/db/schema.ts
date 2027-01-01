@@ -410,7 +410,7 @@ export const apiTokens = pgTable(
 );
 
 /**
- * A container for radars — "I Am Well Foundation" holding a Kanban board, a
+ * A container for radars — "Fernhill Cooperative" holding a Kanban board, a
  * decision log and a discussion.
  *
  * `cascade` is the whole permission story and it is a **computed overlay**:

@@ -103,6 +103,8 @@ export interface TopicAccessDto {
   canRead: boolean;
   canWrite: boolean;
   canManage: boolean;
+  /** Whether the caller may put a radar in it: the server's answer, so a picker offers only these. */
+  canFile: boolean;
 }
 
 export interface TopicDto extends TopicSummaryDto {

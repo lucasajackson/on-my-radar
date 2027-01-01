@@ -44,6 +44,8 @@ import {
   organizationForNew,
   readableRadarIdsFor,
   orgStandings,
+  arraysSharedBeyondWorkspace,
+  mayFileInto,
   requireTopicToFileInto,
   topicRoleIn,
   topicsWithheld,
@@ -147,6 +149,7 @@ function toTopicDto(
   access: Pick<TopicAccess, 'topic' | 'role' | 'canRead' | 'canWrite' | 'canManage' | 'workspace'>,
   stats: TopicStats,
   owner: OwnerSummary,
+  shared = false,
 ): TopicDto {
   const { topic } = access;
   return {
@@ -168,6 +171,7 @@ function toTopicDto(
       canRead: access.canRead,
       canWrite: access.canWrite,
       canManage: access.canManage,
+      canFile: mayFileInto(access, shared),
     },
   };
 }
@@ -224,6 +228,7 @@ export async function listTopics(
     actor.user.id,
     rows.map((r) => r.topic.organizationId),
   );
+  const shared = await arraysSharedBeyondWorkspace(rows.map((r) => r.topic.id));
   return rows.map((row) => {
     const own: TopicRole | 'owner' =
       row.topic.ownerId === actor.user.id ? 'owner' : (row.memberRole ?? 'viewer');
@@ -240,6 +245,7 @@ export async function listTopics(
       },
       stats.get(row.topic.id) ?? empty,
       row.owner,
+      shared.has(row.topic.id),
     );
   });
 }
@@ -251,6 +257,7 @@ export async function getTopicDto(access: TopicAccess, actor: Actor): Promise<To
     access,
     stats.get(access.topic.id) ?? { radarCount: 0, memberCount: 1 },
     await ownerSummary(access.topic.ownerId),
+    (await arraysSharedBeyondWorkspace([access.topic.id])).has(access.topic.id),
   );
 }
 

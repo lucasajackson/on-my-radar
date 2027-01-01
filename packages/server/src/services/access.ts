@@ -83,6 +83,11 @@
  * alike. Nothing is hidden or deleted. Webhooks, feeds and agents write as a person, so they
  * pause by the same clamp.
  *
+ * Filing a radar into an array (`mayFileInto`): a Member may, on write, into any array of the
+ * workspace, except a cascading one with a member from outside it, which takes manage (the
+ * array's owner, a workspace owner or admin), because filing would widen who sees the radar
+ * beyond the workspace. Everywhere else it takes manage. `TopicAccessDto.canFile` is that answer.
+ *
  * `viaPublicLink` is untouched by the clamp, because it already requires that no
  * grant applied and a `min` cannot create one.
  *
@@ -308,10 +313,56 @@ export async function organizationForNew(actor: Actor): Promise<string | undefin
   return id;
 }
 
-/** `requireTopic` for filing a radar in it: in a workspace, write on the array is enough. */
+/**
+ * The cascading arrays among `ids`, in an account workspace, with a member from outside it. Their
+ * radars are shared with that member, so filing into one widens who can see the radar beyond the
+ * workspace, and only the array's owner or a workspace admin may decide that.
+ */
+export async function arraysSharedBeyondWorkspace(
+  ids: readonly string[],
+  db: AccessDb = getDb(),
+): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const rows = await db
+    .selectDistinct({ id: schema.topics.id })
+    .from(schema.topics)
+    .innerJoin(schema.topicMembers, eq(schema.topicMembers.topicId, schema.topics.id))
+    .where(
+      and(
+        inArray(schema.topics.id, [...ids]),
+        eq(schema.topics.cascade, true),
+        omrWorkspaceOrg(schema.topics.organizationId),
+        sql`NOT ${inWorkspace(schema.topics.organizationId, schema.topicMembers.userId)}`,
+      ),
+    );
+  return new Set(rows.map((row) => row.id));
+}
+
+/**
+ * Whether filing a radar into this array is open to the caller: in an account workspace write on
+ * the array is enough, unless the array shares its radars with somebody outside the workspace
+ * (`shared`), which takes manage; anywhere else it takes manage. One rule for the door
+ * (`requireTopicToFileInto`) and the picker (`access.canFile`).
+ */
+export function mayFileInto(
+  access: Pick<TopicAccess, 'workspace' | 'canWrite' | 'canManage'>,
+  shared: boolean,
+): boolean {
+  return access.workspace && !shared ? access.canWrite : access.canManage;
+}
+
+/** `requireTopic` for filing a radar in it, by `mayFileInto`. */
 export async function requireTopicToFileInto(id: string, actor: Actor): Promise<TopicAccess> {
   const read = await requireTopic(id, actor, 'read');
-  return requireTopic(id, actor, read.workspace ? 'write' : 'manage');
+  const shared = read.workspace
+    ? (await arraysSharedBeyondWorkspace([read.topic.id])).has(read.topic.id)
+    : false;
+  if (shared && read.canWrite && !read.canManage)
+    throw forbidden(
+      `"${read.topic.name}" shares its radars with people outside this workspace, so only its ` +
+        'owner or a workspace admin can file a radar into it',
+    );
+  return requireTopic(id, actor, read.workspace && !shared ? 'write' : 'manage');
 }
 
 /** Sharing by invitation reaches people outside the account, who would then find nothing (ADR-0035). */

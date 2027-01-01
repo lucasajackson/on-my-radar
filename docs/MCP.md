@@ -445,7 +445,7 @@ repo` when the mirrored file was changed there. Read the code before trusting
 | `set_radar_theme`                            | how the radar's page looks, from a closed vocabulary                                                                                                               |
 | `describe_templates`                         | every template, its lanes, and the rules a custom lane set must satisfy                                                                                            |
 | `set_radar_lanes`                            | give a radar its own lane vocabulary, or restore its template's                                                                                                    |
-| `list_arrays`                                | every array you can reach, its radar count, and whether it cascades                                                                                                |
+| `list_arrays`                                | every array you can reach, its radar count, whether it cascades, and `canFile` (you may put a radar in it)                                                         |
 | `read_array`                                 | one array, plus the radars in it you can already read                                                                                                              |
 | `create_array`                               | a new array; it starts with no members and does not cascade                                                                                                        |
 | `update_array`                               | rename, re-tagline, recolour, archive — never the cascade switch                                                                                                   |
@@ -766,7 +766,7 @@ membership/invitation removal, and webhook changes require `radars:manage`.
   recipient, by email and in-app, which it did not used to when called over MCP.
 - **Arrays group radars, and an array grant is not a radar grant.** An array (a
   group of radars; the code and REST still say `topic`) is a
-  container — "I Am Well Foundation" holding a board, a decision log and a
+  container — "Fernhill Cooperative" holding a board, a decision log and a
   discussion. Sharing an array conveys the _grouping_: the person sees its name
   and the radars in it they have already been given, and nothing else. Only an
   array set to **cascade** turns membership into access to the radars, and that
