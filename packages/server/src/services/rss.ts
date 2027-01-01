@@ -289,7 +289,7 @@ export async function pollFeed(feedId: string, signal?: AbortSignal): Promise<vo
       and(
         eq(schema.radarFeeds.id, feedId),
         sql`omr_account_open(${schema.radarFeeds.createdBy})`,
-        sql`EXISTS(SELECT 1 FROM radars r WHERE r.id=${schema.radarFeeds.radarId} AND omr_account_open(r.owner_id))`,
+        sql`EXISTS(SELECT 1 FROM radars r WHERE r.id=${schema.radarFeeds.radarId} AND omr_container_open(r.owner_id, r.organization_id))`,
       ),
     );
   if (!feed || !feed.enabled || feed.removedAt) return;
@@ -491,7 +491,7 @@ export async function pollDueFeed(signal?: AbortSignal): Promise<number> {
   const result = await getDb().execute<{ id: string }>(sql`
     WITH picked AS (
       SELECT id FROM radar_feeds WHERE enabled AND removed_at IS NULL AND next_poll_at <= now()
-        AND omr_account_open(created_by) AND EXISTS(SELECT 1 FROM radars r WHERE r.id=radar_feeds.radar_id AND omr_account_open(r.owner_id))
+        AND omr_account_open(created_by) AND EXISTS(SELECT 1 FROM radars r WHERE r.id=radar_feeds.radar_id AND omr_container_open(r.owner_id, r.organization_id))
         AND (leased_until IS NULL OR leased_until < now())
       ORDER BY next_poll_at LIMIT 1 FOR UPDATE SKIP LOCKED
     ) UPDATE radar_feeds f SET leased_until = now() + interval '5 minutes'

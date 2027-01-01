@@ -68,6 +68,7 @@ import { getDb, schema, type Db } from '../db/client.js';
 import { ApiError, badRequest, conflict, notFound, type Actor } from '../http.js';
 import { DEAD_LETTER_AT, enqueue, drainOne, registerOutboxHandler } from './outbox.js';
 import {
+  assertMayLeaveWorkspace,
   neverPublic,
   radarReaders,
   reachableAgentQuery,
@@ -2503,6 +2504,8 @@ async function updateBlipOnce(
       // Moving needs write access to the destination too, not just the source.
       await lockRadarForShare(db, input.radarId);
       const target = await requireRadar(input.radarId, actor, 'write', db);
+      // Out of an account workspace is an admin's act, and the same refusal whatever the door.
+      assertMayLeaveWorkspace(home, target.radar.organizationId);
       if (target.radar.kind === 'smart') {
         throw badRequest(`"${target.radar.name}" is a smart radar and cannot hold blips.`);
       }

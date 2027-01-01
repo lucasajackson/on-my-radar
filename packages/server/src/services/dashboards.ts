@@ -15,7 +15,13 @@ import {
 } from '@onmyradar/contract';
 import { getDb, schema } from '../db/client.js';
 import { badRequest, conflict, forbidden, notFound, type Actor } from '../http.js';
-import { inWorkspace, orgAllows, readableRadarIdsFor, requireScope } from './access.js';
+import {
+  inWorkspace,
+  omrWorkspaceOrg,
+  orgAllows,
+  readableRadarIdsFor,
+  requireScope,
+} from './access.js';
 import { resolveSearchQuery } from './search.js';
 import { aggregateDashboardQuery } from './dashboard-aggregates.js';
 import type { z } from 'zod';
@@ -45,17 +51,25 @@ function toDto(row: DashboardRow, widgets: WidgetRow[]): DashboardDto {
 /**
  * The dashboards the caller reaches: their own, in an organization that still lets them own
  * things, and every one in an account workspace they are in, read by any member and changed
- * by an editor or admin while it is active (`access.ts`). In a workspace the workspace rule
- * decides alone, so a viewer who started a dashboard cannot change it.
+ * by an editor or admin while it is active, and deleted only by an admin or by the editor who
+ * started it (`access.ts`). In a workspace the workspace rule decides alone, so a viewer who
+ * started a dashboard cannot change it.
  */
-const ownedBy = (actor: Actor, need: 'read' | 'write' = 'read') =>
+type DashboardNeed = 'read' | 'write' | 'manage';
+const ownedBy = (actor: Actor, need: DashboardNeed = 'read') =>
   or(
     and(
       eq(schema.dashboards.ownerId, actor.user.id),
       orgAllows(schema.dashboards.organizationId, actor.user.id, 'owner'),
-      sql`NOT EXISTS (SELECT 1 FROM organizations o WHERE o.id = ${schema.dashboards.organizationId} AND o.state IS NOT NULL)`,
+      sql`NOT ${omrWorkspaceOrg(schema.dashboards.organizationId)}`,
     ),
     inWorkspace(schema.dashboards.organizationId, actor.user.id, need),
+    need === 'manage'
+      ? and(
+          eq(schema.dashboards.ownerId, actor.user.id),
+          inWorkspace(schema.dashboards.organizationId, actor.user.id, 'write'),
+        )
+      : undefined,
   );
 
 export async function listDashboards(actor: Actor): Promise<DashboardDto[]> {
@@ -119,9 +133,13 @@ export async function createDashboard(actor: Actor, name: string): Promise<Dashb
 async function ownDashboard(
   actor: Actor,
   dashboardId: string,
-  need: 'read' | 'write' = 'write',
+  need: DashboardNeed = 'write',
 ): Promise<DashboardRow> {
-  await requireScope(actor, need, need === 'write' ? 'change a dashboard' : 'read a dashboard');
+  await requireScope(
+    actor,
+    need === 'read' ? 'read' : 'write',
+    need === 'read' ? 'read a dashboard' : 'change a dashboard',
+  );
   if (!idSchema.safeParse(dashboardId).success) throw badRequest('Invalid dashboard ID');
   const rows = await getDb()
     .select()
@@ -131,12 +149,17 @@ async function ownDashboard(
   const row = rows[0];
   if (!row) throw notFound('Dashboard not found');
   // Somebody who reads it in a workspace, but may not change it: told so, not "not found".
-  if (need === 'write') {
-    const [writable] = await getDb()
+  if (need !== 'read') {
+    const [allowed] = await getDb()
       .select({ id: schema.dashboards.id })
       .from(schema.dashboards)
-      .where(and(eq(schema.dashboards.id, row.id), ownedBy(actor, 'write')));
-    if (!writable) throw forbidden('You have read-only access to this dashboard');
+      .where(and(eq(schema.dashboards.id, row.id), ownedBy(actor, need)));
+    if (!allowed)
+      throw forbidden(
+        need === 'write'
+          ? 'You have read-only access to this dashboard'
+          : 'Only an admin, or the person who started it, can delete this dashboard',
+      );
   }
   return row;
 }
@@ -350,7 +373,7 @@ async function assertSourcesReadable(actor: Actor, sources: WidgetSource[]): Pro
 }
 
 export async function deleteDashboard(actor: Actor, dashboardId: string): Promise<void> {
-  const dashboard = await ownDashboard(actor, dashboardId);
+  const dashboard = await ownDashboard(actor, dashboardId, 'manage');
   await getDb().delete(schema.dashboards).where(eq(schema.dashboards.id, dashboard.id));
 }
 
