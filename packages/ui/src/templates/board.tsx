@@ -432,9 +432,9 @@ export function BoardView(props: TemplateViewProps) {
                 <button
                   className="board-column-rail"
                   aria-expanded={false}
-                  // The count is in the name: "Open Blocked, 0 cards" says why an
-                  // empty working lane gave its width to the lanes with work in.
-                  aria-label={`Open ${lane.label}, ${cards.length} ${cards.length === 1 ? 'card' : 'cards'}`}
+                  // It starts with the words on it, so "click Blocked" works by
+                  // voice; the count says why an empty lane gave up its width.
+                  aria-label={`${lane.label} ${cards.length} ${cards.length === 1 ? 'card' : 'cards'}, open lane`}
                   title={[
                     byBudget
                       ? `${lane.label} — no room for it open at this width. Click to open it; the lane you have looked at least will rail.`

@@ -1178,8 +1178,8 @@ export async function runDesktopSweep(
         `${at} the ${rail.label} rail reads as a lane: whole name, count, and a hittable width`,
         rail.labelWhole &&
           rail.width >= 44 &&
-          rail.name.startsWith(`Open ${rail.label}, `) &&
-          /\d+ cards?$/.test(rail.name),
+          rail.name.startsWith(`${rail.label} `) &&
+          /\d+ cards?, open lane$/.test(rail.name),
         rail,
       );
     }
