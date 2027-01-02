@@ -90,6 +90,7 @@ import {
 import { findUserByEmail } from '../auth/accounts.js';
 import { getDb, schema, type Db } from '../db/client.js';
 import { env } from '../env.js';
+import { announce } from '../extensions/notices.js';
 import { badRequest, conflict, forbidden, notFound, tooManyRequests, type Actor } from '../http.js';
 import {
   assertHumanDecision,
@@ -1192,7 +1193,27 @@ export async function updatePrompt(
           clientLabel: connectionOf(actor).label,
         })
         .returning({ id: schema.repoAgentPromptProposals.id });
-      return { proposalId: must(proposal, 'the proposal it just wrote').id };
+      const proposalId = must(proposal, 'the proposal it just wrote').id;
+      const [editor] =
+        editorId && editorId !== agent.id
+          ? await tx
+              .select({ name: schema.repoAgents.name })
+              .from(schema.repoAgents)
+              .where(eq(schema.repoAgents.id, editorId))
+          : [];
+      // It waits on the owner's Activity page without a notification row, so it is announced here.
+      await announce(tx, [
+        {
+          key: `proposal:${proposalId}`,
+          kind: 'prompt_proposal',
+          userId: agent.ownerId,
+          title: `${editor?.name ?? agent.name} proposed a change to ${agent.name}’s prompt`,
+          detail: input.note?.trim() || null,
+          path: `/repo/${agent.id}`,
+          organizationId: agent.organizationId,
+        },
+      ]);
+      return { proposalId };
     }
     return publishPrompt(tx, actor, agent, {
       body: input.body,

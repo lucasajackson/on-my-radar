@@ -71,6 +71,8 @@ import {
 } from '@onmyradar/contract';
 import { getDb, schema, type Db } from '../db/client.js';
 import { badRequest, type Actor } from '../http.js';
+import { announce } from '../extensions/notices.js';
+import type { PersonNotice } from '../extensions/registry.js';
 import { logger } from '../logger.js';
 import { DECISION_LIVE, readDecisionRequestsFor } from './decision-live.js';
 import { enqueue, drainOne, registerOutboxHandler } from './outbox.js';
@@ -380,6 +382,7 @@ async function fanOut(event: FanOut): Promise<void> {
   const [firstRecipient] = recipients;
   if (!firstRecipient) return;
   const jobs: string[] = [];
+  const notices: PersonNotice[] = [];
   await db.transaction(async (tx) => {
     // Serialize due creation against edit/unsubscribe, then check the current
     // schedule again inside the commit that creates the notification.
@@ -483,6 +486,17 @@ async function fanOut(event: FanOut): Promise<void> {
       // the entire point of coalescing — it is also what stops a live thread
       // emitting one email per remark with no scheduler involved.
       if (raw?.inserted) jobs.push(await enqueue(tx, 'notification', { notificationId: raw.id }));
+      // Every event is a notice, a folded one too: `count` never goes back, so it names the event.
+      if (raw && recipient.agentId === null)
+        notices.push({
+          key: `notification:${raw.id}:${raw.count}`,
+          kind: event.kind,
+          userId,
+          title: eventTitle(event, actorKey),
+          detail: event.excerpt,
+          path: pathTo(event.radar?.id, event.blipId, event.topic?.id),
+          organizationId: (event.radar ?? event.topic)?.organizationId ?? null,
+        });
     }
     if (event.eventJobId) {
       await tx
@@ -492,6 +506,7 @@ async function fanOut(event: FanOut): Promise<void> {
         })
         .where(eq(schema.outbox.id, event.eventJobId));
     }
+    await announce(tx, notices);
   });
   // Kicks run after commit; durable rows remain for the worker if a kick is lost. Only the first
   // few are kicked from here: each may hold a mail or push call open for seconds, and a radar
@@ -719,11 +734,18 @@ async function stampEmailed(id: string): Promise<void> {
  * `/topic/` either way).
  */
 function notificationHref(dto: NotificationDto, native = false): string {
-  const base = env().APP_URL;
-  if (dto.radar && dto.blipId) return `${base}/radar/${dto.radar.id}?blip=${dto.blipId}`;
-  if (dto.radar) return `${base}/radar/${dto.radar.id}`;
-  if (dto.topic) return `${base}/${native ? 'topic' : 'array'}/${dto.topic.id}`;
-  return `${base}/notifications`;
+  return env().APP_URL + pathTo(dto.radar?.id, dto.blipId, dto.topic?.id, native);
+}
+
+function pathTo(
+  radarId: string | null | undefined,
+  blipId: string | null | undefined,
+  topicId: string | null | undefined,
+  native = false,
+): string {
+  if (radarId) return `/radar/${radarId}${blipId ? `?blip=${blipId}` : ''}`;
+  if (topicId) return `/${native ? 'topic' : 'array'}/${topicId}`;
+  return '/notifications';
 }
 
 /**
@@ -1332,7 +1354,10 @@ function decodeNotificationCursor(raw: string): Cursor | null {
  * over MCP gets the sentence a person would see instead of a bag of ids it has
  * to narrate for itself.
  */
-function renderTitle(row: NotificationRow, actors: NotificationPrincipalDto[]): string {
+function renderTitle(
+  row: Pick<NotificationRow, 'kind' | 'subject' | 'count' | 'attributedEventCount'>,
+  actors: NotificationPrincipalDto[],
+): string {
   if (row.kind === 'subscription_failed')
     return `Outbound delivery paused: ${row.subject ?? 'subscription'}`;
   if (row.kind === 'email_received') return `New email in ${row.subject ?? 'your radar'}`;
@@ -1380,6 +1405,22 @@ function renderTitle(row: NotificationRow, actors: NotificationPrincipalDto[]): 
       quoted(row.subject),
     )}${unattributed ? ` · ${row.count} event${row.count === 1 ? '' : 's'}, including unattributed earlier activity` : ''}`;
 }
+
+/** The sentence for one event alone, whatever its line has folded: a listener is told each by itself. */
+function eventTitle(event: FanOut, actorKey: string): string {
+  const { agent, user } = event.actor;
+  const who: NotificationPrincipalDto =
+    agent && actorKey === `agent:${agent.agentId}`
+      ? { kind: 'agent', id: agent.agentId, displayName: agent.name }
+      : { kind: 'human', id: user.id, displayName: displayName(user) };
+  return renderTitle(
+    { kind: event.kind, subject: event.subject, count: 1, attributedEventCount: 1 },
+    [who],
+  );
+}
+
+const displayName = (person: { name: string | null; email: string }) =>
+  person.name ?? person.email.split('@')[0] ?? 'Someone';
 
 function quoted(subject: string | null): string {
   return subject ? `“${subject}”` : 'it';
@@ -1483,9 +1524,7 @@ async function hydrate(
       return {
         kind: 'human',
         id,
-        displayName: person
-          ? (person.name ?? person.email.split('@')[0] ?? 'Someone')
-          : 'Former participant',
+        displayName: person ? displayName(person) : 'Former participant',
       };
     });
 

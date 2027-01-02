@@ -35,6 +35,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { Empty, RadarGlyph, Spinner } from '../components/primitives';
 import { useNotificationCounts } from '../components/notifications';
+import { hostShowsActivity } from '../extensions';
 import { NewRadarDialog, NewTopicDialog } from '../components/radar-dialogs';
 import { useDocumentTitle } from '../lib/title';
 
@@ -155,24 +156,26 @@ export function RadarsRoute() {
             </span>
           </Link>
         </li>
-        <li>
-          <Link to="/notifications" className="radar-row">
-            <span className="shrink-0 text-[color:var(--omr-text-muted)]">
-              <Bell className="h-5 w-5" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-[15px] font-medium">Activity</span>
-              <span className="instrument mt-0.5 block">
-                {(counts?.total ?? 0) > 0 ? `${counts?.total} unread` : 'Recent updates'}
+        {hostShowsActivity() ? null : (
+          <li>
+            <Link to="/notifications" className="radar-row">
+              <span className="shrink-0 text-[color:var(--omr-text-muted)]">
+                <Bell className="h-5 w-5" />
               </span>
-            </span>
-            {(counts?.total ?? 0) > 0 ? (
-              <span className="notification-badge">
-                {(counts?.total ?? 0) > 99 ? '99+' : counts?.total}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[15px] font-medium">Activity</span>
+                <span className="instrument mt-0.5 block">
+                  {(counts?.total ?? 0) > 0 ? `${counts?.total} unread` : 'Recent updates'}
+                </span>
               </span>
-            ) : null}
-          </Link>
-        </li>
+              {(counts?.total ?? 0) > 0 ? (
+                <span className="notification-badge">
+                  {(counts?.total ?? 0) > 99 ? '99+' : counts?.total}
+                </span>
+              ) : null}
+            </Link>
+          </li>
+        )}
         {dropBox ? (
           <RadarRow
             radar={dropBox}

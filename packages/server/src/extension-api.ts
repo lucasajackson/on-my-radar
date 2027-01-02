@@ -15,6 +15,8 @@ export type {
   ExtensionRoute,
   ExtensionTool,
   LoginMethod,
+  NoticeTx,
+  PersonNotice,
   ServerExtension,
   SignInCopy,
   WorkerLane,

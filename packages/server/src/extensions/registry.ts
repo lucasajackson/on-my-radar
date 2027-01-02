@@ -22,10 +22,11 @@
  * State lives here and validation in `install.ts`, so the service modules that read the
  * registry (accounts, the auth middleware) never import the modules validation needs.
  */
-import type { RadarTemplateDef } from '@onmyradar/contract';
+import type { NotificationKind, RadarTemplateDef } from '@onmyradar/contract';
 import type { Hono } from 'hono';
 import type { ToolAnnotations, CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import type { z } from 'zod';
+import type { Db } from '../db/client.js';
 import type { Actor, AppEnv } from '../http.js';
 import type { ExportTablePolicy } from '../services/account-export-tables.js';
 
@@ -152,6 +153,29 @@ export interface SignInCopy {
   url: string;
 }
 
+/** The open transaction a notice is given in; what the listener writes commits or goes with it. */
+export type NoticeTx = Parameters<Parameters<Db['transaction']>[0]>[0];
+
+/**
+ * One thing a person was just told: an event on their Activity page. Several events can share a
+ * line there ("left 3 comments"); each is a notice of its own, with its own words. Never one that
+ * is addressed to an agent.
+ */
+export interface PersonNotice {
+  /** Unique to this event, for good: `notification:<id>:<n>`, the line and which event of it, or `proposal:<id>`. */
+  key: string;
+  /** A notification's kind, or a proposed change to a prompt, which waits on the page without a line of its own. */
+  kind: NotificationKind | 'prompt_proposal';
+  userId: string;
+  /** One plain sentence. */
+  title: string;
+  detail: string | null;
+  /** Where it opens, a path in the web app. */
+  path: string;
+  /** The organization that holds what it is about. */
+  organizationId: string | null;
+}
+
 export interface ServerExtension {
   /** Lower-case kebab. */
   name: string;
@@ -170,6 +194,13 @@ export interface ServerExtension {
   /** Tables the extension owns, classified for the account export. */
   exportTables?: readonly ExportTablePolicy[];
   hooks?: ExtensionHooks;
+  /**
+   * Called for each thing a person is told (`PersonNotice`), last in the transaction that records
+   * it and in a savepoint of its own (`notices.ts`). It adds rows of the extension's own; a failure
+   * is logged and costs the person's notification, and the act behind it, nothing. It decides
+   * nothing: who is told, and the email and push, are settled before it.
+   */
+  onNotice?: (tx: NoticeTx, notice: PersonNotice) => Promise<void>;
   /** The approval email's sign-in wording and link. At most one extension. */
   signIn?: SignInCopy;
 }

@@ -26,6 +26,7 @@ import { WidgetEditor, QueryWidget } from '../components/dashboard-widgets';
 import { addWidget, arrangeWidgets, tabContents, widgetLayout } from '../lib/dashboard';
 import { DashboardGrid, type GridItem } from '../components/dashboard-grid';
 import { NotificationWidget } from '../components/notifications';
+import { hostShowsActivity } from '../extensions';
 import { ConfirmDialog, Empty, Modal, RadarGlyph, Spinner, notify } from '../components/primitives';
 import { focusWhenPresent } from '../lib/focus';
 import { useDocumentTitle } from '../lib/title';
@@ -162,7 +163,7 @@ export function HomeRoute() {
         deliberately — activity is not per-tab, and duplicating it into every tab
         would make clearing it on one look like it failed on the others.
       */}
-      <NotificationWidget />
+      {hostShowsActivity() ? null : <NotificationWidget />}
 
       <div className="dashboard-navigation">
         <div className="dashboard-tab-strip scroll-area">

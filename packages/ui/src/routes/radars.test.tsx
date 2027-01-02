@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { RadarDto, SessionWorkspaceDto } from '@onmyradar/contract';
+import { registerUiExtensions, resetUiExtensionsForTesting } from '../extensions';
 import { RadarsRoute } from './radars';
 
 vi.mock('@tanstack/react-router', () => ({
@@ -63,4 +64,17 @@ it('offers the drop box, and your own beside the workspace', async () => {
   const text = await render({ id: 'w1', name: 'Example Co', state: 'active' });
   for (const part of ['Unsorted blips', 'Yours', 'No radars yet.', 'Example Co', 'Shared work'])
     expect(text).toContain(part);
+});
+
+it('has an Activity row, except while a host’s frame shows what people are told', async () => {
+  let shown = false;
+  resetUiExtensionsForTesting();
+  registerUiExtensions([{ name: 'host', showsActivity: () => shown }]);
+  try {
+    expect(await render(null)).toContain('Activity');
+    shown = true;
+    expect(await render(null)).not.toContain('Activity');
+  } finally {
+    resetUiExtensionsForTesting();
+  }
 });

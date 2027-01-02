@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { DashboardDto } from '@onmyradar/contract';
 import { api } from '../lib/api';
 import { must } from '../lib/must';
+import { registerUiExtensions, resetUiExtensionsForTesting } from '../extensions';
 import { HomeRoute } from './home';
 
 vi.mock('@tanstack/react-router', () => ({
@@ -17,7 +18,9 @@ vi.mock('../lib/session', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useRadars: () => ({ data: { radars: [] }, isPending: false }),
 }));
-vi.mock('../components/notifications', () => ({ NotificationWidget: () => null }));
+vi.mock('../components/notifications', () => ({
+  NotificationWidget: () => <section>Activity</section>,
+}));
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -76,5 +79,35 @@ it('after deleting a tab, focus is on the neighbouring tab — never on a Delete
   } finally {
     await act(async () => root.unmount());
     host.remove();
+  }
+});
+
+it.each([
+  [false, true],
+  [true, false],
+])('with a host that shows activity %s, the Activity panel is there: %s', async (host, panel) => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  vi.spyOn(api.dashboards, 'list').mockResolvedValue({ dashboards: [tab('main', 'Main')] });
+  resetUiExtensionsForTesting();
+  if (host) registerUiExtensions([{ name: 'host', showsActivity: true }]);
+  const node = document.createElement('div');
+  document.body.append(node);
+  const root = createRoot(node);
+  try {
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={new QueryClient()}>
+          <HomeRoute />
+        </QueryClientProvider>,
+      ),
+    );
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(node.textContent).toContain('Main');
+    expect(node.textContent.includes('Activity')).toBe(panel);
+  } finally {
+    await act(async () => root.unmount());
+    resetUiExtensionsForTesting();
   }
 });

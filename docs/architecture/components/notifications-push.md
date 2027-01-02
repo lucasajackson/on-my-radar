@@ -20,6 +20,7 @@ Turns domain events into coalesced per-user notification rows and delivers them:
 - A `due` reminder is revalidated at queue time and send time and expires one hour after its time (`services/reminders.ts`).
 - Device registration is human-only, needs a live session of the matching client, and is limited to 120 registrations per session per hour and 20 active devices per user (`services/push-devices.ts`).
 - Notifications addressed to an agent are queue rows and are never emailed or pushed (`deliver`).
+- An installed extension can listen (`ServerExtension.onNotice`): each event that reaches a person, a folded one included, is one notice with its own key and words, never one addressed to an agent. It is called last in the transaction that records the event, each call in its own savepoint, so a listener that fails costs the row nothing (`extensions/notices.ts`; `notices.test.ts`).
 - Read notifications older than 60 days are purged by the worker, as are push receipts 30 days after they expire and session-less push subscriptions older than 30 days.
 
 ## 2. Owned data

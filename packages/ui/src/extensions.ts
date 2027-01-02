@@ -59,6 +59,13 @@ export interface UiExtension {
    */
   ownsAccountMenu?: boolean | (() => boolean);
   /**
+   * The host's frame shows people what they are told. Core then draws no Activity panel on the
+   * dashboard and no Activity row on All radars; the page itself stays at `/notifications`.
+   * Self-hosted core leaves it unset. A host with more than one frame passes a function, asked
+   * each time either is drawn: true only while the frame that shows it is up.
+   */
+  showsActivity?: boolean | (() => boolean);
+  /**
    * The page for an address that is nothing, which core draws inside the signed-in frame (a
    * signed-out visitor still gets the bare page). It is handed core's own page, to render for any
    * session it leaves alone. Core's page stands when none is registered. One extension at most.
@@ -204,6 +211,13 @@ export function hostOwnsTheme(): boolean {
 export function hostOwnsAccountMenu(): boolean {
   return registered.some((e) =>
     typeof e.ownsAccountMenu === 'function' ? e.ownsAccountMenu() : e.ownsAccountMenu === true,
+  );
+}
+
+/** True when a registered extension's frame shows people what they are told, so core draws Activity only on its page. */
+export function hostShowsActivity(): boolean {
+  return registered.some((e) =>
+    typeof e.showsActivity === 'function' ? e.showsActivity() : e.showsActivity === true,
   );
 }
 

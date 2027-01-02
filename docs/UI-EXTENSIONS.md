@@ -30,16 +30,17 @@ anything, `$` the rest).
 
 ## What an extension adds
 
-| Slot                | What it is                                                                                                                        |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `routes`            | Pages beside `/login`, outside the signed-in frame.                                                                               |
-| `settingsSections`  | Account settings sections, each at `/settings/<key>`, after the core's.                                                           |
-| `radarSettingsTabs` | Tabs on a radar's settings page, after the core's, at `?section=<key>`. `when(radar)` says whether a radar shows the tab.         |
-| `connectionsPanels` | Panels at the foot of Settings → Connections. Each renders `null` when it should not show.                                        |
-| `views`             | Views for layouts the core does not draw. A layout nobody draws renders as the stream.                                            |
-| `theme`             | The build's theme: its `--omr-*` values (see `THEMING.md`). Its CSS is pre-built and imported by the build in `@layer omr-theme`. |
-| `ownsTheme`         | The host stores and applies the colour scheme, so Settings shows no Appearance picker and the account's setting is not applied.   |
-| `ownsAccountMenu`   | The host's frame has the account menu, so Settings shows no Account card. A function is asked each time Settings draws.           |
+| Slot                | What it is                                                                                                                                              |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `routes`            | Pages beside `/login`, outside the signed-in frame.                                                                                                     |
+| `settingsSections`  | Account settings sections, each at `/settings/<key>`, after the core's.                                                                                 |
+| `radarSettingsTabs` | Tabs on a radar's settings page, after the core's, at `?section=<key>`. `when(radar)` says whether a radar shows the tab.                               |
+| `connectionsPanels` | Panels at the foot of Settings → Connections. Each renders `null` when it should not show.                                                              |
+| `views`             | Views for layouts the core does not draw. A layout nobody draws renders as the stream.                                                                  |
+| `theme`             | The build's theme: its `--omr-*` values (see `THEMING.md`). Its CSS is pre-built and imported by the build in `@layer omr-theme`.                       |
+| `ownsTheme`         | The host stores and applies the colour scheme, so Settings shows no Appearance picker and the account's setting is not applied.                         |
+| `ownsAccountMenu`   | The host's frame has the account menu, so Settings shows no Account card. A function is asked each time Settings draws.                                 |
+| `showsActivity`     | The host's frame shows what people are told, so the dashboard has no Activity panel and All radars no Activity row. The page stays at `/notifications`. |
 
 ## What an extension may draw in the core's place
 

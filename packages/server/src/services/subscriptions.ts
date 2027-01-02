@@ -9,6 +9,7 @@ import {
   type SubscriptionPayload,
 } from '@onmyradar/contract';
 import { getDb, schema, type Db } from '../db/client.js';
+import { announce } from '../extensions/notices.js';
 import { ApiError, badRequest, notFound, type Actor } from '../http.js';
 import { assertHumanDecision, requireRadar } from './access.js';
 import { recordAudit } from './audit.js';
@@ -463,16 +464,36 @@ export async function drainSubscriptionDeliveries(): Promise<number> {
       await tx
         .delete(schema.subscriptionDeliveries)
         .where(eq(schema.subscriptionDeliveries.subscriptionId, subscription.id));
-      if (subscription.enabled)
-        await tx.insert(schema.notifications).values({
-          userId: subscription.createdBy,
-          radarId: subscription.radarId,
-          kind: 'subscription_failed',
-          groupKey: `subscription:${subscription.id}:${randomUUID()}`,
-          subject: subscription.name,
-          excerpt:
-            'Outbound delivery paused after six failed attempts. Check Webhooks in radar settings, then resume.',
-        });
+      if (subscription.enabled) {
+        const [told] = await tx
+          .insert(schema.notifications)
+          .values({
+            userId: subscription.createdBy,
+            radarId: subscription.radarId,
+            kind: 'subscription_failed',
+            groupKey: `subscription:${subscription.id}:${randomUUID()}`,
+            subject: subscription.name,
+            excerpt:
+              'Outbound delivery paused after six failed attempts. Check Webhooks in radar settings, then resume.',
+          })
+          .returning();
+        const [radar] = await tx
+          .select({ organizationId: schema.radars.organizationId })
+          .from(schema.radars)
+          .where(eq(schema.radars.id, subscription.radarId));
+        if (told)
+          await announce(tx, [
+            {
+              key: `notification:${told.id}:1`,
+              kind: 'subscription_failed',
+              userId: told.userId,
+              title: `Outbound delivery paused: ${subscription.name}`,
+              detail: told.excerpt,
+              path: `/radar/${subscription.radarId}`,
+              organizationId: radar?.organizationId ?? null,
+            },
+          ]);
+      }
     } else
       await tx
         .update(schema.subscriptionDeliveries)
