@@ -140,6 +140,17 @@ it('a switch this person cannot make is said, not offered', async () => {
   expect(node.querySelector('button')).toBeNull();
 });
 
+it('when it cannot be told whether they can switch, that is logged and the button is drawn', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const broken = new Error('broken');
+  registerUiExtensions([
+    { name: 'a-build', switchWorkspace: vi.fn(), switchRefusal: () => Promise.reject(broken) },
+  ]);
+  const node = await draw(<QueryError error={elsewhere} resource="Radar" retry={vi.fn()} />);
+  await act(async () => vi.waitFor(() => expect(node.querySelector('button')).not.toBeNull()));
+  expect(log).toHaveBeenCalledWith(expect.any(String), broken);
+});
+
 it('a refusal that is not about a workspace reads as it always did', async () => {
   const node = await draw(
     <QueryError

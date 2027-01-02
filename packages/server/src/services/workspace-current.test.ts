@@ -235,7 +235,8 @@ describe.skipIf(!process.env['DATABASE_URL'])('the current workspace (real postg
     }
   });
 
-  // Written against the release before too, and holds on both.
+  // Written against the release before too, and holds on both, but for their own smart radar: it did
+  // not show their own beside the workspace's then.
   it('what opens by link in a switched-off workspace still shows all it holds, to read', async () => {
     const first = (await browser('alice', one)).cookie;
     const put = (path: string, body: unknown) => asBrowser(first, 'PUT', path, body);
@@ -247,7 +248,28 @@ describe.skipIf(!process.env['DATABASE_URL'])('the current workspace (real postg
       await made('/radars/smart', { name: 'Linked smart', filter: { tags: ['linked'] } })
     )['radar'].id;
     await put(`/radars/${radar}/topic`, { topicId: array });
-    await createBlip(actor.alice, radar, { body: 'quagga in the linked radar #linked' });
+    await createBlip(actor.alice, radar, { body: 'quagga in the linked radar #linked #both' });
+    const mine = (
+      await json(
+        await asBrowser(first, 'POST', '/radars/smart', {
+          name: 'My smart',
+          filter: { tags: ['both'] },
+        }),
+      )
+    )['radar'].id;
+    const note = (await createBlip(actor.alice, personal, { body: 'okapi of my own #both' })).id;
+    /** Their own smart radar: its count, its page, and a search held to it. */
+    const own = async () => {
+      const get = async (path: string) => json(await asBrowser(first, 'GET', path));
+      const bodies = (page: Record<string, any>) =>
+        (page['items'] as { body: string }[]).map((b) => b.body.split(' ')[0]).sort();
+      return [
+        (await get(`/radars/${mine}`))['radar'].blipCount as number,
+        bodies(await get(`/radars/${mine}/blips`)),
+        bodies(await get(`/search?q=tag%3Aboth&radarId=${mine}`)),
+      ];
+    };
+    expect(await own()).toEqual([2, ['okapi', 'quagga'], ['okapi', 'quagga']]);
     await setWorkspaceState('ref-one', 'read_only');
     try {
       const opened = await json(await asBrowser(first, 'GET', `/arrays/${array}`));
@@ -268,9 +290,17 @@ describe.skipIf(!process.env['DATABASE_URL'])('the current workspace (real postg
           );
           expect(found['items'], `${q} in ${id}`).toHaveLength(1);
         }
+      // Their own smart radar is in no workspace: it leaves the switched-off one out, as the lists do.
+      expect(await own()).toEqual([1, ['okapi'], ['okapi']]);
     } finally {
       await setWorkspaceState('ref-one', 'active');
-      for (const path of [`/radars/${smart}`, `/radars/${radar}`, `/arrays/${array}`])
+      for (const path of [
+        `/blips/${note}`,
+        `/radars/${mine}`,
+        `/radars/${smart}`,
+        `/radars/${radar}`,
+        `/arrays/${array}`,
+      ])
         await asBrowser(first, 'DELETE', path);
     }
   });

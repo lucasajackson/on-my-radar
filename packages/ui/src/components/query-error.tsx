@@ -23,7 +23,16 @@ function SwitchPrompt({ error, resource }: { error: ApiError; resource: string }
   const ask = uiSwitchRefusal();
   const { data: refusal, isLoading } = useQuery({
     queryKey: ['switch-refusal', target.id],
-    queryFn: () => ask?.(target.id) ?? null,
+    queryFn: async () => {
+      try {
+        return (await ask?.(target.id)) ?? null;
+      } catch (err) {
+        // Not knowing is no reason to withhold the button: the switch itself still says why it failed.
+        // eslint-disable-next-line no-console
+        console.error('Could not ask whether this person can switch', err);
+        return null;
+      }
+    },
     enabled: Boolean(ask),
     retry: false,
     gcTime: 0,

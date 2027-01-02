@@ -72,6 +72,7 @@ import {
   neverPublic,
   radarReaders,
   reachableAgentQuery,
+  listedRadarIdsFor,
   readableRadarIdsFor,
   requireRadar,
   type HelpdeskAccess,
@@ -849,7 +850,9 @@ export async function resolveRadarScope(
   if (!actor) return { radarIds: [], saved: null };
 
   const saved = access.radar.filter ?? null;
-  let radarIds = await readableRadarIdsFor(actor);
+  // One in a switched-off workspace still shows that workspace's. Any other leaves them out, as the lists do.
+  const opened = access.radar.organizationId === actor.workspace;
+  let radarIds = await (opened ? readableRadarIdsFor : listedRadarIdsFor)(actor);
   if (saved?.radarIds?.length) {
     // Intersect, never union: naming a radar in the filter can only narrow what
     // the caller could already read.
