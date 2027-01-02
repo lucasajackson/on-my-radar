@@ -261,10 +261,15 @@ export async function getTopicDto(access: TopicAccess, actor: Actor): Promise<To
   );
 }
 
-export async function createTopic(actor: Actor, input: CreateTopicInput): Promise<TopicDto> {
+/** `workspace`: the account workspace it is started in; left out, it is the person's own. */
+export async function createTopic(
+  actor: Actor,
+  input: CreateTopicInput,
+  workspace?: string | null,
+): Promise<TopicDto> {
   // Nothing to clamp yet — see the same note on `createRadar`.
   await requireScope(actor, 'write', 'create an array');
-  const organizationId = await organizationForNew(actor);
+  const organizationId = await organizationForNew(actor, workspace);
   const [topic] = await withUniqueSlug(input.name, 'topics_owner_slug_key', (slug) =>
     getDb()
       .insert(schema.topics)

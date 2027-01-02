@@ -3,10 +3,17 @@ import { createContext, useContext, useEffect, useRef, type ReactNode } from 're
 import {
   useQuery,
   useQueryClient,
+  type Query,
   type QueryClient,
   type UseQueryResult,
 } from '@tanstack/react-query';
-import type { RadarDto, SessionWorkspaceDto, TopicDto, UserDto } from '@onmyradar/contract';
+import type {
+  RadarDto,
+  SessionWorkspaceDto,
+  TopicDto,
+  UserDto,
+  WorkspaceRefDto,
+} from '@onmyradar/contract';
 import { useNavigate } from '@tanstack/react-router';
 import { hostOwnsTheme } from '../extensions';
 import { ApiError, api, showWorkspace } from './api';
@@ -72,7 +79,7 @@ export const queryKeys = {
 
 interface SessionValue {
   user: UserDto | null;
-  /** The account workspace this browser is in; null is Personal (and every token-less signed-out state). */
+  /** The account workspace this browser is in; null is none (and every signed-out state). */
   workspace: SessionWorkspaceDto | null;
   loading: boolean;
   error: Error | null;
@@ -112,14 +119,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     seen.current = me;
   }, [me, client]);
   // Every write names the workspace this page shows, and a change made in another tab replaces
-  // what this one holds, which belonged to the old workspace.
+  // what this one holds, some of which belonged to the old workspace.
   const workspace = query.data?.workspace ?? null;
   const shown = useRef<string | null | undefined>(undefined);
   useEffect(() => {
     if (!query.data) return;
     showWorkspace(workspace?.id ?? null);
+    const held = { predicate: (q: Query) => q.queryKey[0] !== queryKeys.session[0] };
     if (shown.current !== undefined && shown.current !== (workspace?.id ?? null))
-      void client.resetQueries({ predicate: (q) => q.queryKey[0] !== queryKeys.session[0] });
+      // Out of none, nothing the page shows is left behind: the workspace's own is read beside it.
+      void (shown.current === null ? client.invalidateQueries(held) : client.resetQueries(held));
     shown.current = workspace?.id ?? null;
   }, [query.data, workspace?.id, client]);
   // The account's Light or Dark follows it to every browser it signs in on; System, the
@@ -295,6 +304,22 @@ export function groupByTopic(radars: RadarDto[]): {
     ungrouped,
   };
 }
+
+/**
+ * The workspace listed beside what is your own: the one this browser is in, unless it is switched
+ * off. Null draws one unnamed list, which is all there is without workspaces.
+ */
+export function useListedWorkspace(): WorkspaceRefDto | null {
+  const { workspace } = useSession();
+  return workspace?.state === 'active' ? workspace : null;
+}
+
+/** Whether a radar or array is in this place: a workspace's id, or null for your own. */
+export const isIn = (item: { workspace?: WorkspaceRefDto }, place: string | null): boolean =>
+  (item.workspace?.id ?? null) === place;
+
+/** What a list calls a place. Your own includes what was shared with you one to one. */
+export const placeName = (workspace: WorkspaceRefDto | null): string => workspace?.name ?? 'Yours';
 
 /**
  * The account's drop box, brought into existence on the first page load.

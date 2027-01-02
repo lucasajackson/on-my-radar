@@ -402,7 +402,7 @@ export async function listRadars(
             ? inArray(schema.radars.id, [...fence.keys()])
             : sql`false`
           : undefined,
-        // The browser's current workspace (ADR-0035): its radars, or Personal's.
+        // Their own, and the browser's current workspace's (ADR-0035).
         inCurrentWorkspace(actor, schema.radars.organizationId),
         options.includeArchived ? undefined : eq(schema.radars.archived, false),
         options.template ? eq(schema.radars.template, options.template) : undefined,
@@ -808,7 +808,12 @@ function newTemplateConfig(
   return { ...config, lanes: check.lanes, defaultStatus: check.defaultStatus };
 }
 
-export async function createRadar(actor: Actor, input: CreateRadarInput): Promise<RadarDto> {
+/** `workspace`: the account workspace it is started in; left out, it is the person's own. */
+export async function createRadar(
+  actor: Actor,
+  input: CreateRadarInput,
+  workspace?: string | null,
+): Promise<RadarDto> {
   // No radar exists yet, so there is nothing for the clamp in `access.ts` to
   // narrow — the ceiling has to be asked about directly. `write` rather than
   // `manage`: a new radar is a container for your own capture and grants nobody
@@ -822,8 +827,10 @@ export async function createRadar(actor: Actor, input: CreateRadarInput): Promis
   const topic = input.topicId ? await requireTopicToFileInto(input.topicId, actor) : null;
   if (topic)
     await assertMayFileInto(actor, topic.topic, { name: input.name, ownerId: actor.user.id });
-  // A radar goes in its array's organization, else the workspace the browser is in.
-  const organizationId = topic ? topic.topic.organizationId : await organizationForNew(actor);
+  // A radar goes in its array's organization, else where it was started.
+  const organizationId = topic
+    ? topic.topic.organizationId
+    : await organizationForNew(actor, workspace);
   const [radar] = await withUniqueSlug(input.name, 'radars_owner_slug_key', (slug) =>
     getDb().transaction(async (tx) => {
       await lockOwner(tx, actor.user.id);
@@ -945,6 +952,7 @@ function normalizeFilter(filter: SmartFilterInput): SmartFilter {
 export async function createSmartRadar(
   actor: Actor,
   input: CreateSmartRadarInput,
+  workspace?: string | null,
 ): Promise<RadarDto> {
   await requireScope(actor, 'write', 'create a smart radar');
   if (input.template && isClientFacingTemplate(input.template)) {
@@ -957,7 +965,7 @@ export async function createSmartRadar(
     { isDropBox: false, kind: 'smart', name: input.name },
     input.topicId ?? null,
   );
-  const organizationId = await organizationForNew(actor);
+  const organizationId = await organizationForNew(actor, workspace);
 
   const [radar] = await withUniqueSlug(input.name, 'radars_owner_slug_key', (slug) =>
     getDb().transaction(async (tx) => {

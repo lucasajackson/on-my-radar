@@ -89,7 +89,7 @@ export interface ResolvedSession {
   client: SessionClient;
   /** Its expiry was just pushed out; a browser is then handed the cookie again. */
   renewed: boolean;
-  /** The account workspace the session is in while its owner is still a member of it; null is Personal. */
+  /** The account workspace the session is in while its owner is still a member of it; null is none. */
   workspaceId: string | null;
 }
 
@@ -104,7 +104,7 @@ export async function resolveSession(
       session: schema.sessions,
       user: schema.users,
       // A workspace counts only while they are an active member of it: one who was removed
-      // is in Personal on their next request, with nothing to clean up (as in `access.ts`).
+      // is in none on their next request, with nothing to clean up (as in `access.ts`).
       workspaceId: sql<string | null>`(SELECT o.id FROM organizations o
         JOIN memberships m ON m.org_id = o.id AND m.user_id = ${schema.sessions.userId}
         WHERE o.id = ${schema.sessions.workspaceId} AND o.state IS NOT NULL

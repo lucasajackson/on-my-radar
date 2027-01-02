@@ -15,6 +15,6 @@ workspaceRoutes.put('/current', async (c) => {
   const { workspace } = await readJson(c, setCurrentWorkspaceSchema);
   const chosen = await setCurrentWorkspace(actor.sessionId, actor.user.id, workspace);
   return c.json({
-    workspace: chosen ? { id: chosen.id, name: chosen.name, state: chosen.state } : null,
+    workspace: chosen && { id: chosen.id, name: chosen.name, state: chosen.state },
   });
 });

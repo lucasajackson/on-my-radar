@@ -75,6 +75,7 @@ import type {
   WebhookDto,
   CreateBlipRequest,
   CreateRadarRequest,
+  StartedIn,
   CreateRepoAgentRequest,
   CreateTopicRequest,
   CreateWebhookRequest,
@@ -185,7 +186,7 @@ function errorEnvelope(payload: unknown): Partial<ApiErrorDto['error']> {
 }
 
 /**
- * The workspace this page is showing (an id, or null for Personal; undefined until the session
+ * The workspace this page is showing (an id, or null for none; undefined until the session
  * has said). A write names it (`X-Workspace`), so one sent from a tab the session has since left
  * is refused by the server (409 `workspace_changed`) rather than filed in the wrong place.
  */
@@ -455,8 +456,8 @@ export const api = {
       ),
   },
   workspaces: {
-    /** Choose the workspace this browser is in; null is Personal. */
-    choose: (workspace: string | null) =>
+    /** Choose the workspace this browser is in. */
+    choose: (workspace: string) =>
       put<{ workspace: SessionWorkspaceDto | null }>('/api/workspaces/current', { workspace }),
   },
   auth: {
@@ -499,8 +500,9 @@ export const api = {
     list: (includeArchived = false) =>
       get<{ radars: RadarDto[] }>(`/api/radars${includeArchived ? '?archived=true' : ''}`),
     get: (id: string) => get<{ radar: RadarDto }>(`/api/radars/${seg(id)}`),
-    create: (input: CreateRadarRequest) => post<{ radar: RadarDto }>('/api/radars', input),
-    createSmart: (input: { name: string; filter: SmartFilter } & Record<string, unknown>) =>
+    create: (input: CreateRadarRequest & StartedIn) =>
+      post<{ radar: RadarDto }>('/api/radars', input),
+    createSmart: (input: { name: string; filter: SmartFilter } & StartedIn) =>
       post<{ radar: RadarDto }>('/api/radars/smart', input),
     /** Created on first ask; safe to call whenever the drop box is needed. */
     dropBox: () => get<{ radar: RadarDto }>('/api/radars/drop-box'),
@@ -639,7 +641,8 @@ export const api = {
       get<{ topics: TopicDto[] }>(`/api/topics${includeArchived ? '?archived=true' : ''}`),
     /** The topic plus the radars in it **the caller can read** — never the rest. */
     get: (id: string) => get<{ topic: TopicDto; radars: RadarDto[] }>(`/api/topics/${seg(id)}`),
-    create: (input: CreateTopicRequest) => post<{ topic: TopicDto }>('/api/topics', input),
+    create: (input: CreateTopicRequest & StartedIn) =>
+      post<{ topic: TopicDto }>('/api/topics', input),
     update: (id: string, input: UpdateTopicRequest) =>
       patch<{ topic: TopicDto }>(`/api/topics/${seg(id)}`, input),
     remove: (id: string) => del<{ radarsFreed: number }>(`/api/topics/${seg(id)}`),

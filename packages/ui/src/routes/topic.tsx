@@ -57,7 +57,7 @@ import { useDocumentTitle } from '../lib/title';
 
 export function TopicRoute() {
   const { topicId } = useParams({ from: '/_app/array/$topicId' });
-  const { user, workspace } = useSession();
+  const { user } = useSession();
   const active = Boolean(user && user.state === 'active');
   const client = useQueryClient();
   const navigate = useNavigate();
@@ -315,8 +315,8 @@ export function TopicRoute() {
       ) : (
         <Section title="Your access">
           <p className="text-[14px] text-[color:var(--omr-text-muted)]">
-            {workspace
-              ? `Everyone in ${workspace.name} can open every radar in ${topic.name}.`
+            {topic.workspace
+              ? `Everyone in ${topic.workspace.name} can open every radar in ${topic.name}.`
               : topic.cascade
                 ? `You reach every radar in ${topic.name} because it is shared throughout.`
                 : `Being in ${topic.name} groups the radars you have been given. It does not give ` +
@@ -342,6 +342,7 @@ export function TopicRoute() {
       {creating ? (
         <NewRadarDialog
           initialTopicId={topic.id}
+          initialPlace={topic.workspace?.id ?? null}
           onClose={() => setCreating(false)}
           onCreated={(radar) => {
             setCreating(false);

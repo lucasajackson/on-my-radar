@@ -18,7 +18,7 @@ function SwitchPrompt({ error, resource }: { error: ApiError; resource: string }
     <div role="alert">
       <Empty
         title={`This ${resource.toLowerCase()} is in ${target.name}`}
-        hint={`You're in ${workspace?.name ?? 'Personal'}.`}
+        hint={workspace ? `You're in ${workspace.name}.` : 'Switch to open it.'}
         action={
           <div className="flex flex-wrap justify-center gap-2">
             <button

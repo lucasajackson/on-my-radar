@@ -35,6 +35,10 @@ import type {
 } from './agent-repo.js';
 
 export type CreateRadarRequest = z.input<typeof createRadarSchema>;
+/** Beside any of the three: the workspace it is started in, or the person's own (`startedIn`). */
+export interface StartedIn {
+  workspace?: string | null;
+}
 export type UpdateRadarRequest = z.input<typeof updateRadarSchema>;
 export type CreateBlipRequest = z.input<typeof createBlipSchema>;
 export type UpdateBlipRequest = z.input<typeof updateBlipSchema>;

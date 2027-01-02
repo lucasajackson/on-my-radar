@@ -15,6 +15,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import { Hash, Target } from 'lucide-react';
 import { normalizeTag } from '@onmyradar/contract';
 import { ApiError, api } from '../lib/api';
+import { PlaceField } from '../components/place-field';
 import { queryKeys, useRadars } from '../lib/session';
 import { BlipCard } from '../components/blips';
 import { Empty, Modal, RadarGlyph, Spinner, notify } from '../components/primitives';
@@ -194,6 +195,7 @@ function SmartRadarDialog({
   const client = useQueryClient();
   const [name, setName] = useState(`#${tag}`);
   const [tags, setTags] = useState<string[]>([tag]);
+  const [place, setPlace] = useState<string | null>(null);
   const [match, setMatch] = useState<'any' | 'all'>('any');
   const [busy, setBusy] = useState(false);
 
@@ -206,6 +208,7 @@ function SmartRadarDialog({
       const { radar } = await api.radars.createSmart({
         name: name.trim(),
         filter: { tags, match },
+        ...(place ? { workspace: place } : {}),
       });
       await client.invalidateQueries({ queryKey: queryKeys.radars });
       notify('Smart radar created');
@@ -256,6 +259,7 @@ function SmartRadarDialog({
             }}
           />
         </label>
+        <PlaceField value={place} onChange={setPlace} />
 
         <div className="flex flex-col gap-2">
           <span className="instrument">Tags it gathers</span>

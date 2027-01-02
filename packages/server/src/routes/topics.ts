@@ -14,6 +14,7 @@ import { Hono } from 'hono';
 import {
   archivedQuerySchema,
   createTopicSchema,
+  startedIn,
   emailSchema,
   setTopicCascadeSchema,
   shareTopicSchema,
@@ -46,8 +47,8 @@ topicRoutes.get('/', async (c) => {
 
 topicRoutes.post('/', async (c) => {
   const actor = requireActor(c);
-  const input = await readJson(c, createTopicSchema);
-  return c.json({ topic: await createTopic(actor, input) }, 201);
+  const { workspace, ...input } = await readJson(c, createTopicSchema.extend(startedIn));
+  return c.json({ topic: await createTopic(actor, input, workspace) }, 201);
 });
 
 /**

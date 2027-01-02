@@ -5,18 +5,23 @@ import { Check, Plus, Users } from 'lucide-react';
 import { DEFAULT_RADAR_ACCENT, type RadarDto, type TopicDto } from '@onmyradar/contract';
 import { ApiError, api } from '../lib/api';
 import { Modal, notify } from './primitives';
-import { queryKeys, useTopics } from '../lib/session';
+import { isIn, queryKeys, useTopics } from '../lib/session';
+import { PlaceField } from './place-field';
 import { AppearancePicker } from './appearance';
 
 export function NewTopicDialog({
+  initialPlace = null,
   onClose,
   onCreated,
 }: {
+  /** The workspace of the list it was opened from; null is your own. */
+  initialPlace?: string | null;
   onClose: () => void;
   onCreated: (topic: TopicDto) => void;
 }) {
   const [name, setName] = useState('');
   const [tagline, setTagline] = useState('');
+  const [place, setPlace] = useState<string | null>(initialPlace);
   const [accent, setAccent] = useState<string>(DEFAULT_RADAR_ACCENT);
   const [busy, setBusy] = useState(false);
 
@@ -24,7 +29,12 @@ export function NewTopicDialog({
     if (busy || !name.trim()) return;
     setBusy(true);
     try {
-      const { topic } = await api.topics.create({ name: name.trim(), tagline, accent });
+      const { topic } = await api.topics.create({
+        name: name.trim(),
+        tagline,
+        accent,
+        ...(place ? { workspace: place } : {}),
+      });
       onCreated(topic);
     } catch (err) {
       notify(err instanceof ApiError ? err.message : 'Could not create the array', 'error');
@@ -76,6 +86,7 @@ export function NewTopicDialog({
             onChange={(e) => setTagline(e.target.value)}
           />
         </label>
+        <PlaceField value={place} onChange={setPlace} />
         {/* No glyph half: an array's mark is not offered here, and a disclosure
             that opens onto a control which changes nothing is worse than none. */}
         <AppearancePicker accent={accent} onAccent={setAccent} label="Colour" />
@@ -242,6 +253,7 @@ export function AddRadarsDialog({
       !radar.isDropBox &&
       radar.kind !== 'smart' &&
       radar.access.canManage &&
+      isIn(radar, topic.workspace?.id ?? null) &&
       radar.topicId !== topic.id,
   );
 
@@ -338,10 +350,13 @@ export function AddRadarsDialog({
  * Cascading access consequences remain visible before the radar is saved. */
 export function TopicPicker({
   radar,
+  place = radar?.workspace?.id ?? null,
   topicId,
   onChange,
 }: {
   radar?: RadarDto;
+  /** Only arrays in the radar's own place: a workspace's id, or null for your own. */
+  place?: string | null;
   topicId: string | null;
   onChange: (id: string | null) => void;
 }) {
@@ -350,14 +365,19 @@ export function TopicPicker({
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
-  const topics = (data?.topics ?? []).filter((topic) => topic.access.canFile && !topic.archived);
+  const topics = (data?.topics ?? []).filter(
+    (topic) => topic.access.canFile && !topic.archived && isIn(topic, place),
+  );
   const chosen = topics.find((topic) => topic.id === topicId);
 
   const create = async () => {
     if (busy || !name.trim()) return;
     setBusy(true);
     try {
-      const { topic } = await api.topics.create({ name: name.trim() });
+      const { topic } = await api.topics.create({
+        name: name.trim(),
+        ...(place ? { workspace: place } : {}),
+      });
       client.setQueryData<{ topics: TopicDto[] }>(queryKeys.topics, (current) => ({
         ...current,
         topics: [...(current?.topics ?? []), topic],

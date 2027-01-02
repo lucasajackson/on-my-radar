@@ -21,8 +21,7 @@ import { ApiError, api } from '../lib/api';
 import { accentStyle } from '../lib/theme';
 import { plainText } from '../lib/markdown';
 import { RelativeTime } from '../components/relative-time';
-import { queryKeys, useRadars, useSession } from '../lib/session';
-import { RadarsRoute } from './radars';
+import { queryKeys, useRadars } from '../lib/session';
 import { WidgetEditor, QueryWidget } from '../components/dashboard-widgets';
 import { addWidget, arrangeWidgets, tabContents, widgetLayout } from '../lib/dashboard';
 import { DashboardGrid, type GridItem } from '../components/dashboard-grid';
@@ -31,13 +30,7 @@ import { ConfirmDialog, Empty, Modal, RadarGlyph, Spinner, notify } from '../com
 import { focusWhenPresent } from '../lib/focus';
 import { useDocumentTitle } from '../lib/title';
 
-/** In a workspace there are no dashboards: the front page is its radars. */
 export function HomeRoute() {
-  const { workspace } = useSession();
-  return workspace ? <RadarsRoute /> : <Dashboards />;
-}
-
-function Dashboards() {
   const client = useQueryClient();
   const { data: radarData } = useRadars();
   const [activeId, setActiveId] = useState<string | null>(null);

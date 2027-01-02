@@ -5,6 +5,7 @@ import {
   createBlipSchema,
   createRadarSchema,
   createSmartRadarSchema,
+  startedIn,
   createWebhookSchema,
   emailSchema,
   proposeAdrSchema,
@@ -81,8 +82,8 @@ radarRoutes.get('/', async (c) => {
 
 radarRoutes.post('/', async (c) => {
   const actor = requireActor(c);
-  const input = await readJson(c, createRadarSchema);
-  return c.json({ radar: await createRadar(actor, input) }, 201);
+  const { workspace, ...input } = await readJson(c, createRadarSchema.extend(startedIn));
+  return c.json({ radar: await createRadar(actor, input, workspace) }, 201);
 });
 
 /**
@@ -91,8 +92,8 @@ radarRoutes.post('/', async (c) => {
  */
 radarRoutes.post('/smart', async (c) => {
   const actor = requireActor(c);
-  const input = await readJson(c, createSmartRadarSchema);
-  return c.json({ radar: await createSmartRadar(actor, input) }, 201);
+  const { workspace, ...input } = await readJson(c, createSmartRadarSchema.extend(startedIn));
+  return c.json({ radar: await createSmartRadar(actor, input, workspace) }, 201);
 });
 
 /**

@@ -191,7 +191,7 @@ authRoutes.get('/session', async (c) => {
     return c.json({ user: userDto(account.user) });
   }
   void touchLastSeen(actor.user.id);
-  // Only a browser is ever in a workspace; everybody else, and Personal, gets no new field.
+  // Only a browser is ever in a workspace; everybody else gets no new field.
   const workspace = actor.workspace
     ? (await listMyWorkspaces(actor.user.id)).find((w) => w.id === actor.workspace)
     : undefined;

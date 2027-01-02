@@ -69,7 +69,7 @@ export interface RadarAccessDto {
 
 /**
  * An account workspace (ADR-0035), as a container or a session names it. Absent when the
- * thing is in Personal, so nobody outside a workspace sees a new field.
+ * thing is in none, so nobody outside a workspace sees a new field.
  */
 export interface WorkspaceRefDto {
   id: string;

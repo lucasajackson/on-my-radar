@@ -266,12 +266,12 @@ export function omrWorkspaceOrg(org: SQL | Column): SQL {
 /**
  * ## A browser's current workspace (ADR-0035 item 8)
  *
- * A cookie session is in Personal (`actor.workspace === null`) or in one account workspace. It
- * is a view, never a grant: it only takes away, by the same rule everywhere. A container in
- * *another* account workspace is out of reach (null here, so a 403 `other_workspace` at the
- * door, or a 404 if they could not read it anyway). Personal containers, and ones shared
- * one to one, open from anywhere. A token, MCP or native app carries no workspace
- * (`undefined`) and is not narrowed at all.
+ * A cookie session names one account workspace, or none (`actor.workspace === null`). What is in
+ * no workspace (a person's own, and what was shared with them one to one) is always listed and
+ * always opens; the named workspace's content is listed beside it. It is a view, never a grant: it
+ * only takes away, by the same rule everywhere. A container in *another* account workspace is out
+ * of reach (null here, so a 403 `other_workspace` at the door, or a 404 if they could not read it
+ * anyway). A token, MCP or native app carries no workspace (`undefined`) and is not narrowed at all.
  */
 export interface WorkspaceRef {
   id: string;
@@ -292,21 +292,33 @@ export const otherWorkspace = (ws: WorkspaceRef) =>
     workspaceName: ws.name,
   });
 
-/** SQL: the rows of the workspace `actor` is in (Personal: none of any workspace's). Unscoped: all. */
+/**
+ * SQL: what `actor`'s lists, search and dashboards hold: every row in no workspace, and the rows of
+ * the workspace they are in while it is switched on. (A switched-off one still opens by link, to
+ * read.) Unscoped: all.
+ */
 export function inCurrentWorkspace(actor: Actor, org: Column): SQL | undefined {
   if (actor.workspace === undefined) return undefined;
+  const own = sql`NOT omr_workspace_org(${org})`;
   return actor.workspace === null
-    ? sql`NOT omr_workspace_org(${org})`
-    : sql`${org} = ${actor.workspace}::uuid`;
+    ? own
+    : sql`(${own} OR ${org} = (SELECT w.id FROM organizations w
+        WHERE w.id = ${actor.workspace}::uuid AND w.state = 'active'))`;
 }
 
 /**
- * Where a new radar, array or smart radar goes: the workspace the browser is in, or nothing
- * (their own organization). A viewer, or anybody in a switched-off workspace, may only read.
+ * Where a new radar, array or smart radar goes: the workspace it was started for, which must be the
+ * one the browser is in, or (not said) their own organization, which shows it to nobody else. A
+ * viewer, or anybody in a switched-off workspace, may only read.
  */
-export async function organizationForNew(actor: Actor): Promise<string | undefined> {
-  const id = actor.workspace;
-  if (!id) return undefined;
+export async function organizationForNew(
+  actor: Actor,
+  workspace: string | null | undefined,
+): Promise<string | undefined> {
+  if (!workspace) return undefined;
+  if (workspace !== actor.workspace)
+    throw forbidden('Something new can only be started in the workspace you are in');
+  const id = workspace;
   const standing = (await orgStandings(actor.user.id, [id])).get(id);
   if (standing !== 'admin' && standing !== 'editor')
     throw forbidden('This workspace is read only, so nothing new can be started in it');

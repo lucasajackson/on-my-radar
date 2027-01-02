@@ -3,21 +3,30 @@ import { act, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { RadarDto, SessionWorkspaceDto } from '@onmyradar/contract';
+import type { RadarDto, SessionWorkspaceDto, TopicDto } from '@onmyradar/contract';
 import { ApiError, api } from '../lib/api';
 import { registerUiExtensions, resetUiExtensionsForTesting } from '../extensions';
+import { must } from '../lib/must';
 import { AppShell } from './shell';
 import { QueryError } from './query-error';
-import { WorkspaceBanner } from './workspace-banner';
+import { PlaceField } from './place-field';
 
 const { session } = vi.hoisted(() => ({
-  session: { workspace: null as SessionWorkspaceDto | null },
+  session: {
+    workspace: null as SessionWorkspaceDto | null,
+    radars: [] as RadarDto[],
+    topics: [] as TopicDto[],
+  },
 }));
 vi.mock('../lib/session', async (original) => ({
   ...(await original<object>()),
-  useSession: () => ({ user: { id: 'me', state: 'active', email: 'me@example.test' }, ...session }),
-  useRadars: () => ({ data: { radars: [] as RadarDto[] }, isPending: false }),
-  useTopics: () => ({ data: { topics: [] }, isPending: false }),
+  useSession: () => ({
+    user: { id: 'me', state: 'active', email: 'me@example.test' },
+    workspace: session.workspace,
+  }),
+  useListedWorkspace: () => (session.workspace?.state === 'active' ? session.workspace : null),
+  useRadars: () => ({ data: { radars: session.radars }, isPending: false }),
+  useTopics: () => ({ data: { topics: session.topics }, isPending: false }),
   useDropBox: () => ({ data: null }),
   useSignOut: () => vi.fn(),
 }));
@@ -54,14 +63,7 @@ async function draw(content: ReactNode): Promise<HTMLElement> {
 }
 
 beforeEach(() => {
-  session.workspace = null;
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      disconnect() {}
-    },
-  );
+  Object.assign(session, { workspace: null, radars: [], topics: [] });
 });
 afterEach(() => {
   for (const node of mounted.splice(0)) node.remove();
@@ -81,7 +83,7 @@ it('a link into another workspace offers to switch, or to stay', async () => {
   vi.stubGlobal('location', { pathname: '/radar/r1', search: '?q=1', assign });
   const node = await draw(<QueryError error={elsewhere} resource="Radar" retry={vi.fn()} />);
   expect(node.textContent).toContain('This radar is in Second workspace');
-  expect(node.textContent).toContain("You're in Personal.");
+  expect(node.textContent).not.toContain("You're in");
   expect(node.textContent).toContain('Stay');
   expect(node.textContent).not.toContain('Try again');
   const button = [...node.querySelectorAll('button')].find((b) =>
@@ -121,34 +123,72 @@ it('a refusal that is not about a workspace reads as it always did', async () =>
   expect(node.textContent).not.toContain('Switch to');
 });
 
-it('says a switched-off workspace is kept and readable, and only then', async () => {
-  session.workspace = { ...WORKSPACE, state: 'read_only' };
-  const node = await draw(<WorkspaceBanner />);
-  expect(node.querySelector('[role="status"]')?.textContent).toBe(
-    'Example workspace is switched off. Everything is kept, and you can still read it.',
-  );
+const radar = (name: string, more: Partial<RadarDto> = {}) =>
+  ({
+    id: name,
+    name,
+    kind: 'standard',
+    blipCount: 1,
+    accent: 'sky',
+    glyph: 'radar',
+    ...more,
+  }) as RadarDto;
+const there = { workspace: { id: WORKSPACE.id, name: WORKSPACE.name } };
+/** The rail's text, cut at each place's name. */
+const rail = (node: HTMLElement) => must(node.querySelector('.sidebar-nav'));
+const press = async (node: HTMLElement, label: string) =>
+  act(async () => must(node.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)).click());
+
+it('in a workspace the rail has your own and then the workspace, each under its name', async () => {
   session.workspace = WORKSPACE;
-  expect((await draw(<WorkspaceBanner />)).textContent).toBe('');
-  session.workspace = null;
-  expect((await draw(<WorkspaceBanner />)).textContent).toBe('');
+  session.radars = [radar('Shared work', there), radar('My notes')];
+  const node = await draw(<AppShell>page</AppShell>);
+  const text = rail(node).textContent;
+  expect(text).toContain('Dashboards');
+  expect([...node.querySelectorAll('.sidebar-place')].map((h) => h.textContent)).toEqual([
+    'Yours',
+    'Example workspace',
+  ]);
+  const order = ['Yours', 'My notes', 'Example workspace', 'Shared work'].map((t) =>
+    text.indexOf(t),
+  );
+  expect(order).toEqual([...order].sort((a, b) => a - b));
+  expect(order).not.toContain(-1);
 });
 
-it('in a workspace the rail has no Dashboards, a way back to Personal, and its own empty sentence', async () => {
+it('an empty workspace says who will see what is started there', async () => {
+  session.workspace = WORKSPACE;
+  session.radars = [radar('My notes')];
+  expect(rail(await draw(<AppShell>page</AppShell>)).textContent).toContain(
+    'Nothing here yet. Everyone in Example workspace will see what you start.',
+  );
+});
+
+it('a new radar starts in the list it was opened from, and says so', async () => {
   session.workspace = WORKSPACE;
   const node = await draw(<AppShell>page</AppShell>);
-  const text = node.textContent;
-  expect(text).not.toContain('Dashboards');
-  expect(text).toContain('Back to Personal');
-  expect(text).toContain('Nothing here yet.');
-  // The phone's bar names the workspace.
-  expect(node.querySelector('.workspace-bar')?.textContent).toContain('Example workspace');
+  await press(node, 'New radar in Example workspace');
+  await vi.waitFor(() =>
+    expect(document.body.textContent).toContain('Everyone in Example workspace will see it.'),
+  );
+  await press(document.body, 'New array in Yours');
+  await vi.waitFor(() =>
+    expect(document.body.textContent).toContain('Only you see it, until you share it.'),
+  );
 });
 
-it('outside a workspace the rail is exactly what it was', async () => {
+it.each([
+  ['no workspace', null],
+  ['a switched-off one', { ...WORKSPACE, state: 'read_only' as const }],
+])('with %s the rail is one unnamed list and a form asks nothing', async (_name, workspace) => {
+  session.workspace = workspace;
   const node = await draw(<AppShell>page</AppShell>);
   const text = node.textContent;
   expect(text).toContain('Dashboards');
   expect(text).toContain('No radars yet. Create one to start dropping blips.');
-  expect(text).not.toContain('Personal');
-  expect(node.querySelector('.workspace-bar')).toBeNull();
+  expect(node.querySelector('.sidebar-place')).toBeNull();
+  expect(node.querySelector('[aria-label="New radar"]')).not.toBeNull();
+  expect(text).not.toContain('Example workspace');
+  expect(text).not.toContain('Yours');
+  expect((await draw(<PlaceField value={null} onChange={vi.fn()} />)).textContent).toBe('');
 });

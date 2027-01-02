@@ -13,13 +13,21 @@ import {
   Target,
   Users,
 } from 'lucide-react';
-import type { RadarDto } from '@onmyradar/contract';
+import type {
+  NotificationCountsDto,
+  RadarDto,
+  TopicDto,
+  WorkspaceRefDto,
+} from '@onmyradar/contract';
 import { templateFor } from '@onmyradar/contract';
 import { accentStyle } from '../lib/theme';
 import {
   groupByTopic,
+  isIn,
+  placeName,
   queryKeys,
   useDropBox,
+  useListedWorkspace,
   useRadars,
   useSession,
   useTopics,
@@ -32,7 +40,8 @@ import { useDocumentTitle } from '../lib/title';
 
 export function RadarsRoute() {
   useDocumentTitle('Radars');
-  const { user, workspace } = useSession();
+  const { user } = useSession();
+  const listed = useListedWorkspace();
   const active = Boolean(user && user.state === 'active');
   const { data, isLoading, error, refetch } = useRadars(active);
   const { data: dropBoxData } = useDropBox(active);
@@ -41,7 +50,8 @@ export function RadarsRoute() {
   // otherwise the notification badges exist only on a desktop.
   const { data: counts } = useNotificationCounts(active, 'needs_you');
   const { data: topicData } = useTopics(active);
-  const [creating, setCreating] = useState(false);
+  // The dialog open, and the list it was opened from.
+  const [creating, setCreating] = useState<{ place: string | null } | null>(null);
   const [creatingTopic, setCreatingTopic] = useState(false);
   const navigate = useNavigate();
   const client = useQueryClient();
@@ -56,14 +66,8 @@ export function RadarsRoute() {
   // Same precedence as the sidebar: the provisioning response covers the very
   // first load, before the list has been refetched.
   const dropBox = all.find((radar) => radar.isDropBox) ?? dropBoxData?.radar ?? null;
-  const radars = all.filter(
-    (radar) => !radar.isDropBox && radar.kind !== 'smart' && matches(radar),
-  );
-  const smart = all.filter((radar) => radar.kind === 'smart' && matches(radar));
-  // Grouped for display only. The drop box keeps its place at the top and smart
-  // radars keep their own section — neither can be in a topic at all, so a list
-  // that becomes topic-organised must not quietly lose them.
-  const { groups, ungrouped } = groupByTopic(radars);
+  const shown = all.filter((radar) => !radar.isDropBox && matches(radar));
+  const places = listed ? [null, listed] : [null];
   const emptyTopics = (topicData?.topics ?? []).filter(
     (topic) =>
       !topic.archived &&
@@ -97,7 +101,7 @@ export function RadarsRoute() {
           <Users className="h-4 w-4" />
           New array
         </button>
-        <button className="btn btn-accent" onClick={() => setCreating(true)}>
+        <button className="btn btn-accent" onClick={() => setCreating({ place: null })}>
           <Plus className="h-4 w-4" />
           New radar
         </button>
@@ -169,8 +173,7 @@ export function RadarsRoute() {
             ) : null}
           </Link>
         </li>
-        {dropBox && !workspace ? (
-          // The drop box is Personal's: a workspace's page does not offer it.
+        {dropBox ? (
           <RadarRow
             radar={dropBox}
             glyph={<Compass className="h-5 w-5" />}
@@ -187,6 +190,87 @@ export function RadarsRoute() {
       {isLoading ? <Spinner label="Reading your radars" /> : null}
       {error ? <QueryError error={error} resource="Your radars" retry={() => refetch()} /> : null}
 
+      {places.map((place) => (
+        <PlaceSections
+          key={place?.id ?? 'own'}
+          workspace={place}
+          named={places.length > 1}
+          radars={shown.filter((radar) => isIn(radar, place?.id ?? null))}
+          emptyTopics={emptyTopics.filter((topic) => isIn(topic, place?.id ?? null))}
+          counts={counts}
+          settled={!isLoading && !error}
+          searching={Boolean(search)}
+          onClear={() => setFilter('')}
+          onNewRadar={() => setCreating({ place: place?.id ?? null })}
+        />
+      ))}
+
+      {creating ? (
+        <NewRadarDialog
+          initialPlace={creating.place}
+          onClose={() => setCreating(null)}
+          onCreated={(radar) => {
+            setCreating(null);
+            void client.invalidateQueries({ queryKey: queryKeys.radars });
+            void navigate({ to: '/radar/$radarId', params: { radarId: radar.id } });
+          }}
+        />
+      ) : null}
+
+      {creatingTopic ? (
+        <NewTopicDialog
+          onClose={() => setCreatingTopic(false)}
+          onCreated={(topic) => {
+            setCreatingTopic(false);
+            void client.invalidateQueries({ queryKey: queryKeys.topics });
+            void client.invalidateQueries({ queryKey: queryKeys.radars });
+            void navigate({ to: '/array/$topicId', params: { topicId: topic.id } });
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/** The arrays and radars of one place: your own, or the workspace this browser is in. */
+function PlaceSections({
+  workspace,
+  named,
+  radars: all,
+  emptyTopics,
+  counts,
+  settled,
+  searching,
+  onClear,
+  onNewRadar,
+}: {
+  workspace: WorkspaceRefDto | null;
+  /** There is more than one place, so each says which it is. */
+  named: boolean;
+  radars: RadarDto[];
+  emptyTopics: TopicDto[];
+  counts: NotificationCountsDto | undefined;
+  settled: boolean;
+  searching: boolean;
+  onClear: () => void;
+  onNewRadar: () => void;
+}) {
+  // Grouped for display only. Smart radars keep their own section: they cannot be in an array, so
+  // a list that becomes array-organised must not quietly lose them.
+  const { groups, ungrouped } = groupByTopic(all.filter((radar) => radar.kind !== 'smart'));
+  const smart = all.filter((radar) => radar.kind === 'smart');
+  const H = named ? 'h3' : 'h2';
+  return (
+    <>
+      {named ? (
+        <div className="radar-place">
+          <h2 className="text-[17px] font-semibold tracking-tight">{placeName(workspace)}</h2>
+          <button className="btn btn-ghost" onClick={onNewRadar}>
+            <Plus className="h-4 w-4" />
+            New radar<span className="sr-only"> in {placeName(workspace)}</span>
+          </button>
+        </div>
+      ) : null}
       {/*
         One section per array, then everything ungrouped. The heading is a link
         into the array and carries the rolled-up unread count beneath it, so
@@ -194,7 +278,7 @@ export function RadarsRoute() {
       */}
       {groups.map((group) => (
         <section key={group.topic.id} className="flex flex-col gap-2">
-          <h2 className="flex items-center gap-2">
+          <H className="flex items-center gap-2">
             <Link
               to="/array/$topicId"
               params={{ topicId: group.topic.id }}
@@ -218,7 +302,7 @@ export function RadarsRoute() {
                 <span className="notification-badge ml-auto">{unread > 99 ? '99+' : unread}</span>
               ) : null;
             })()}
-          </h2>
+          </H>
           <ul className="radar-list">
             {group.radars.map((radar) => (
               <RadarRow key={radar.id} radar={radar} unread={counts?.byRadar[radar.id] ?? 0} />
@@ -231,7 +315,7 @@ export function RadarsRoute() {
         <section className="flex flex-col gap-2">
           {/* Only called "Ungrouped" when there is something to be ungrouped
               from; with no arrays at all it is still just "Yours". */}
-          <h2 className="instrument">{groups.length > 0 ? 'Ungrouped' : 'Yours'}</h2>
+          <H className="instrument">{groups.length > 0 ? 'Ungrouped' : 'Yours'}</H>
           <ul className="radar-list">
             {ungrouped.map((radar) => (
               <RadarRow key={radar.id} radar={radar} unread={counts?.byRadar[radar.id] ?? 0} />
@@ -245,11 +329,11 @@ export function RadarsRoute() {
           {/* A link, like every other heading that names a place. The section
               lists topics holding nothing this person can read; the full list
               is one tap away rather than only reachable from the rail. */}
-          <h2>
+          <H>
             <Link to="/arrays" className="instrument hover:underline">
               Arrays
             </Link>
-          </h2>
+          </H>
           <ul className="radar-list">
             {emptyTopics.map((topic) => (
               <li key={topic.id} style={accentStyle(topic.accent)}>
@@ -273,7 +357,7 @@ export function RadarsRoute() {
 
       {smart.length > 0 ? (
         <section className="flex flex-col gap-2">
-          <h2 className="instrument">Smart</h2>
+          <H className="instrument">Smart</H>
           <ul className="radar-list">
             {smart.map((radar) => (
               <RadarRow
@@ -296,58 +380,37 @@ export function RadarsRoute() {
         </section>
       ) : null}
 
-      {!isLoading &&
-      !error &&
-      radars.length === 0 &&
-      smart.length === 0 &&
-      emptyTopics.length === 0 ? (
+      {!settled || all.length > 0 || emptyTopics.length > 0 ? null : named ? (
+        <p className="note">
+          {searching
+            ? 'No matching radars.'
+            : workspace
+              ? `Nothing here yet. Everyone in ${workspace.name} will see what you start.`
+              : 'No radars yet.'}
+        </p>
+      ) : (
         <Empty
-          title={search ? 'No matching radars' : workspace ? 'Nothing here yet' : 'No radars yet'}
+          title={searching ? 'No matching radars' : 'No radars yet'}
           hint={
-            search
+            searching
               ? 'Try a different name, array or description.'
-              : workspace
-                ? `Everyone in ${workspace.name} will see what you start.`
-                : 'A radar collects blips about one thing. Create one to get started.'
+              : 'A radar collects blips about one thing. Create one to get started.'
           }
           action={
-            search ? (
-              <button className="btn" onClick={() => setFilter('')}>
+            searching ? (
+              <button className="btn" onClick={onClear}>
                 Clear filter
               </button>
             ) : (
-              <button className="btn btn-accent" onClick={() => setCreating(true)}>
+              <button className="btn btn-accent" onClick={onNewRadar}>
                 <Plus className="h-4 w-4" />
                 New radar
               </button>
             )
           }
         />
-      ) : null}
-
-      {creating ? (
-        <NewRadarDialog
-          onClose={() => setCreating(false)}
-          onCreated={(radar) => {
-            setCreating(false);
-            void client.invalidateQueries({ queryKey: queryKeys.radars });
-            void navigate({ to: '/radar/$radarId', params: { radarId: radar.id } });
-          }}
-        />
-      ) : null}
-
-      {creatingTopic ? (
-        <NewTopicDialog
-          onClose={() => setCreatingTopic(false)}
-          onCreated={(topic) => {
-            setCreatingTopic(false);
-            void client.invalidateQueries({ queryKey: queryKeys.topics });
-            void client.invalidateQueries({ queryKey: queryKeys.radars });
-            void navigate({ to: '/array/$topicId', params: { topicId: topic.id } });
-          }}
-        />
-      ) : null}
-    </div>
+      )}
+    </>
   );
 }
 

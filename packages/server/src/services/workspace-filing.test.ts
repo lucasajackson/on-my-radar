@@ -46,15 +46,17 @@ describe.skipIf(!process.env['DATABASE_URL'])(
         headers: { authorization: `Bearer ${pat[who]}`, 'content-type': 'application/json' },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
-    /** A radar started in the workspace (as a browser in it would), or in Personal. */
+    /** A radar started in the workspace (as a browser in it would), or the person's own. */
     const mineRadar = (who: Who, name: string, inWorkspace = true) =>
-      createRadar(inWorkspace ? { ...actor[who], workspace: ws } : actor[who], { name });
+      inWorkspace
+        ? createRadar({ ...actor[who], workspace: ws }, { name }, ws)
+        : createRadar(actor[who], { name });
     const canFile = async (who: Who) =>
       Object.fromEntries(
         (await listTopics(actor[who])).map((t) => [t.name, t.access.canFile] as const),
       );
     const makeArray = async (name: string, options: { cascade?: boolean; outside?: boolean }) => {
-      const topic = await createTopic({ ...actor.maker, workspace: ws }, { name });
+      const topic = await createTopic({ ...actor.maker, workspace: ws }, { name }, ws);
       if (options.cascade)
         await getDb()
           .update(schema.topics)

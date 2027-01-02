@@ -4,8 +4,8 @@
  *
  * Two account workspaces (`one`, `two`) and five people: `alice` is in both, `bob` only in
  * `one`, `carol` only reads `one`, `dana` is in none, and `erin` is in none and has started
- * nothing. A cookie session is in Personal or in a workspace; a token or an MCP connection is
- * in neither and reaches what it always did. Each test names the guard it holds.
+ * nothing. A cookie session lists a person's own and the workspace it names; a token or an MCP
+ * connection names none and reaches what it always did. Each test names the guard it holds.
  */
 import { randomUUID } from 'node:crypto';
 import { serve } from '@hono/node-server';
@@ -54,7 +54,7 @@ describe.skipIf(!process.env['DATABASE_URL'])('the current workspace (real postg
   let bobsPersonal = '';
 
   const app = () => createApp();
-  /** A browser session of `who`, in `workspace` (an id) or Personal (null). */
+  /** A browser session of `who`, in `workspace` (an id) or none (null). */
   const browser = async (who: Who, workspace: string | null = null) => {
     const session = await createSession(actor[who].user);
     await setCurrentWorkspace(session.id, actor[who].user.id, workspace);
@@ -118,7 +118,7 @@ describe.skipIf(!process.env['DATABASE_URL'])('the current workspace (real postg
     await createBlip(actor.alice, personal, { body: 'zebrafish in personal' });
     const inWs = async (ws: string, body: Record<string, unknown>, path = '/radars') => {
       const { cookie } = await browser('alice', ws);
-      return json(await asBrowser(cookie, 'POST', path, body));
+      return json(await asBrowser(cookie, 'POST', path, { ...body, workspace: ws }));
     };
     inOne = (await inWs(one, { name: 'Radar in one' }))['radar'].id;
     inTwo = (await inWs(two, { name: 'Radar in two' }))['radar'].id;
@@ -153,7 +153,7 @@ describe.skipIf(!process.env['DATABASE_URL'])('the current workspace (real postg
     await admin.end();
   });
 
-  it('a session is in Personal until it chooses, and only a member can choose a workspace', async () => {
+  it('a session is in no workspace until it chooses, and only a member can choose one', async () => {
     const { id, cookie } = await browser('alice');
     expect(
       (await json(await asBrowser(cookie, 'GET', '/auth/session')))['workspace'],
@@ -171,45 +171,125 @@ describe.skipIf(!process.env['DATABASE_URL'])('the current workspace (real postg
       expect(
         (await asBrowser(bob.cookie, 'PUT', '/workspaces/current', { workspace })).status,
       ).toBe(404);
-    // Back to Personal, and a token cannot choose at all.
-    await asBrowser(cookie, 'PUT', '/workspaces/current', { workspace: null });
+    // There is no "none" to choose: a person's own is listed beside whichever it is.
     expect(
-      (await json(await asBrowser(cookie, 'GET', '/auth/session')))['workspace'],
-    ).toBeUndefined();
+      (await asBrowser(cookie, 'PUT', '/workspaces/current', { workspace: null })).status,
+    ).toBe(400);
+    // And a token cannot choose at all.
     expect((await asToken('alice', 'PUT', '/workspaces/current', { workspace: one })).status).toBe(
       403,
     );
     expect(id).toBeTruthy();
   });
 
-  it('lists, search and arrays follow the current workspace', async () => {
-    const inPersonal = (await browser('alice')).cookie;
+  it('lists, search and arrays hold your own always, and the workspace you are in beside it', async () => {
+    const none = (await browser('alice')).cookie;
     const first = (await browser('alice', one)).cookie;
-    // Personal: what is not in any workspace, including what somebody shared with you.
-    expect(await names(await asBrowser(inPersonal, 'GET', '/radars'))).toEqual([
-      'Bob personal',
-      'Personal radar',
-    ]);
-    expect(await names(await asBrowser(first, 'GET', '/radars'))).toEqual(['Radar in one']);
-    expect(await names(await asBrowser(first, 'GET', '/arrays'), 'topics')).toEqual([
-      'Array in one',
-    ]);
-    expect(await names(await asBrowser(inPersonal, 'GET', '/arrays'), 'topics')).toEqual([]);
+    const mine = (await json(await asBrowser(none, 'POST', '/arrays', { name: 'My array' })))[
+      'topic'
+    ].id;
+    // Your own is what is in no workspace, including what somebody shared with you.
+    const own = ['Bob personal', 'Personal radar'];
+    expect(await names(await asBrowser(none, 'GET', '/radars'))).toEqual(own);
+    expect(await names(await asBrowser(first, 'GET', '/radars'))).toEqual([...own, 'Radar in one']);
     const search = async (cookie: string) =>
       JSON.stringify(await json(await asBrowser(cookie, 'GET', '/search?q=zebrafish')));
+    expect(await search(none)).toContain('in personal');
+    expect(await search(none)).not.toContain('first workspace');
+    expect(await search(first)).toContain('in personal');
     expect(await search(first)).toContain('first workspace');
-    expect(await search(first)).not.toContain('in personal');
-    expect(await search(inPersonal)).toContain('in personal');
-    expect(await search(inPersonal)).not.toContain('first workspace');
-    const arrays = async (cookie: string) =>
-      names(await asBrowser(cookie, 'GET', '/search/suggest'), 'topics');
-    expect(await arrays(first)).toEqual(['Array in one']);
-    expect(await arrays(inPersonal)).toEqual([]);
-    // The radar says which workspace it is in; a Personal one says nothing.
+    const arrays = async (cookie: string, path: string) =>
+      names(await asBrowser(cookie, 'GET', path), 'topics');
+    for (const path of ['/arrays', '/search/suggest']) {
+      expect(await arrays(none, path)).toEqual(['My array']);
+      expect(await arrays(first, path)).toEqual(['Array in one', 'My array']);
+    }
+    // A radar says which workspace it is in; your own says nothing.
     const list = (await json(await asBrowser(first, 'GET', '/radars')))['radars'];
-    expect(list[0].workspace).toEqual({ id: one, name: 'First workspace' });
-    const mine = (await json(await asBrowser(inPersonal, 'GET', '/radars')))['radars'];
-    expect(mine.every((r: Record<string, unknown>) => !('workspace' in r))).toBe(true);
+    const ws = Object.fromEntries(
+      list.map((r: { name: string; workspace?: unknown }) => [r.name, r.workspace]),
+    );
+    expect(ws).toEqual({
+      'Bob personal': undefined,
+      'Personal radar': undefined,
+      'Radar in one': { id: one, name: 'First workspace' },
+    });
+    await asBrowser(none, 'DELETE', `/arrays/${mine}`);
+  });
+
+  it('a switched-off workspace leaves every list and still opens by link, to read', async () => {
+    const first = (await browser('alice', one)).cookie;
+    await setWorkspaceState('ref-one', 'read_only');
+    try {
+      expect(await names(await asBrowser(first, 'GET', '/radars'))).toEqual([
+        'Bob personal',
+        'Personal radar',
+      ]);
+      expect(await names(await asBrowser(first, 'GET', '/arrays'), 'topics')).toEqual([]);
+      const found = await json(await asBrowser(first, 'GET', '/search?q=zebrafish'));
+      expect(JSON.stringify(found)).not.toContain('first workspace');
+      const radar = await json(await asBrowser(first, 'GET', `/radars/${inOne}`));
+      expect(radar['radar'].access).toMatchObject({ canWrite: false });
+    } finally {
+      await setWorkspaceState('ref-one', 'active');
+    }
+  });
+
+  /**
+   * Who may open what, by the workspace their browser is in. This table was written against the
+   * release before a person's own was listed beside a workspace, and holds on both: what is listed
+   * changed, and nobody's reach did.
+   */
+  it('nobody reaches a radar or an array they did not before, and nobody lost one', async () => {
+    const things = {
+      personal: `/radars/${personal}`,
+      bobs: `/radars/${bobsPersonal}`,
+      inOne: `/radars/${inOne}`,
+      inTwo: `/radars/${inTwo}`,
+      topicOne: `/arrays/${topicOne}`,
+      topicTwo: `/arrays/${topicTwo}`,
+    };
+    const reach = async (who: Who, place: string | null) => {
+      const cookie = place === 'token' ? '' : (await browser(who, place)).cookie;
+      const out: string[] = [];
+      for (const [name, path] of Object.entries(things)) {
+        const res = await (place === 'token'
+          ? asToken(who, 'GET', path)
+          : asBrowser(cookie, 'GET', path));
+        const body = await json(res);
+        const role = (body['radar'] ?? body['topic'])?.access.role;
+        if (res.status !== 404) out.push(`${name}:${role ?? res.status}`);
+      }
+      return out.join(' ');
+    };
+    const all = 'personal:owner bobs:viewer inOne:owner inTwo:owner topicOne:owner topicTwo:owner';
+    expect(await reach('alice', 'token')).toBe(all);
+    expect(await reach('alice', null)).toBe(
+      'personal:owner bobs:viewer inOne:403 inTwo:403 topicOne:403 topicTwo:403',
+    );
+    expect(await reach('alice', one)).toBe(
+      'personal:owner bobs:viewer inOne:owner inTwo:403 topicOne:owner topicTwo:403',
+    );
+    expect(await reach('alice', two)).toBe(
+      'personal:owner bobs:viewer inOne:403 inTwo:owner topicOne:403 topicTwo:owner',
+    );
+    expect(await reach('bob', 'token')).toBe('bobs:owner inOne:editor topicOne:editor');
+    expect(await reach('bob', null)).toBe('bobs:owner inOne:403 topicOne:403');
+    expect(await reach('bob', one)).toBe('bobs:owner inOne:editor topicOne:editor');
+    expect(await reach('carol', 'token')).toBe('inOne:viewer topicOne:viewer');
+    expect(await reach('carol', null)).toBe('inOne:403 topicOne:403');
+    expect(await reach('carol', one)).toBe('inOne:viewer topicOne:viewer');
+    for (const place of ['token', null] as const) expect(await reach('dana', place)).toBe('');
+    // What the browser lists across its workspaces is what the person reaches, no more and no less.
+    for (const who of ['alice', 'bob', 'carol'] as const) {
+      const listed = new Set<string>();
+      for (const place of who === 'alice' ? [null, one, two] : [null, one])
+        for (const name of await names(
+          await asBrowser((await browser(who, place)).cookie, 'GET', '/radars'),
+        ))
+          listed.add(name);
+      expect([...listed].sort(), who).toEqual(await names(await asToken(who, 'GET', '/radars')));
+    }
   });
 
   it('a link into another workspace you belong to is a 403 that names it; one you do not is a 404', async () => {
@@ -222,15 +302,15 @@ describe.skipIf(!process.env['DATABASE_URL'])('the current workspace (real postg
       expect(error.code).toBe('other_workspace');
       expect(error.fields).toEqual({ workspaceId: two, workspaceName: 'Second workspace' });
     }
-    // Personal, and what is shared one to one, open from anywhere.
+    // Your own, and what is shared one to one, open from anywhere.
     expect((await asBrowser(first, 'GET', `/radars/${personal}`)).status).toBe(200);
     expect((await asBrowser(first, 'GET', `/radars/${bobsPersonal}`)).status).toBe(200);
-    // Bob is not in the second workspace: not found, from Personal or from the first.
+    // Bob is not in the second workspace: not found, from none or from the first.
     for (const workspace of [null, one]) {
       const bob = (await browser('bob', workspace)).cookie;
       expect((await asBrowser(bob, 'GET', `/radars/${inTwo}`)).status).toBe(404);
     }
-    // From Personal, the first workspace is another workspace.
+    // In none, the first workspace is another workspace.
     const personalBob = (await browser('bob')).cookie;
     expect((await asBrowser(personalBob, 'GET', `/radars/${inOne}`)).status).toBe(403);
     // A write through a link is refused the same way, not filed.
@@ -255,16 +335,22 @@ describe.skipIf(!process.env['DATABASE_URL'])('the current workspace (real postg
     expect(await getTopicAccess(topicTwo, actor.alice)).not.toBeNull();
   });
 
-  it('a dashboard, which is Personal, takes no panel it could not show', async () => {
-    const { cookie } = await browser('alice');
-    const made = await json(await asBrowser(cookie, 'POST', '/dashboards', { name: 'Mine' }));
-    const add = async (radarId: string) =>
-      asBrowser(cookie, 'PATCH', `/dashboards/${made['dashboard'].id}`, {
+  it('a dashboard takes panels of your own and of the workspace you are in, and of no other', async () => {
+    const add = async (cookie: string, radarId: string) => {
+      const made = await json(await asBrowser(cookie, 'POST', '/dashboards', { name: 'Mine' }));
+      const res = await asBrowser(cookie, 'PATCH', `/dashboards/${made['dashboard'].id}`, {
         expectedRevision: made['dashboard'].revision,
         append: [{ radarId }],
       });
-    expect((await add(inOne)).status).toBe(400);
-    expect((await add(personal)).status).toBe(200);
+      return res.status;
+    };
+    const none = (await browser('alice')).cookie;
+    expect(await add(none, personal)).toBe(200);
+    expect(await add(none, inOne)).toBe(400);
+    const first = (await browser('alice', one)).cookie;
+    expect(await add(first, personal)).toBe(200);
+    expect(await add(first, inOne)).toBe(200);
+    expect(await add(first, inTwo)).toBe(400);
   });
 
   it('a token, MCP and a native session are not narrowed by any workspace', async () => {
@@ -290,36 +376,45 @@ describe.skipIf(!process.env['DATABASE_URL'])('the current workspace (real postg
     expect((await json(session))['workspace']).toBeUndefined();
   });
 
-  it('new radars, smart radars and arrays are filed in the current workspace', async () => {
+  it('new radars, smart radars and arrays go where they say, and else are your own', async () => {
     const first = (await browser('alice', one)).cookie;
     const where = async (table: 'radars' | 'topics', id: string) =>
       (await getDb().execute(`SELECT organization_id FROM ${table} WHERE id = '${id}'`)).rows[0]?.[
         'organization_id'
       ];
-    const radar = (await json(await asBrowser(first, 'POST', '/radars', { name: 'Filed here' })))[
-      'radar'
-    ];
+    const radar = (
+      await json(await asBrowser(first, 'POST', '/radars', { name: 'Filed here', workspace: one }))
+    )['radar'];
     expect(await where('radars', radar.id)).toBe(one);
     expect(radar.workspace).toEqual({ id: one, name: 'First workspace' });
     const smart = await json(
       await asBrowser(first, 'POST', '/radars/smart', {
         name: 'Smart here',
+        workspace: one,
         filter: { tags: ['x'] },
       }),
     );
     expect(await where('radars', smart['radar'].id)).toBe(one);
-    const array = (await json(await asBrowser(first, 'POST', '/arrays', { name: 'Array here' })))[
-      'topic'
-    ];
+    const array = (
+      await json(await asBrowser(first, 'POST', '/arrays', { name: 'Array here', workspace: one }))
+    )['topic'];
     expect(await where('topics', array.id)).toBe(one);
-    // In Personal nothing changes: their own organization, and no `workspace` on the answer.
-    const mine = (
-      await json(
-        await asBrowser((await browser('alice')).cookie, 'POST', '/radars', { name: 'Mine' }),
-      )
-    )['radar'];
-    expect(mine.workspace).toBeUndefined();
-    expect(await where('radars', mine.id)).not.toBe(one);
+    // Not said, or null: their own organization, whatever the browser is in, and no `workspace`.
+    for (const body of [{ name: 'Mine' }, { name: 'Mine too', workspace: null }]) {
+      const mine = (await json(await asBrowser(first, 'POST', '/radars', body)))['radar'];
+      expect(mine.workspace).toBeUndefined();
+      expect(await where('radars', mine.id)).not.toBe(one);
+    }
+    // Only into the workspace the browser is in, and not by a token, which is in none.
+    for (const res of [
+      await asBrowser(first, 'POST', '/radars', { name: 'No', workspace: two }),
+      await asBrowser((await browser('bob')).cookie, 'POST', '/arrays', {
+        name: 'No',
+        workspace: two,
+      }),
+      await asToken('alice', 'POST', '/radars', { name: 'No', workspace: one }),
+    ])
+      expect(res.status).toBe(403);
     // With an array, the radar takes the array's workspace: from a token too, and never from a browser elsewhere.
     const viaToken = await asToken('alice', 'POST', '/radars', {
       name: 'By token',
@@ -335,12 +430,18 @@ describe.skipIf(!process.env['DATABASE_URL'])('the current workspace (real postg
 
   it('a viewer, or anybody in a switched-off workspace, cannot start anything in it', async () => {
     const viewer = (await browser('carol', one)).cookie;
-    expect((await asBrowser(viewer, 'POST', '/radars', { name: 'No' })).status).toBe(403);
-    expect((await asBrowser(viewer, 'POST', '/arrays', { name: 'No' })).status).toBe(403);
+    expect(
+      (await asBrowser(viewer, 'POST', '/radars', { name: 'No', workspace: one })).status,
+    ).toBe(403);
+    expect(
+      (await asBrowser(viewer, 'POST', '/arrays', { name: 'No', workspace: one })).status,
+    ).toBe(403);
     await setWorkspaceState('ref-one', 'read_only');
     try {
       const editor = (await browser('alice', one)).cookie;
-      expect((await asBrowser(editor, 'POST', '/radars', { name: 'No' })).status).toBe(403);
+      expect(
+        (await asBrowser(editor, 'POST', '/radars', { name: 'No', workspace: one })).status,
+      ).toBe(403);
       expect((await asBrowser(editor, 'GET', `/radars/${inOne}`)).status).toBe(200);
       expect((await json(await asBrowser(editor, 'GET', '/auth/session')))['workspace'].state).toBe(
         'read_only',
@@ -352,9 +453,9 @@ describe.skipIf(!process.env['DATABASE_URL'])('the current workspace (real postg
 
   it('write on an array another member started is enough to file a radar into it', async () => {
     const bob = (await browser('bob', one)).cookie;
-    const array = (await json(await asBrowser(bob, 'POST', '/arrays', { name: 'Bobs array' })))[
-      'topic'
-    ];
+    const array = (
+      await json(await asBrowser(bob, 'POST', '/arrays', { name: 'Bobs array', workspace: one }))
+    )['topic'];
     const alice = (await browser('alice', one)).cookie;
     const made = await asBrowser(alice, 'POST', '/radars', {
       name: 'Into bobs',
@@ -382,7 +483,7 @@ describe.skipIf(!process.env['DATABASE_URL'])('the current workspace (real postg
       role: 'viewer',
     });
     expect(array.status).toBe(403);
-    // Personal sharing is untouched.
+    // Sharing your own is untouched.
     const mine = (await browser('alice')).cookie;
     expect(
       (
@@ -418,14 +519,14 @@ describe.skipIf(!process.env['DATABASE_URL'])('the current workspace (real postg
           cookie,
           'PUT',
           '/workspaces/current',
-          { workspace: null },
-          { 'x-workspace': one },
+          { workspace: two },
+          { 'x-workspace': 'personal' },
         )
       ).status,
     ).toBe(200);
   });
 
-  it('removing somebody puts them in Personal and closes the workspace to them', async () => {
+  it('removing somebody leaves them their own and closes the workspace to them', async () => {
     const { cookie } = await browser('bob', one);
     expect((await asBrowser(cookie, 'GET', `/radars/${inOne}`)).status).toBe(200);
     await setWorkspaceMembers('ref-one', [

@@ -131,7 +131,7 @@ async function liveSession(c: Context<AppEnv>, token: string) {
 }
 
 /**
- * A web write names the workspace its page was showing (`X-Workspace`: the id, or `personal`).
+ * A web write names the workspace its page was showing (`X-Workspace`: the id, or `personal` for none).
  * If the session has moved on since, in another tab, the write is refused rather than filed in
  * the wrong place. Absent, as for a script, it is not checked.
  */

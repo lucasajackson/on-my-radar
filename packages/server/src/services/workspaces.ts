@@ -75,8 +75,8 @@ export async function listMyWorkspaces(userId: string): Promise<MyWorkspace[]> {
 }
 
 /**
- * Puts a browser session in an account workspace its user is a member of, or (null) back in
- * Personal. Any other id is a 404, whether or not it exists. Only this session moves.
+ * Puts a browser session in an account workspace its user is a member of, or (null) in
+ * none. Any other id is a 404, whether or not it exists. Only this session moves.
  */
 export async function setCurrentWorkspace(
   sessionId: string,

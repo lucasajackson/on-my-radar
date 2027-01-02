@@ -65,7 +65,7 @@ export interface Actor {
   viaCookie?: true;
   /**
    * The current workspace of a browser session: an account workspace's organization id, or null
-   * for Personal. Absent for every other credential, which is never scoped (ADR-0035 item 8).
+   * for none. Absent for every other credential, which is never scoped (ADR-0035 item 8).
    * `services/access.ts` is the only place that reads it for a decision.
    */
   workspace?: string | null;

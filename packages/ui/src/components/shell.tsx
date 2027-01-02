@@ -19,7 +19,12 @@ import {
   Target,
   Users,
 } from 'lucide-react';
-import type { NotificationCountsDto, RadarDto } from '@onmyradar/contract';
+import type {
+  NotificationCountsDto,
+  RadarDto,
+  TopicDto,
+  WorkspaceRefDto,
+} from '@onmyradar/contract';
 import { UniversalSearch } from './universal-search';
 import { accentStyle } from '../lib/theme';
 import { prefersReducedMotion } from '../lib/motion';
@@ -27,16 +32,17 @@ import { upFor, useNavStack } from '../lib/navstack';
 import { RailLabel } from './rail-label';
 import {
   groupByTopic,
+  isIn,
+  placeName,
   queryKeys,
   useDropBox,
   useRadars,
   useSession,
   useSignOut,
   useSingleUser,
+  useListedWorkspace,
   useTopics,
 } from '../lib/session';
-import { switchWorkspace } from '../lib/workspace';
-import { WorkspaceBar } from './workspace-banner';
 import { Mark, RadarGlyph } from './primitives';
 import { useNotificationCounts } from './notifications';
 import { useQuickDropShortcut } from '../lib/quick-drop-shortcut';
@@ -132,8 +138,193 @@ export function labelForPath(path: string, dropBox: RadarDto | null): string {
   return 'Back';
 }
 
+/**
+ * The arrays and radars of one place: your own, or the workspace this browser is in. With no
+ * workspace there is one place and it has no name over it.
+ */
+function SidebarPlace({
+  workspace,
+  named,
+  radars: all,
+  emptyTopics,
+  counts,
+  settled,
+  onNewRadar,
+  onNewArray,
+}: {
+  workspace: WorkspaceRefDto | null;
+  named: boolean;
+  radars: RadarDto[];
+  emptyTopics: TopicDto[];
+  counts: NotificationCountsDto | undefined;
+  /** Read, without a failure or a filter: an empty list means there is nothing. */
+  settled: boolean;
+  onNewRadar: () => void;
+  onNewArray: () => void;
+}) {
+  const radars = all.filter((radar) => radar.kind !== 'smart');
+  const smart = all.filter((radar) => radar.kind === 'smart');
+  // Grouped for display only. The drop box and smart radars keep their own places: neither can be
+  // in a topic at all.
+  const { groups, ungrouped } = groupByTopic(radars);
+  // Whether the Arrays section has anything to list. Zero is the interesting case: the section
+  // renders either way and shows its empty state instead.
+  const hasTopics = groups.length > 0 || emptyTopics.length > 0;
+  const where = named ? ` in ${placeName(workspace)}` : '';
+  return (
+    <>
+      {named ? <h2 className="sidebar-place sidebar-label">{placeName(workspace)}</h2> : null}
+      <div className={`sidebar-section ${hasTopics ? '' : 'sidebar-hint'}`}>
+        <Link to="/arrays" className="instrument sidebar-label hover:underline">
+          Arrays
+        </Link>
+        {/*
+          There are two `+` in the rail again, and this time that IS the
+          documented rule rather than a departure from it.
+
+          The rule the two-plus bug produced is that `+` means "add a row to
+          the list under this heading" and nothing else; the fix was to take
+          the *verb* — quick drop — off the glyph and give it a pen, which is
+          done and stays done. Two pluses that each add a row to the list
+          directly beneath them are one control doing one thing in two
+          places, which is what the rule is for. The single `+` whose menu
+          offered a second kind of object under a heading naming only the
+          first was the compromise, and it is what kept topics hidden.
+        */}
+        <SectionAdd label={`New array${where}`} onClick={onNewArray} />
+      </div>
+
+      {hasTopics ? (
+        <>
+          {/*
+            Each array with its radars nested under it. The heading carries
+            the rolled-up unread count of the radars beneath it, so a badge
+            deeper in the tree is never hidden by the grouping — that would
+            make the grouping cost information.
+          */}
+          {groups.map((group) => (
+            <TopicGroup
+              key={group.topic.id}
+              topic={group.topic}
+              radars={group.radars}
+              counts={counts}
+            />
+          ))}
+
+          {/* An array holding nothing this person can read still needs a way
+              in, or an array shared with them and no radars would be
+              invisible in the one place topics are listed. */}
+          {emptyTopics.length > 0 ? (
+            <ul className="flex flex-col gap-0.5">
+              {emptyTopics.map((topic) => (
+                <li key={topic.id}>
+                  <Link
+                    to="/array/$topicId"
+                    params={{ topicId: topic.id }}
+                    style={accentStyle(topic.accent)}
+                    className="sidebar-item"
+                    data-rail-label={topic.name}
+                    activeProps={{ className: 'sidebar-item is-active' }}
+                  >
+                    <span className="shrink-0 text-[color:var(--accent-from)]">
+                      <Users className="h-4 w-4" />
+                    </span>
+                    <span className="sidebar-label">{topic.name}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </>
+      ) : (
+        /*
+          The empty state is the feature. `sidebar-label` takes the sentence
+          out of the rail along with every other label, which is correct:
+          60px of glyphs is not where an explanation belongs, and there the
+          hairline rule and the `+` still say a section exists. Expanded —
+          the state anybody meeting the app is in — it names the thing and
+          links to the screen that explains it.
+        */
+        <Link to="/arrays" className="sidebar-item sidebar-hint">
+          {/*
+            The glyph keeps this row in the same column as every radar row
+            below it. Without it the sentence started hard against the rail's
+            left edge and read as a caption — something the section was
+            saying about itself — rather than as a row you can click, which
+            is the one thing it has to read as.
+          */}
+          <span className="shrink-0 text-[color:var(--omr-text-subtle)]">
+            <Users className="h-4 w-4" />
+          </span>
+          <span className="sidebar-label text-[12.5px] text-[color:var(--omr-text-subtle)]">
+            Group related radars
+          </span>
+        </Link>
+      )}
+
+      <div className="sidebar-section">
+        <Link to="/radars" className="instrument sidebar-label hover:underline">
+          Radars
+        </Link>
+        <SectionAdd label={`New radar${where}`} onClick={onNewRadar} />
+      </div>
+
+      {ungrouped.length > 0 ? (
+        <ul className="flex flex-col gap-0.5">
+          {ungrouped.map((radar) => (
+            <li key={radar.id}>
+              <RadarLink radar={radar} unread={counts?.byRadar[radar.id] ?? 0} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      {/*
+        Two different empty Radars sections, and they mean opposite things.
+
+        Splitting topics into their own section above made a second one
+        possible: with every radar filed, this heading has nothing under it
+        while the account is full of radars. A bare heading and a `+` over
+        blank space reads as something failing to load — a screenshot of a
+        fully-organised account showed exactly that — where the truth is the
+        happy case. So it says which of the two it is.
+
+        `sidebar-hint` takes both out of the rail, along with the Arrays one:
+        60px of glyphs carries no sentences.
+      */}
+      {!settled ? null : radars.length === 0 ? (
+        <p className="sidebar-item sidebar-hint sidebar-label text-[12.5px] text-[color:var(--omr-text-subtle)]">
+          {workspace
+            ? `Nothing here yet. Everyone in ${workspace.name} will see what you start.`
+            : 'No radars yet. Create one to start dropping blips.'}
+        </p>
+      ) : ungrouped.length === 0 ? (
+        <p className="sidebar-item sidebar-hint sidebar-label text-[12.5px] text-[color:var(--omr-text-subtle)]">
+          Every radar is in an array.
+        </p>
+      ) : null}
+
+      {smart.length > 0 ? (
+        <>
+          <div className="sidebar-section">
+            <span className="instrument sidebar-label">Smart</span>
+          </div>
+          <ul className="flex flex-col gap-0.5">
+            {smart.map((radar) => (
+              <li key={radar.id}>
+                <RadarLink radar={radar} smart />
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+    </>
+  );
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
-  const { user, workspace } = useSession();
+  const { user } = useSession();
+  const listed = useListedWorkspace();
   const active = Boolean(user && user.state === 'active');
   usePushBinding(active ? user?.id : undefined);
   const radarQuery = useRadars(active);
@@ -158,8 +349,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const autoFurled = !furledPref && panelOpen && narrowDesktop;
   const furled = furledPref || autoFurled;
   const sidebar = useRef<HTMLElement>(null);
-  const [creating, setCreating] = useState(false);
-  const [creatingTopic, setCreatingTopic] = useState(false);
+  // The dialog open, and the list it was opened from.
+  const [creating, setCreating] = useState<{ place: string | null } | null>(null);
+  const [creatingTopic, setCreatingTopic] = useState<{ place: string | null } | null>(null);
   const [dropping, setDropping] = useState(false);
   const navigate = useNavigate();
   const router = useRouter();
@@ -205,11 +397,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   // have to look for. Falling back to the provisioning response means it appears
   // on the very first load, before the radar list has been refetched.
   const dropBox = all.find((radar) => radar.isDropBox) ?? dropBoxData?.radar ?? null;
-  const radars = matches.filter((radar) => radar.kind !== 'smart');
-  const smart = matches.filter((radar) => radar.kind === 'smart');
-  // Grouped for display only. The drop box and smart radars are filtered out
-  // above and keep their own places — neither can be in a topic at all.
-  const { groups, ungrouped } = groupByTopic(radars);
   // A topic the person can reach but which holds nothing they can read still
   // deserves a way in, or a topic shared with them without any radars would be
   // invisible in the one place topics are listed.
@@ -219,10 +406,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       topic.name.toLocaleLowerCase().includes(filter) &&
       !all.some((radar) => radar.topicId === topic.id),
   );
-  // Whether the Topics section has anything to list. Zero is the interesting
-  // case: the section renders either way and shows its empty state instead,
-  // which is the entire point of this change.
-  const hasTopics = groups.length > 0 || emptyTopics.length > 0;
+  const places = listed ? [null, listed] : [null];
   const inRadars =
     path.startsWith('/radar') && (!dropBox || !path.startsWith(`/radar/${dropBox.id}`));
 
@@ -324,21 +508,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           aria-label="Sidebar navigation"
           aria-busy={sidebarPending}
         >
-          {workspace ? (
-            <button
-              className="sidebar-item w-full text-left"
-              data-rail-label="Back to Personal"
-              onClick={() => void switchWorkspace(null, '/')}
-            >
-              <ArrowLeft className="h-4 w-4 shrink-0 opacity-70" />
-              <span className="sidebar-label">Back to Personal</span>
-            </button>
-          ) : (
-            <SidebarLink to="/" icon={<LayoutGrid className="h-4 w-4 opacity-70" />} exact>
-              Dashboards
-            </SidebarLink>
-          )}
-
+          <SidebarLink to="/" icon={<LayoutGrid className="h-4 w-4 opacity-70" />} exact>
+            Dashboards
+          </SidebarLink>
           <SidebarLink to="/radars" icon={<Radio className="h-4 w-4 opacity-70" />}>
             All radars
           </SidebarLink>
@@ -456,150 +628,19 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           ) : null}
 
-          <div className={`sidebar-section ${hasTopics ? '' : 'sidebar-hint'}`}>
-            <Link to="/arrays" className="instrument sidebar-label hover:underline">
-              Arrays
-            </Link>
-            {/*
-              There are two `+` in the rail again, and this time that IS the
-              documented rule rather than a departure from it.
-
-              The rule the two-plus bug produced is that `+` means "add a row to
-              the list under this heading" and nothing else; the fix was to take
-              the *verb* — quick drop — off the glyph and give it a pen, which is
-              done and stays done. Two pluses that each add a row to the list
-              directly beneath them are one control doing one thing in two
-              places, which is what the rule is for. The single `+` whose menu
-              offered a second kind of object under a heading naming only the
-              first was the compromise, and it is what kept topics hidden.
-            */}
-            <SectionAdd label="New array" onClick={() => setCreatingTopic(true)} />
-          </div>
-
-          {hasTopics ? (
-            <>
-              {/*
-                Each array with its radars nested under it. The heading carries
-                the rolled-up unread count of the radars beneath it, so a badge
-                deeper in the tree is never hidden by the grouping — that would
-                make the grouping cost information.
-              */}
-              {groups.map((group) => (
-                <TopicGroup
-                  key={group.topic.id}
-                  topic={group.topic}
-                  radars={group.radars}
-                  counts={counts}
-                />
-              ))}
-
-              {/* An array holding nothing this person can read still needs a way
-                  in, or an array shared with them and no radars would be
-                  invisible in the one place topics are listed. */}
-              {emptyTopics.length > 0 ? (
-                <ul className="flex flex-col gap-0.5">
-                  {emptyTopics.map((topic) => (
-                    <li key={topic.id}>
-                      <Link
-                        to="/array/$topicId"
-                        params={{ topicId: topic.id }}
-                        style={accentStyle(topic.accent)}
-                        className="sidebar-item"
-                        data-rail-label={topic.name}
-                        activeProps={{ className: 'sidebar-item is-active' }}
-                      >
-                        <span className="shrink-0 text-[color:var(--accent-from)]">
-                          <Users className="h-4 w-4" />
-                        </span>
-                        <span className="sidebar-label">{topic.name}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </>
-          ) : (
-            /*
-              The empty state is the feature. `sidebar-label` takes the sentence
-              out of the rail along with every other label, which is correct:
-              60px of glyphs is not where an explanation belongs, and there the
-              hairline rule and the `+` still say a section exists. Expanded —
-              the state anybody meeting the app is in — it names the thing and
-              links to the screen that explains it.
-            */
-            <Link to="/arrays" className="sidebar-item sidebar-hint">
-              {/*
-                The glyph keeps this row in the same column as every radar row
-                below it. Without it the sentence started hard against the rail's
-                left edge and read as a caption — something the section was
-                saying about itself — rather than as a row you can click, which
-                is the one thing it has to read as.
-              */}
-              <span className="shrink-0 text-[color:var(--omr-text-subtle)]">
-                <Users className="h-4 w-4" />
-              </span>
-              <span className="sidebar-label text-[12.5px] text-[color:var(--omr-text-subtle)]">
-                Group related radars
-              </span>
-            </Link>
-          )}
-
-          <div className="sidebar-section">
-            <Link to="/radars" className="instrument sidebar-label hover:underline">
-              Radars
-            </Link>
-            <SectionAdd label="New radar" onClick={() => setCreating(true)} />
-          </div>
-
-          {ungrouped.length > 0 ? (
-            <ul className="flex flex-col gap-0.5">
-              {ungrouped.map((radar) => (
-                <li key={radar.id}>
-                  <RadarLink radar={radar} unread={counts?.byRadar[radar.id] ?? 0} />
-                </li>
-              ))}
-            </ul>
-          ) : null}
-
-          {/*
-            Two different empty Radars sections, and they mean opposite things.
-
-            Splitting topics into their own section above made a second one
-            possible: with every radar filed, this heading has nothing under it
-            while the account is full of radars. A bare heading and a `+` over
-            blank space reads as something failing to load — a screenshot of a
-            fully-organised account showed exactly that — where the truth is the
-            happy case. So it says which of the two it is.
-
-            `sidebar-hint` takes both out of the rail, along with the Arrays one:
-            60px of glyphs carries no sentences.
-          */}
-          {sidebarPending || sidebarError || filter ? null : radars.length === 0 ? (
-            <p className="sidebar-item sidebar-hint sidebar-label text-[12.5px] text-[color:var(--omr-text-subtle)]">
-              {workspace
-                ? 'Nothing here yet.'
-                : 'No radars yet. Create one to start dropping blips.'}
-            </p>
-          ) : ungrouped.length === 0 ? (
-            <p className="sidebar-item sidebar-hint sidebar-label text-[12.5px] text-[color:var(--omr-text-subtle)]">
-              Every radar is in an array.
-            </p>
-          ) : null}
-
-          {smart.length > 0 ? (
-            <>
-              <div className="sidebar-section">
-                <span className="instrument sidebar-label">Smart</span>
-              </div>
-              <ul className="flex flex-col gap-0.5">
-                {smart.map((radar) => (
-                  <li key={radar.id}>
-                    <RadarLink radar={radar} smart />
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : null}
+          {places.map((place) => (
+            <SidebarPlace
+              key={place?.id ?? 'own'}
+              workspace={place}
+              named={places.length > 1}
+              radars={matches.filter((radar) => isIn(radar, place?.id ?? null))}
+              emptyTopics={emptyTopics.filter((topic) => isIn(topic, place?.id ?? null))}
+              counts={counts}
+              settled={!sidebarPending && !sidebarError && !filter}
+              onNewRadar={() => setCreating({ place: place?.id ?? null })}
+              onNewArray={() => setCreatingTopic({ place: place?.id ?? null })}
+            />
+          ))}
         </nav>
 
         <div className="sidebar-foot">
@@ -638,7 +679,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="app-main">
-        <WorkspaceBar />
         <UniversalSearch />
         <main className="scroll-area app-content">
           {/*
@@ -751,9 +791,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Suspense fallback={null}>
         {creating ? (
           <NewRadarDialog
-            onClose={() => setCreating(false)}
+            initialPlace={creating.place}
+            onClose={() => setCreating(null)}
             onCreated={(radar) => {
-              setCreating(false);
+              setCreating(null);
               void client.invalidateQueries({ queryKey: queryKeys.radars });
               void navigate({ to: '/radar/$radarId', params: { radarId: radar.id } });
             }}
@@ -762,9 +803,10 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         {creatingTopic ? (
           <NewTopicDialog
-            onClose={() => setCreatingTopic(false)}
+            initialPlace={creatingTopic.place}
+            onClose={() => setCreatingTopic(null)}
             onCreated={(topic) => {
-              setCreatingTopic(false);
+              setCreatingTopic(null);
               void client.invalidateQueries({ queryKey: queryKeys.topics });
               void client.invalidateQueries({ queryKey: queryKeys.radars });
               // Straight into it, the same as a new radar. A topic you cannot see

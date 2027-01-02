@@ -39,7 +39,6 @@ import {
 import { safeNextPath } from '@onmyradar/contract';
 import { AppShell } from './components/shell';
 import { QueryError } from './components/query-error';
-import { WorkspaceBanner } from './components/workspace-banner';
 import { Spinner, ToastHost } from './components/primitives';
 import { useSession } from './lib/session';
 import { useVisualViewport } from './lib/viewport';
@@ -185,7 +184,6 @@ function AppFrame() {
   if (!user || user.state !== 'active') return <Spinner label="One moment" />;
   return (
     <>
-      <WorkspaceBanner />
       <SignedInFrame>
         <Outlet />
       </SignedInFrame>

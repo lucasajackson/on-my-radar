@@ -344,7 +344,7 @@ export const sessions = pgTable(
     pushRegistrationCount: integer('push_registration_count').notNull().default(0),
     /** A device name, supplied by the client. The bearer analogue of userAgent. */
     label: text('label'),
-    /** The account workspace a browser is in; null is Personal (migration 0109). */
+    /** The account workspace a browser is in; null is none (migration 0109). */
     workspaceId: uuid('workspace_id').references(() => organizations.id, { onDelete: 'set null' }),
     createdAt: ts('created_at').notNull().defaultNow(),
     lastUsedAt: ts('last_used_at').notNull().defaultNow(),

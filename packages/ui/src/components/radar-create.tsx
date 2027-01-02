@@ -12,18 +12,23 @@ import { ApiError, api } from '../lib/api';
 import { Modal, notify } from './primitives';
 import { AppearancePicker } from './appearance';
 import { TopicPicker } from './topic-dialogs';
+import { PlaceField } from './place-field';
 
 export function NewRadarDialog({
   initialTopicId = null,
+  initialPlace = null,
   onClose,
   onCreated,
 }: {
   onClose: () => void;
   onCreated: (radar: RadarDto) => void;
   initialTopicId?: string | null;
+  /** The workspace of the list it was opened from; null is your own. */
+  initialPlace?: string | null;
 }) {
   const [name, setName] = useState('');
   const [tagline, setTagline] = useState('');
+  const [place, setPlace] = useState<string | null>(initialPlace);
   const [topicId, setTopicId] = useState<string | null>(initialTopicId);
   const [accent, setAccent] = useState<string>(DEFAULT_RADAR_ACCENT);
   const [glyph, setGlyph] = useState<string>(DEFAULT_RADAR_GLYPH);
@@ -38,6 +43,7 @@ export function NewRadarDialog({
         name: name.trim(),
         tagline,
         ...(topicId ? { topicId } : {}),
+        ...(place ? { workspace: place } : {}),
         accent,
         glyph,
         template,
@@ -93,7 +99,15 @@ export function NewRadarDialog({
             onChange={(e) => setTagline(e.target.value)}
           />
         </label>
-        <TopicPicker topicId={topicId} onChange={setTopicId} />
+        <PlaceField
+          value={place}
+          onChange={(next) => {
+            setPlace(next);
+            // An array is in one place, so the one picked before is not offered in the other.
+            setTopicId(null);
+          }}
+        />
+        <TopicPicker place={place} topicId={topicId} onChange={setTopicId} />
         <label className="flex flex-col gap-2">
           <span className="instrument">Layout</span>
           <Select

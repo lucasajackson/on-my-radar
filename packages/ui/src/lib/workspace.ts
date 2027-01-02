@@ -3,10 +3,10 @@ import { uiSwitchWorkspace } from '../extensions';
 import { api } from './api';
 
 /**
- * Moves to `target` (an id, or null for Personal), then opens `returnTo`. A full load, not a
- * client-side move: everything the page holds belonged to the workspace it is leaving.
+ * Moves to `target`, then opens `returnTo`. A full load, not a client-side move: what the page
+ * holds may belong to the workspace it is leaving.
  */
-export async function switchWorkspace(target: string | null, returnTo = '/'): Promise<void> {
+export async function switchWorkspace(target: string, returnTo = '/'): Promise<void> {
   const extension = uiSwitchWorkspace();
   if (extension) await extension(target, returnTo);
   else {

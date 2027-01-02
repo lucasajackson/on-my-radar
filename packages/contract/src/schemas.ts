@@ -451,10 +451,16 @@ export const updateTopicSchema = z
     message: 'Nothing to update',
   });
 
-/** Choosing the browser's workspace: an account workspace's id, or null for Personal. */
+/** Choosing the browser's account workspace. What is a person's own is beside it whichever it is. */
 export const setCurrentWorkspaceSchema = z.object({
-  workspace: z.string().uuid().nullable(),
+  workspace: idSchema,
 });
+
+/**
+ * Where a new radar or array is started on the web: the workspace the browser is in, or (null, or
+ * left out) the person's own. Not part of the create schemas, whose shapes the MCP tools publish.
+ */
+export const startedIn = { workspace: idSchema.nullable().optional() };
 
 /** Its own endpoint, for the reason given on `updateTopicSchema`. */
 export const setTopicCascadeSchema = z.object({

@@ -57,8 +57,8 @@ One extension at most for each.
 | `toast`               | Not a component: a function asked for every toast the core raises (`message`, `tone`, and an optional `action` such as Undo). Answer `true` when it was shown, and the core shows nothing; anything else leaves it to the core. |
 
 `switchWorkspace` is not a component: a function `(target, returnTo)` that puts the browser in a
-workspace (an id) or in Personal (`null`), then opens `returnTo`. The core's switch prompt and "Back
-to Personal" call it; without one they use `PUT /api/workspaces/current`. One extension at most.
+workspace (an id), then opens `returnTo`. The core's switch prompt calls it; without one it uses
+`PUT /api/workspaces/current`. One extension at most.
 
 ## What the seam does not do
 

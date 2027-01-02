@@ -20,10 +20,18 @@ const dropBox = {
   visibility: 'private',
   access: { role: 'owner', canManage: true, canWrite: true },
 } as unknown as RadarDto;
+const work = {
+  ...dropBox,
+  id: 'r1',
+  name: 'Shared work',
+  isDropBox: false,
+  workspace: { id: 'w1', name: 'Example Co' },
+} as unknown as RadarDto;
 vi.mock('../lib/session', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useSession: () => ({ user: { state: 'active' }, workspace: session.workspace }),
-  useRadars: () => ({ data: { radars: [dropBox] }, isLoading: false }),
+  useListedWorkspace: () => session.workspace,
+  useRadars: () => ({ data: { radars: [dropBox, work] }, isLoading: false }),
   useDropBox: () => ({ data: { radar: dropBox } }),
   useTopics: () => ({ data: { topics: [] } }),
 }));
@@ -50,9 +58,9 @@ const render = async (workspace: SessionWorkspaceDto | null) => {
   return host.textContent;
 };
 
-it('offers the drop box in Personal but not in an account workspace, where it stays in Personal', async () => {
+it('offers the drop box, and your own beside the workspace', async () => {
   expect(await render(null)).toContain('Unsorted blips');
-  expect(await render({ id: 'w1', name: 'Example Co', state: 'active' })).not.toContain(
-    'Unsorted blips',
-  );
+  const text = await render({ id: 'w1', name: 'Example Co', state: 'active' });
+  for (const part of ['Unsorted blips', 'Yours', 'No radars yet.', 'Example Co', 'Shared work'])
+    expect(text).toContain(part);
 });
