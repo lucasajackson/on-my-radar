@@ -3,7 +3,7 @@ import type { Page } from 'puppeteer-core';
 import type { DashboardDto, RadarDto, BlipDto } from '@onmyradar/contract';
 import type { Seeded } from './seed.js';
 import type { Check, SweepResult } from './sweep.js';
-import { shot, wait, must } from './harness.js';
+import { PATIENCE_MS, shot, must } from './harness.js';
 import { chooseSelect } from './select.js';
 
 export async function runDashboardWidgets(
@@ -39,6 +39,14 @@ export async function runDashboardWidgets(
         tags: ['widgetqa'],
       })
     ).blip;
+  /** The blip's save answering, rather than a guess at how long it takes on a busy runner. */
+  const saved = (blipId: string) =>
+    page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === `/api/blips/${blipId}` &&
+        response.request().method() === 'PATCH',
+      { timeout: PATIENCE_MS },
+    );
   const task = await createBlip(drop.id, '# Dashboard completion task\n#widgetqa');
   const filing = await createBlip(drop.id, '# Dashboard filing task\n#widgetqa');
   await createBlip(target.id, '# Dashboard chart task\n#widgetqa');
@@ -236,10 +244,11 @@ export async function runDashboardWidgets(
   await page.$eval(box('Count 1'), (element) => element.scrollIntoView({ block: 'start' }));
   await shot(page, outDir, 'dashboard-widgets-desktop');
 
+  const done = saved(task.id);
   await page.click(
     `${box('Grouped tasks')} button[aria-label="Move to Done: Dashboard completion task"]`,
   );
-  await wait(400);
+  await done;
   const completed = await request<{ items: BlipDto[] }>(`/api/radars/${drop.id}/blips`);
   check(
     'dashboard Done persists triage state without opening radar',
@@ -275,12 +284,13 @@ export async function runDashboardWidgets(
       ),
     ),
   );
+  const undoSaved = saved(filing.id);
   await page.evaluate(() =>
     Array.from(document.querySelectorAll('button'))
       .find((button) => button.textContent === 'Undo')
       ?.click(),
   );
-  await wait(400);
+  await undoSaved;
   const undone = await request<{ items: BlipDto[] }>(`/api/radars/${drop.id}/blips`);
   check(
     'undo restores filed blip to Drop box',
@@ -321,10 +331,11 @@ export async function runDashboardWidgets(
   });
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- the board drag is HTML5 drag-and-drop, which headless Chrome dispatches only with drag interception on; puppeteer names no replacement
   await page.setDragInterception(true);
+  const dropSaved = saved(filing.id);
   await page.mouse.dragAndDrop(start, end, { delay: 150 });
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- the board drag is HTML5 drag-and-drop, which headless Chrome dispatches only with drag interception on; puppeteer names no replacement
   await page.setDragInterception(false);
-  await wait(500);
+  await dropSaved;
   const dragged = await request<{ items: BlipDto[] }>(`/api/radars/${target.id}/blips`);
   check(
     'dragging a Drop box blip to a radar panel files it',
