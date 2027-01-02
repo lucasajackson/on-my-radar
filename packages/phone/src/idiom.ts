@@ -594,7 +594,17 @@ export async function runIdiomSweep(
 
     // And undo really undoes.
     await page.evaluate(() => document.querySelector<HTMLElement>('.toast-undo')?.click());
-    await wait(900);
+    // Undo is a round trip, so wait for its answer and not for a busy machine's clock.
+    await page
+      .waitForFunction(
+        (was) =>
+          document
+            .querySelector('.swipe-row .blip-actions [role="combobox"]')
+            ?.getAttribute('data-value') === was,
+        { timeout: 10_000 },
+        before.firstState,
+      )
+      .catch(() => undefined);
     const undone = await page.evaluate(() => {
       const select = document
         .querySelector('.swipe-row .blip-actions')

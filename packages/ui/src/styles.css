@@ -3297,7 +3297,8 @@
     border-color: var(--accent-from);
     background: color-mix(in srgb, var(--accent-from) 6%, var(--omr-sunk));
   }
-  .board-column.is-terminal {
+  /* The cards recede, never the lane's own name: faded, it is too faint to read. */
+  .board-column.is-terminal .board-column-body {
     opacity: 0.78;
   }
   .board-column-head {
