@@ -3648,6 +3648,10 @@
       border-radius: var(--omr-radius-card);
       background: var(--omr-sunk);
     }
+    /* The card's own colour, or the row reads as a box inside a box. Never transparent: the swipe track lies under it. */
+    .blip-grid > .swipe-row > .swipe-surface {
+      background: inherit;
+    }
     .blip-grid > .blip-grid-end {
       grid-column: 1 / -1;
     }
