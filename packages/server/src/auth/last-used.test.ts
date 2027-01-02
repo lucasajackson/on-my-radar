@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import { closeDb, getDb, schema } from '../db/client.js';
 import { runMigrations } from '../db/migrate.js';
 import { must } from '../errors.js';
+import { touchLastSeen } from './accounts.js';
 import { resolveBearerToken } from './bearer.js';
 import { hashSecret, newApiToken } from './crypto.js';
 import { createSession, resolveSession } from './session.js';
@@ -70,6 +71,12 @@ describe.skipIf(!hasDatabase)('last_used_at on bearer requests', () => {
     await resolveBearerToken(token);
     await settle();
     expect(must(await lastUsed()).getTime()).toBeGreaterThan(old.getTime() + 100_000);
+  });
+});
+
+describe.skipIf(!hasDatabase)('last_seen_at', () => {
+  it('a refused update is not a rejection: nobody awaits it, and one would stop the server', async () => {
+    await expect(touchLastSeen('not-a-uuid')).resolves.toBeUndefined();
   });
 });
 

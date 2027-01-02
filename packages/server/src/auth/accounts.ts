@@ -433,9 +433,11 @@ export async function ensureDefaultWorkspace(user: UserRow): Promise<void> {
   });
 }
 
+/** Nobody waits for this one, so a failure is logged here: unhandled, it would stop the whole server. */
 export async function touchLastSeen(userId: string): Promise<void> {
   await getDb()
     .update(schema.users)
     .set({ lastSeenAt: new Date() })
-    .where(and(eq(schema.users.id, userId), sql`omr_account_open(${schema.users.id})`));
+    .where(and(eq(schema.users.id, userId), sql`omr_account_open(${schema.users.id})`))
+    .catch((err: unknown) => logger.warn({ err, userId }, 'last seen was not recorded'));
 }
