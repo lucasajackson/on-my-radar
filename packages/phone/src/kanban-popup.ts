@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import type { Page } from 'puppeteer-core';
 import { LIMITS, type BlipDto, type RadarDto } from '@onmyradar/contract';
-import { must, PHONE, IOS_UA, PATIENCE_MS } from './harness.js';
+import { dropCard, must, PHONE, IOS_UA, PATIENCE_MS } from './harness.js';
 import type { Seeded } from './seed.js';
 import { signInCookie } from './sign-in.js';
 import type { Check, SweepResult } from './sweep.js';
@@ -649,7 +649,7 @@ export async function runKanbanPopup(
               },
               Math.max(1, deadline - Date.now()),
             );
-            void destination.drop(source).then(
+            void dropCard(human, source, destination).then(
               () => {
                 clearTimeout(timer);
                 resolve();
@@ -743,7 +743,7 @@ export async function runKanbanPopup(
               },
               Math.max(1, deadline - Date.now()),
             );
-            void destination.drop(source).then(
+            void dropCard(human, source, destination).then(
               () => {
                 clearTimeout(timer);
                 resolve();

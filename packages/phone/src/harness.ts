@@ -16,7 +16,7 @@
  *    docs/PHONE.md for what that leaves unverified.
  */
 import { mkdirSync } from 'node:fs';
-import puppeteer, { type Browser, type Page } from 'puppeteer-core';
+import puppeteer, { type Browser, type ElementHandle, type Page } from 'puppeteer-core';
 import { findChrome } from './chrome.js';
 
 export const IOS_UA =
@@ -133,6 +133,26 @@ export async function open(outDir: string, baseUrl: string, cookie: string): Pro
   }
 
   return { browser, page, outDir };
+}
+
+/**
+ * Drag a board card into a lane with the real mouse, waiting for the board at each step.
+ *
+ * Puppeteer's own `drop()` goes from press to release in one jump, so a board that refuses the card
+ * for a moment fails only now and then. Here the card must lift, and the lane must light up and stay
+ * lit when the pointer stops, before the button is let go.
+ */
+export async function dropCard(page: Page, card: ElementHandle, lane: ElementHandle) {
+  await card.scrollIntoView();
+  const from = await card.clickablePoint();
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 10, from.y + 10, { steps: 2 });
+  await page.waitForFunction((node) => node.closest('.board-card.is-dragging') !== null, {}, card);
+  const to = await lane.clickablePoint();
+  await page.mouse.move(to.x, to.y, { steps: 5 });
+  await page.waitForFunction((node) => node.closest('.board-column.is-over') !== null, {}, lane);
+  await page.mouse.up();
 }
 
 export const wait = (ms: number): Promise<void> =>

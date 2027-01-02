@@ -65,7 +65,7 @@
  * column, with the lane strip above it to move between them. The budget does not
  * run there — the pager already answers the same question.
  */
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type DragEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { ChevronLeft, ChevronRight, Columns3 } from 'lucide-react';
 import {
@@ -315,6 +315,12 @@ export function BoardView(props: TemplateViewProps) {
   };
 
   const visible = desktop ? lanes : lanes.slice(page, page + 1);
+  const hoverLane = (event: DragEvent, laneId: string) => {
+    if (readOnly || !dragging) return;
+    // Without preventDefault the drop never fires at all.
+    event.preventDefault();
+    setOver(laneId);
+  };
   const openDetail = (blip: BlipDto, editing: boolean) => {
     // Card-body clicks need the same real focus-return anchor as keyboard opening.
     document
@@ -395,13 +401,16 @@ export function BoardView(props: TemplateViewProps) {
               className={`board-column ${over === lane.id ? 'is-over' : ''} ${
                 lane.terminal ? 'is-terminal' : ''
               } ${isFurled ? 'is-furled' : ''}`}
-              onDragOver={(event) => {
-                if (readOnly || !dragging) return;
-                // Without preventDefault the drop never fires at all.
-                event.preventDefault();
-                setOver(lane.id);
+              // Both events: crossing onto another element sends only an enter, and a card let go
+              // before the next over would be refused.
+              onDragEnter={(event) => hoverLane(event, lane.id)}
+              onDragOver={(event) => hoverLane(event, lane.id)}
+              onDragLeave={(event) => {
+                // Moving between a card and the gap beside it is not leaving the lane.
+                const to = event.relatedTarget;
+                if (to instanceof Node && event.currentTarget.contains(to)) return;
+                setOver((current) => (current === lane.id ? null : current));
               }}
-              onDragLeave={() => setOver((current) => (current === lane.id ? null : current))}
               onDrop={(event) => {
                 event.preventDefault();
                 setOver(null);

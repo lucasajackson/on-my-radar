@@ -329,6 +329,17 @@ async function main(): Promise<number> {
         result = await runReaderFlows(page, seeded);
       } else if (process.argv.includes('--helpdesk-only')) {
         result = await runHelpdeskFlows(page, OUT_DIR, seeded);
+      } else if (process.argv.includes('--popup-only')) {
+        // The board card popup and its drags, on each board template the build has.
+        const kanban = await runKanbanPopup(page, OUT_DIR, seeded);
+        const helpdesk = hasTemplate('helpdesk')
+          ? await runKanbanPopup(page, OUT_DIR, seeded, 'helpdesk')
+          : SKIPPED;
+        result = {
+          checks: [...kanban.checks, ...helpdesk.checks],
+          failures: [...kanban.failures, ...helpdesk.failures],
+          notes: [...kanban.notes, ...helpdesk.notes],
+        };
       } else if (process.argv.includes('--discussion-only')) {
         // The phone sweep (390) and the desktop sweep (1920 .. 390), nothing else.
         const phone = await runSweep(page, OUT_DIR, seeded);
