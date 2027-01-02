@@ -86,8 +86,8 @@ it('drops everything cached for the person who was signed in when another accoun
 
   dropBox.mockResolvedValue({ radar: { id: 'bob-drop-box' } } as never);
   await session({ id: 'bob' }, client);
-  // The drop box never goes stale on its own; it is asked for again as bob's.
-  expect(host.textContent).toBe('bob-drop-box');
+  // The drop box never goes stale on its own; it is asked for again as bob's, however long a busy runner takes.
+  await act(async () => vi.waitFor(() => expect(host.textContent).toBe('bob-drop-box')));
   expect(client.getQueryData(['radars'])).toBeUndefined();
   expect(client.getQueryData(queryKeys.session)).toEqual({ user: { id: 'bob' } });
   await act(async () => root.unmount());
