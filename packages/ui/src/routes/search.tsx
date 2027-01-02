@@ -3,14 +3,15 @@ import { EmailContent } from '../components/email-content';
 import { Interpretation, Grammar, withSuggestion } from '../components/search-input';
 import { QueryError } from '../components/query-error';
 /** Search results share the persistent header query and URL scope. */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, ChevronRight, Users } from 'lucide-react';
 import { type BlipDto, type RadarDto } from '@onmyradar/contract';
 import { api } from '../lib/api';
 import { accentStyle } from '../lib/theme';
-import { queryKeys, useRadars } from '../lib/session';
+import { matchPlaces } from '../lib/match-places';
+import { queryKeys, useRadars, useTopics } from '../lib/session';
 import { BlipCard } from '../components/blips';
 import { snippetFor } from '../lib/snippet';
 import { RelativeTime } from '../components/relative-time';
@@ -29,6 +30,7 @@ export function SearchRoute() {
 
   const { data: radarData } = useRadars();
   const radars = useMemo(() => radarData?.radars ?? [], [radarData]);
+  const { data: topicData } = useTopics();
 
   const suggestQuery = useQuery({
     queryKey: queryKeys.searchSuggest,
@@ -71,6 +73,14 @@ export function SearchRoute() {
       ]
     : [{ key: 'all', label: 'Matching blips', items: blips }];
   const corpus = suggestQuery.data?.corpus;
+  // By the words alone, and not when the search was held to one radar: nothing else is in there.
+  const places = matchPlaces(
+    first && !first.unresolved && !scopeRadarId ? first.text : '',
+    radars,
+    topicData?.topics ?? [],
+  );
+  const placeCount = places.radars.length + places.topics.length;
+  const total = first?.total === undefined ? undefined : first.total + placeCount;
 
   return (
     <div
@@ -91,8 +101,8 @@ export function SearchRoute() {
               ? `across ${corpus.radars} ${corpus.radars === 1 ? 'radar' : 'radars'} · ${corpus.blips} ${corpus.blips === 1 ? 'blip' : 'blips'}`
               : 'across everything you can read'}
           {/* The count of every page, not the ones loaded: sent with the first. */}
-          {first?.total !== undefined && !first.unresolved
-            ? ` · ${first.total.toLocaleString()} ${first.total === 1 ? 'match' : 'matches'}`
+          {total !== undefined && !first?.unresolved
+            ? ` · ${total.toLocaleString()} ${total === 1 ? 'match' : 'matches'}`
             : ''}
           {first ? ` · ${first.ranking === 'relevance' ? 'by best match' : 'by most recent'}` : ''}
         </p>
@@ -113,6 +123,36 @@ export function SearchRoute() {
           }
         />
       ) : null}
+
+      <Places label="Radars">
+        {places.radars.map((radar) => (
+          <li key={radar.id} style={accentStyle(radar.accent)}>
+            <Link to="/radar/$radarId" params={{ radarId: radar.id }} className="radar-row">
+              <PlaceRow
+                icon={<RadarGlyph glyph={radar.glyph} className="h-5 w-5" />}
+                name={radar.name}
+                sub={[radar.topic?.name, radar.tagline]}
+              />
+            </Link>
+          </li>
+        ))}
+      </Places>
+      <Places label="Arrays">
+        {places.topics.map((topic) => (
+          <li key={topic.id} style={accentStyle(topic.accent)}>
+            <Link to="/array/$topicId" params={{ topicId: topic.id }} className="radar-row">
+              <PlaceRow
+                icon={<Users className="h-5 w-5" />}
+                name={topic.name}
+                sub={[
+                  `${topic.radarCount} radar${topic.radarCount === 1 ? '' : 's'}`,
+                  topic.tagline,
+                ]}
+              />
+            </Link>
+          </li>
+        ))}
+      </Places>
 
       {active.length === 0 ? (
         <Grammar
@@ -143,6 +183,8 @@ export function SearchRoute() {
           title="That filter matched nothing"
           hint="The result is empty because of the filter above, not because of your words. Fix or drop it and the search will run."
         />
+      ) : blips.length === 0 && placeCount > 0 ? (
+        <p className="note">No matching blips.</p>
       ) : blips.length === 0 ? (
         <Empty
           title="Nothing matches"
@@ -177,6 +219,33 @@ export function SearchRoute() {
         </div>
       )}
     </div>
+  );
+}
+
+/* ---------------------------- radars and arrays ---------------------------- */
+
+function Places({ label, children }: { label: string; children: ReactNode[] }) {
+  if (children.length === 0) return null;
+  return (
+    <section aria-label={label} data-search-group={label.toLowerCase()}>
+      <h2 className="search-page-group-heading">{label}</h2>
+      <ul className="radar-list">{children}</ul>
+    </section>
+  );
+}
+
+function PlaceRow(props: { icon: ReactNode; name: string; sub: (string | null | undefined)[] }) {
+  return (
+    <>
+      <span className="shrink-0 text-[color:var(--accent-from)]">{props.icon}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[15px] font-medium">{props.name}</span>
+        <span className="instrument mt-0.5 block truncate">
+          {props.sub.filter(Boolean).join(' · ')}
+        </span>
+      </span>
+      <ChevronRight className="h-4 w-4 shrink-0 text-[color:var(--omr-text-subtle)]" />
+    </>
   );
 }
 

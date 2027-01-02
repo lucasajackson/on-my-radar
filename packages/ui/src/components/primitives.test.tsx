@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Modal } from './primitives';
+import { BearingStrip, Modal } from './primitives';
 import { must } from '../lib/must';
 
 let root: Root;
@@ -122,4 +122,13 @@ it('leaves a key alone that something inside the dialog already handled', async 
   }
   expect(onClose).not.toHaveBeenCalled();
   expect(document.activeElement).toBe(field);
+});
+
+it('draws no tick for a single blip, which would be a stray mark, and one each from two up', async () => {
+  const ticks = async (timestamps: string[]) => {
+    await act(async () => root.render(<BearingStrip timestamps={timestamps} />));
+    return host.querySelectorAll('.bearing-tick').length;
+  };
+  expect(await ticks(['2026-01-01T00:00:00Z'])).toBe(0);
+  expect(await ticks(['2026-01-01T00:00:00Z', '2026-02-01T00:00:00Z'])).toBe(2);
 });

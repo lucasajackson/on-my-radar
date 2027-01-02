@@ -175,7 +175,8 @@ export function Mark({ size = 26, sweeping = true }: { size?: number; sweeping?:
  * before reading a word.
  */
 export function BearingStrip({ timestamps }: { timestamps: string[] }) {
-  if (timestamps.length === 0) return <div className="bearing" aria-hidden="true" />;
+  // One tick has no others to be read against: it is a stray mark, not a readout.
+  if (timestamps.length < 2) return <div className="bearing" aria-hidden="true" />;
 
   const times = timestamps.map((t) => new Date(t).getTime()).sort((a, b) => a - b);
   const first = times[0] ?? 0;
@@ -196,18 +197,14 @@ export function BearingStrip({ timestamps }: { timestamps: string[] }) {
     content would be a strange thing to pay.
   */
   const legend =
-    `${timestamps.length} ${timestamps.length === 1 ? 'blip' : 'blips'} — one tick each, ` +
+    `${timestamps.length} blips — one tick each, ` +
     `placed by when it was captured, between ${formatDate(first)} and ` +
     formatDate(last);
 
   return (
     <div className="bearing" role="img" aria-label={legend} title={legend}>
       {times.map((time, index) => {
-        const fraction = evenly
-          ? times.length === 1
-            ? 0.5
-            : index / (times.length - 1)
-          : (time - first) / span;
+        const fraction = evenly ? index / (times.length - 1) : (time - first) / span;
         const position = fraction * 100;
         // Recent ticks stand taller, so the right-hand end reads as "now".
         const recency = fraction;

@@ -208,11 +208,10 @@ function RadarContent() {
               >
                 <span className="theme-headline">{radar.name}</span>
               </h1>
-              {/* One line everywhere, with the whole of it in `title`. A tagline that wrapped made the
-                  header 118px, and the tab bar under it had been placed for 100. It is the only line
-                  that says what the radar is for, so what the line cuts off is still one hover (or a
-                  long press) away. */}
-              <p className="instrument mt-1 truncate" title={wholeLine}>
+              {/* The only line that says what the radar is for. One line, with the whole of it in
+                  `title`; two on a phone, where a sentence does not fit in one and nothing hovers.
+                  What sticks under the header is placed by its measured height. */}
+              <p className="instrument mt-1 line-clamp-2 sm:line-clamp-1" title={wholeLine}>
                 {/*
                   Which array this radar is in, said on the radar itself.
 
@@ -224,7 +223,7 @@ function RadarContent() {
                   no sidebar at all.
 
                   Inline in this line rather than a chip of its own so the
-                  one-line truncation keeps working; a flex row here would
+                  clamp on the line keeps working; a flex row here would
                   break it.
                 */}
                 {radar.topic ? (
@@ -266,7 +265,8 @@ function RadarContent() {
               ) : null}
             </div>
           </div>
-          <BearingStrip timestamps={blips.map((blip) => blip.createdAt)} />
+          {/* A drop box is emptied as it is sorted, so what is left in it has no history to show. */}
+          <BearingStrip timestamps={radar.isDropBox ? [] : blips.map((blip) => blip.createdAt)} />
         </header>
 
         <RadarLayout
