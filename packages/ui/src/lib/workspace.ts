@@ -4,7 +4,7 @@ import { api } from './api';
 
 /**
  * Moves to `target`, then opens `returnTo`. A full load, not a client-side move: what the page
- * holds may belong to the workspace it is leaving.
+ * holds may belong to the workspace it is leaving. Rejects, and opens nothing, when it cannot.
  */
 export async function switchWorkspace(target: string, returnTo = '/'): Promise<void> {
   const extension = uiSwitchWorkspace();

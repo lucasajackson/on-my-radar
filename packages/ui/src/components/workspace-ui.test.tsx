@@ -111,6 +111,35 @@ it('an extension draws the switch when it registers one', async () => {
   expect(choose).not.toHaveBeenCalled();
 });
 
+it('a switch that fails says so in place and goes nowhere', async () => {
+  const assign = vi.fn();
+  vi.stubGlobal('location', { pathname: '/radar/r1', search: '', assign });
+  const choose = vi.spyOn(api.workspaces, 'choose');
+  const node = await draw(<QueryError error={elsewhere} resource="Radar" retry={vi.fn()} />);
+  const press = () => act(async () => must(node.querySelector('button')).click());
+  choose.mockRejectedValueOnce(new ApiError(503, 'unavailable', 'Switching is unavailable.'));
+  await press();
+  expect(node.textContent).toContain('Switching is unavailable.');
+  choose.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+  await press();
+  expect(node.textContent).toContain('That did not work. Try again in a moment.');
+  expect(assign).not.toHaveBeenCalled();
+  // And it can be tried again.
+  choose.mockResolvedValueOnce({ workspace: null });
+  await press();
+  expect(assign).toHaveBeenCalledWith('/radar/r1');
+});
+
+it('a switch this person cannot make is said, not offered', async () => {
+  const switchRefusal = vi.fn().mockResolvedValue('You cannot switch there.');
+  registerUiExtensions([{ name: 'a-build', switchWorkspace: vi.fn(), switchRefusal }]);
+  const node = await draw(<QueryError error={elsewhere} resource="Radar" retry={vi.fn()} />);
+  await act(async () => vi.waitFor(() => expect(node.textContent).toContain('You cannot switch')));
+  expect(switchRefusal).toHaveBeenCalledWith('ws-2');
+  expect(node.textContent).toContain('This radar is in Second workspace');
+  expect(node.querySelector('button')).toBeNull();
+});
+
 it('a refusal that is not about a workspace reads as it always did', async () => {
   const node = await draw(
     <QueryError

@@ -63,7 +63,7 @@ topicRoutes.get('/:id', async (c) => {
   const access = await requireTopic(c.req.param('id'), actor, 'read');
   const readable = new Set(await readableRadarIdsFor(actor));
   const visible = new Set(await topicRadarIdsFor(access.topic.id, readable));
-  const radars = (await listRadars(actor)).filter((r) => visible.has(r.id));
+  const radars = (await listRadars(actor, { opened: true })).filter((r) => visible.has(r.id));
   return c.json({ topic: await getTopicDto(access, actor), radars });
 });
 

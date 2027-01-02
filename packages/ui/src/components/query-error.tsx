@@ -1,4 +1,7 @@
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import { uiSwitchRefusal } from '../extensions';
 import { ApiError } from '../lib/api';
 import { useSession } from '../lib/session';
 import { switchWorkspace } from '../lib/workspace';
@@ -6,31 +9,53 @@ import { Empty } from './primitives';
 
 /**
  * A link into another workspace they belong to (`other_workspace`): say where it is and
- * offer to go there, or to stay. Nothing is opened until they choose.
+ * offer to go there, or to stay. Nothing is opened until they choose, and a switch that
+ * fails says so here and leaves them where they are.
  */
 function SwitchPrompt({ error, resource }: { error: ApiError; resource: string }) {
   const { workspace } = useSession();
+  const [failed, setFailed] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const target = {
     id: error.fields?.['workspaceId'] ?? '',
     name: error.fields?.['workspaceName'] ?? '',
+  };
+  const ask = uiSwitchRefusal();
+  const { data: refusal, isLoading } = useQuery({
+    queryKey: ['switch-refusal', target.id],
+    queryFn: () => ask?.(target.id) ?? null,
+    enabled: Boolean(ask),
+    retry: false,
+    gcTime: 0,
+  });
+  const go = async () => {
+    setBusy(true);
+    setFailed(null);
+    try {
+      await switchWorkspace(target.id, window.location.pathname + window.location.search);
+    } catch (err) {
+      setFailed(
+        err instanceof ApiError ? err.message : 'That did not work. Try again in a moment.',
+      );
+    }
+    setBusy(false);
   };
   return (
     <div role="alert">
       <Empty
         title={`This ${resource.toLowerCase()} is in ${target.name}`}
-        hint={workspace ? `You're in ${workspace.name}.` : 'Switch to open it.'}
+        hint={
+          failed ?? refusal ?? (workspace ? `You're in ${workspace.name}.` : 'Switch to open it.')
+        }
         action={
           <div className="flex flex-wrap justify-center gap-2">
-            <button
-              className="btn btn-accent"
-              onClick={() =>
-                void switchWorkspace(target.id, window.location.pathname + window.location.search)
-              }
-            >
-              Switch to {target.name}
-            </button>
+            {isLoading || refusal ? null : (
+              <button className="btn btn-accent" disabled={busy} onClick={() => void go()}>
+                Switch to {target.name}
+              </button>
+            )}
             <Link className="btn" to="/">
-              Stay
+              {refusal ? 'Go home' : 'Stay'}
             </Link>
           </div>
         }

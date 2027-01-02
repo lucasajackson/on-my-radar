@@ -62,6 +62,7 @@ import {
   fenceCaps,
   getRadarAccess,
   inCurrentWorkspace,
+  inLists,
   narrowByOrg,
   organizationForNew,
   orgStanding,
@@ -331,10 +332,12 @@ function toRadarDto(
  * union `getRadarAccess` applies. It is deliberately worked out from the same
  * three inputs rather than re-derived differently: two code paths that both
  * decide "what may this person do" are two chances to disagree.
+ *
+ * `opened`: for the contents of something opened by link, which keep a switched-off workspace's.
  */
 export async function listRadars(
   actor: Actor,
-  options: { includeArchived?: boolean; template?: string } = {},
+  options: { includeArchived?: boolean; template?: string; opened?: boolean } = {},
 ): Promise<RadarDto[]> {
   const db = getDb();
   // An agent limited to selected radars: the sidebar lists those and no others, each at the
@@ -403,7 +406,7 @@ export async function listRadars(
             : sql`false`
           : undefined,
         // Their own, and the browser's current workspace's (ADR-0035).
-        inCurrentWorkspace(actor, schema.radars.organizationId),
+        (options.opened ? inCurrentWorkspace : inLists)(actor, schema.radars.organizationId),
         options.includeArchived ? undefined : eq(schema.radars.archived, false),
         options.template ? eq(schema.radars.template, options.template) : undefined,
       ),

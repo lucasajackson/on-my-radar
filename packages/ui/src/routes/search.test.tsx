@@ -3,7 +3,12 @@ import { act, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, expect, it, vi } from 'vitest';
-import type { RadarDto, SearchResultDto, TopicDto } from '@onmyradar/contract';
+import {
+  parseSearchQuery,
+  type RadarDto,
+  type SearchResultDto,
+  type TopicDto,
+} from '@onmyradar/contract';
 import { SearchRoute } from './search';
 
 const at = vi.hoisted((): { search: { q?: string; radarId?: string } } => ({ search: {} }));
@@ -28,17 +33,19 @@ vi.mock('../lib/api', () => ({
   api: {
     search: {
       suggest: () => Promise.resolve({}),
-      run: (q: string) =>
-        Promise.resolve({
+      run: (q: string) => {
+        const { text, tokens, problems } = parseSearchQuery(q);
+        return Promise.resolve({
           items: [],
           nextCursor: null,
-          text: q,
+          text,
           total: 0,
-          filters: [],
-          problems: [],
+          filters: tokens.map(({ field, raw }) => ({ field, raw, resolved: true, label: raw })),
+          problems,
           unresolved: false,
           ranking: 'relevance',
-        } as unknown as SearchResultDto),
+        } as unknown as SearchResultDto);
+      },
     },
   },
 }));
@@ -75,3 +82,14 @@ it('lists none of them in a search held to one radar', async () => {
   expect(page).not.toContain('Team work');
   expect(page).toContain('Nothing matches');
 });
+
+it.each(['team tag:work', 'team from:ada', 'team is:blue'])(
+  'lists and counts none of them for %s: a filter asks about blips',
+  async (q) => {
+    const page = await shown({ q });
+    expect(page).not.toContain('Team radar');
+    expect(page).not.toContain('Team work');
+    expect(page).toContain('0 matches');
+    expect(page).toContain('Nothing matches');
+  },
+);

@@ -21,7 +21,7 @@ import {
 } from '@onmyradar/contract';
 import { blipUrl } from '../blip-url.js';
 import { liveActor, readJson, readQuery, requireActor, type AppEnv } from '../http.js';
-import { readableRadarIdsFor } from '../services/access.js';
+import { listedRadarIdsFor } from '../services/access.js';
 import { decideAdr, trace } from '../services/architecture.js';
 import { answerDecision, listDecisionRequests, requestDecision } from '../services/decisions.js';
 import { deleteBlip, getBlip, listBlips, scopeOf, tagCounts } from '../services/blips.js';
@@ -47,7 +47,7 @@ export const blipRoutes = new Hono<AppEnv>();
 blipRoutes.get('/', async (c) => {
   const actor = requireActor(c);
   const query = readQuery(c, listBlipsSchema);
-  const radarIds = await readableRadarIdsFor(actor);
+  const radarIds = await listedRadarIdsFor(actor);
   return c.json(
     await listBlips(radarIds, query, null, actor.user.id, null, {
       agentId: actor.agent?.agentId ?? null,
@@ -57,7 +57,7 @@ blipRoutes.get('/', async (c) => {
 
 blipRoutes.get('/tags', async (c) => {
   const actor = requireActor(c);
-  const radarIds = await readableRadarIdsFor(actor);
+  const radarIds = await listedRadarIdsFor(actor);
   return c.json({ tags: await tagCounts(scopeOf(radarIds)) });
 });
 

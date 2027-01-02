@@ -39,7 +39,8 @@ import {
   radarsReachableOnlyViaTopic,
   assertHumanDecision,
   assertNotInWorkspace,
-  inCurrentWorkspace,
+  inLists,
+  listedRadarIdsFor,
   isWorkspaceOrg,
   organizationForNew,
   readableRadarIdsFor,
@@ -206,13 +207,13 @@ export async function listTopics(
       and(
         // The one definition of the topics a person reaches, organization term included.
         inArray(schema.topics.id, unfencedReadableTopicQuery(actor.user.id)),
-        inCurrentWorkspace(actor, schema.topics.organizationId),
+        inLists(actor, schema.topics.organizationId),
         options.includeArchived ? undefined : eq(schema.topics.archived, false),
       ),
     )
     .orderBy(asc(schema.topics.position), asc(schema.topics.name));
 
-  const readable = new Set(await readableRadarIdsFor(actor));
+  const readable = new Set(await listedRadarIdsFor(actor));
   const stats = await statsFor(
     rows.map((r) => r.topic.id),
     readable,

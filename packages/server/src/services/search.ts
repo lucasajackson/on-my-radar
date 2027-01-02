@@ -54,7 +54,8 @@ import { getDb, schema } from '../db/client.js';
 import { badRequest, type Actor } from '../http.js';
 import { decodeCursor, encodeCursor } from './cursor.js';
 import {
-  inCurrentWorkspace,
+  inLists,
+  listedRadarIdsFor,
   readableRadarIdsFor,
   readableTopicQuery,
   readersOfRadars,
@@ -90,9 +91,11 @@ interface NameableRadar {
  * A smart radar holds no rows of its own — it is a saved query over the very
  * radars already in this list — so including it would add scan cost and could
  * not add a result. Exactly the reasoning `resolveRadarScope` already applies.
+ *
+ * `opened`: the search is held to one radar they opened, so a switched-off workspace's stay in.
  */
-async function searchableRadars(actor: Actor): Promise<NameableRadar[]> {
-  const ids = await readableRadarIdsFor(actor);
+async function searchableRadars(actor: Actor, opened = false): Promise<NameableRadar[]> {
+  const ids = await (opened ? readableRadarIdsFor : listedRadarIdsFor)(actor);
   if (ids.length === 0) return [];
   return getDb()
     .select({
@@ -166,8 +169,8 @@ function matchPeople(value: string, people: SearchPersonDto[]): SearchPersonDto[
  * Also the endpoint behind the UI's `from:` completions, which is why it exists
  * as its own exported call.
  */
-export async function searchPeople(actor: Actor): Promise<SearchPersonDto[]> {
-  const ids = await readableRadarIdsFor(actor);
+export async function searchPeople(actor: Actor, opened = false): Promise<SearchPersonDto[]> {
+  const ids = await (opened ? readableRadarIdsFor : listedRadarIdsFor)(actor);
   const readers = await readersOfRadars(ids);
   return readers
     .map((reader) => ({ id: reader.id, name: reader.name, email: reader.email }))
@@ -195,7 +198,7 @@ export async function searchTopicNames(
     .where(
       and(
         inArray(schema.topics.id, readableTopicQuery(actor.user.id)),
-        inCurrentWorkspace(actor, schema.topics.organizationId),
+        inLists(actor, schema.topics.organizationId),
       ),
     )
     .orderBy(schema.topics.name);
@@ -244,10 +247,11 @@ export async function resolveSearchQuery(
   const parsed = parseSearchQuery(input.q ?? '', now);
   const filterDtos: SearchFilterDto[] = [];
   const problems = [...parsed.problems];
-  const radars = await searchableRadars(actor);
+  const scopedRadarId = options.radarId ?? input.radarId;
+  const opened = Boolean(scopedRadarId);
+  const radars = await searchableRadars(actor, opened);
   let radarIds = radars.map((radar) => radar.id);
   let saved: SmartFilter | null = null;
-  const scopedRadarId = options.radarId ?? input.radarId;
   if (scopedRadarId) {
     const access = await requireRadar(scopedRadarId, actor, 'read');
     const scope = await resolveRadarScope(access, actor);
@@ -323,7 +327,7 @@ export async function resolveSearchQuery(
           break;
         }
         case 'from': {
-          people ??= await searchPeople(actor);
+          people ??= await searchPeople(actor, opened);
           const matched = matchPeople(value, people);
           if (!matched.length) {
             problems.push({

@@ -19,7 +19,7 @@ import {
   inWorkspace,
   omrWorkspaceOrg,
   orgAllows,
-  readableRadarIdsFor,
+  listedRadarIdsFor,
   requireScope,
 } from './access.js';
 import { resolveSearchQuery } from './search.js';
@@ -357,7 +357,7 @@ function changedSources(
 
 async function assertSourcesReadable(actor: Actor, sources: WidgetSource[]): Promise<void> {
   if (sources.length === 0) return;
-  const allowed = new Set(await readableRadarIdsFor(actor));
+  const allowed = new Set(await listedRadarIdsFor(actor));
   for (const widget of sources) {
     if (widget.radarId !== undefined && widget.radarId !== null && !allowed.has(widget.radarId))
       throw badRequest('That radar is not on your list');

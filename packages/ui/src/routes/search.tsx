@@ -73,12 +73,9 @@ export function SearchRoute() {
       ]
     : [{ key: 'all', label: 'Matching blips', items: blips }];
   const corpus = suggestQuery.data?.corpus;
-  // By the words alone, and not when the search was held to one radar: nothing else is in there.
-  const places = matchPlaces(
-    first && !first.unresolved && !scopeRadarId ? first.text : '',
-    radars,
-    topicData?.topics ?? [],
-  );
+  // Plain words only: a filter asks about blips, and a search held to one radar has no other place in it.
+  const plain = first && !scopeRadarId && !first.filters.length && !first.problems.length;
+  const places = matchPlaces(plain ? first.text : '', radars, topicData?.topics ?? []);
   const placeCount = places.radars.length + places.topics.length;
   const total = first?.total === undefined ? undefined : first.total + placeCount;
 

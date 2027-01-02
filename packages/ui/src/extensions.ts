@@ -33,9 +33,15 @@ export interface UiExtension {
    * Puts this browser in a workspace (an id), then goes to `returnTo`.
    * The core asks for it from the switch prompt. An extension whose menu chooses
    * the workspace another way (it also tells the account it belongs to) draws it here; without one
-   * the core's own `PUT /api/workspaces/current` is used. One extension at most.
+   * the core's own `PUT /api/workspaces/current` is used. When it cannot, it rejects with an
+   * `ApiError` and goes nowhere: the prompt shows the message. One extension at most.
    */
   switchWorkspace?: (target: string, returnTo: string) => Promise<void> | void;
+  /**
+   * Asked before the prompt offers a switch: a sentence saying why this person cannot make it, shown
+   * in place of the button, or null to offer it. Registered with `switchWorkspace`.
+   */
+  switchRefusal?: (target: string) => Promise<string | null>;
   /**
    * Panels at the foot of Settings → Connections, after the core's own. Each decides for itself
    * whether it shows (it renders `null` when not), so a panel only some people see adds no section.
@@ -253,6 +259,11 @@ export function hostShowedToast(toast: ToastMessage): boolean {
 /** The registered way to switch workspace, or none: the core's own call stands. */
 export function uiSwitchWorkspace(): UiExtension['switchWorkspace'] {
   return registered.find((e) => e.switchWorkspace)?.switchWorkspace;
+}
+
+/** The `switchRefusal` of the extension that switches, or none: every switch is offered. */
+export function uiSwitchRefusal(): UiExtension['switchRefusal'] {
+  return registered.find((e) => e.switchWorkspace)?.switchRefusal;
 }
 
 /** The build's registered theme, or none: the default theme's values stand. */

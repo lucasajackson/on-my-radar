@@ -235,6 +235,46 @@ describe.skipIf(!process.env['DATABASE_URL'])('the current workspace (real postg
     }
   });
 
+  // Written against the release before too, and holds on both.
+  it('what opens by link in a switched-off workspace still shows all it holds, to read', async () => {
+    const first = (await browser('alice', one)).cookie;
+    const put = (path: string, body: unknown) => asBrowser(first, 'PUT', path, body);
+    const made = async (path: string, body: object) =>
+      json(await asBrowser(first, 'POST', path, { ...body, workspace: one }));
+    const array = (await made('/arrays', { name: 'Linked array' }))['topic'].id;
+    const radar = (await made('/radars', { name: 'Linked radar' }))['radar'].id;
+    const smart = (
+      await made('/radars/smart', { name: 'Linked smart', filter: { tags: ['linked'] } })
+    )['radar'].id;
+    await put(`/radars/${radar}/topic`, { topicId: array });
+    await createBlip(actor.alice, radar, { body: 'quagga in the linked radar #linked' });
+    await setWorkspaceState('ref-one', 'read_only');
+    try {
+      const opened = await json(await asBrowser(first, 'GET', `/arrays/${array}`));
+      expect(opened['topic']).toMatchObject({ radarCount: 1, access: { canWrite: false } });
+      expect(opened['radars']).toMatchObject([
+        { name: 'Linked radar', blipCount: 1, access: { canWrite: false } },
+      ]);
+      const blips = await json(await asBrowser(first, 'GET', `/radars/${smart}/blips`));
+      expect(JSON.stringify(blips['items'])).toContain('quagga');
+      expect(
+        (await json(await asBrowser(first, 'GET', `/radars/${smart}`)))['radar'],
+      ).toMatchObject({ blipCount: 1, access: { canWrite: false } });
+      // A search held to the radar they have open looks in it, by who wrote it too.
+      for (const q of ['quagga', 'quagga from:alice'])
+        for (const id of [radar, smart]) {
+          const found = await json(
+            await asBrowser(first, 'GET', `/search?q=${encodeURIComponent(q)}&radarId=${id}`),
+          );
+          expect(found['items'], `${q} in ${id}`).toHaveLength(1);
+        }
+    } finally {
+      await setWorkspaceState('ref-one', 'active');
+      for (const path of [`/radars/${smart}`, `/radars/${radar}`, `/arrays/${array}`])
+        await asBrowser(first, 'DELETE', path);
+    }
+  });
+
   /**
    * Who may open what, by the workspace their browser is in. This table was written against the
    * release before a person's own was listed beside a workspace, and holds on both: what is listed

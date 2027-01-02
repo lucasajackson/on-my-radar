@@ -293,17 +293,23 @@ export const otherWorkspace = (ws: WorkspaceRef) =>
   });
 
 /**
- * SQL: what `actor`'s lists, search and dashboards hold: every row in no workspace, and the rows of
- * the workspace they are in while it is switched on. (A switched-off one still opens by link, to
- * read.) Unscoped: all.
+ * SQL: a row in no workspace, or in the one `actor` is in, switched off or not: what may show in
+ * something they have opened. Unscoped: all. For a list, `inLists`.
  */
 export function inCurrentWorkspace(actor: Actor, org: Column): SQL | undefined {
   if (actor.workspace === undefined) return undefined;
   const own = sql`NOT omr_workspace_org(${org})`;
-  return actor.workspace === null
-    ? own
-    : sql`(${own} OR ${org} = (SELECT w.id FROM organizations w
-        WHERE w.id = ${actor.workspace}::uuid AND w.state = 'active'))`;
+  return actor.workspace === null ? own : sql`(${own} OR ${org} = ${actor.workspace}::uuid)`;
+}
+
+/**
+ * SQL: what `actor`'s lists, search and dashboards hold: `inCurrentWorkspace`, less a workspace that
+ * is switched off. (What is in it still opens by link, to read, with everything it holds.)
+ */
+export function inLists(actor: Actor, org: Column): SQL | undefined {
+  if (!actor.workspace) return inCurrentWorkspace(actor, org);
+  return sql`(NOT omr_workspace_org(${org}) OR ${org} = (SELECT w.id FROM organizations w
+    WHERE w.id = ${actor.workspace}::uuid AND w.state = 'active'))`;
 }
 
 /**
@@ -632,8 +638,14 @@ export async function topicsWithheld(
 }
 
 /** Radar ids a connection may not go beyond: `readable`, cut to the agent's fence. */
-export async function readableRadarIdsFor(actor: Actor, db: AccessDb = getDb()): Promise<string[]> {
-  const scope = inCurrentWorkspace(actor, schema.radars.organizationId);
+export const readableRadarIdsFor = (actor: Actor, db: AccessDb = getDb()): Promise<string[]> =>
+  radarIdsIn(inCurrentWorkspace(actor, schema.radars.organizationId), actor, db);
+
+/** The same for a list across radars: without a switched-off workspace's (`inLists`). */
+export const listedRadarIdsFor = (actor: Actor, db: AccessDb = getDb()): Promise<string[]> =>
+  radarIdsIn(inLists(actor, schema.radars.organizationId), actor, db);
+
+async function radarIdsIn(scope: SQL | undefined, actor: Actor, db: AccessDb): Promise<string[]> {
   const [ids, fence] = await Promise.all([
     scope
       ? (

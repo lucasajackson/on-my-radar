@@ -58,7 +58,9 @@ One extension at most for each.
 
 `switchWorkspace` is not a component: a function `(target, returnTo)` that puts the browser in a
 workspace (an id), then opens `returnTo`. The core's switch prompt calls it; without one it uses
-`PUT /api/workspaces/current`. One extension at most.
+`PUT /api/workspaces/current`. When it cannot switch it rejects with an `ApiError` and goes nowhere;
+the prompt shows the message and stays. `switchRefusal(target)` beside it answers, before the button
+is drawn, a sentence saying why this person cannot switch there, or `null`. One extension at most.
 
 ## What the seam does not do
 
